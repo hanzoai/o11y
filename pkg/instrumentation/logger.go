@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/hanzoai/o11y/pkg/instrumentation/loghandler"
+	"hanzo.ai/o11y/pkg/instrumentation/loghandler"
 	"go.uber.org/zap" //nolint:depguard
 )
 

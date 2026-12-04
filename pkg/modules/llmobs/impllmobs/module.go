@@ -4,14 +4,14 @@ import (
 	"context"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/modules/llmobs"
-	"github.com/hanzoai/o11y/pkg/querier"
-	"github.com/hanzoai/o11y/pkg/types/ctxtypes"
-	"github.com/hanzoai/o11y/pkg/types/instrumentationtypes"
-	"github.com/hanzoai/o11y/pkg/types/llmobstypes"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/modules/llmobs"
+	"hanzo.ai/o11y/pkg/querier"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
+	"hanzo.ai/o11y/pkg/types/llmobstypes"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type module struct {

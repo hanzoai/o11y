@@ -3,7 +3,7 @@ package datastoretelemetrystore
 import (
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 // ErrCodeUnsafeStatement is returned when a statement is not a single statement

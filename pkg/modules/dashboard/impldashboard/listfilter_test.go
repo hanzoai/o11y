@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/sqlstore/sqlstoretest"
-	"github.com/hanzoai/o11y/pkg/types/dashboardtypes"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/sqlstore/sqlstoretest"
+	"hanzo.ai/o11y/pkg/types/dashboardtypes"
 )
 
 type compileCase struct {

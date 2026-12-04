@@ -15,33 +15,33 @@ import (
 	"text/template"
 	"time"
 
-	o11yerrors "github.com/hanzoai/o11y/pkg/errors"
+	o11yerrors "hanzo.ai/o11y/pkg/errors"
 
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/hanzoai/o11y/pkg/types/thirdpartyapitypes"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/types/thirdpartyapitypes"
 
 	"log/slog"
 
 	"github.com/hanzoai/govaluate"
 
-	"github.com/hanzoai/o11y/pkg/query-service/app/integrations/messagingQueues/kafka"
-	queues2 "github.com/hanzoai/o11y/pkg/query-service/app/integrations/messagingQueues/queues"
+	"hanzo.ai/o11y/pkg/query-service/app/integrations/messagingQueues/kafka"
+	queues2 "hanzo.ai/o11y/pkg/query-service/app/integrations/messagingQueues/queues"
 
 	promModel "github.com/prometheus/common/model"
 	"go.uber.org/multierr"
 
-	errorsV2 "github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/query-service/app/metrics"
-	"github.com/hanzoai/o11y/pkg/query-service/app/queryBuilder"
-	"github.com/hanzoai/o11y/pkg/query-service/common"
-	baseconstants "github.com/hanzoai/o11y/pkg/query-service/constants"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/postprocess"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
-	querytemplate "github.com/hanzoai/o11y/pkg/query-service/utils/queryTemplate"
-	"github.com/hanzoai/o11y/pkg/types/retentiontypes"
-	dsVariables "github.com/hanzoai/o11y/pkg/variables/datastore"
+	errorsV2 "hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/query-service/app/metrics"
+	"hanzo.ai/o11y/pkg/query-service/app/queryBuilder"
+	"hanzo.ai/o11y/pkg/query-service/common"
+	baseconstants "hanzo.ai/o11y/pkg/query-service/constants"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/postprocess"
+	"hanzo.ai/o11y/pkg/query-service/utils"
+	querytemplate "hanzo.ai/o11y/pkg/query-service/utils/queryTemplate"
+	"hanzo.ai/o11y/pkg/types/retentiontypes"
+	dsVariables "hanzo.ai/o11y/pkg/variables/datastore"
 )
 
 var allowedFunctions = []string{"count", "ratePerSec", "sum", "avg", "min", "max", "p50", "p90", "p95", "p99"}

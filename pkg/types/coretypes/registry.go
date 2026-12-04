@@ -3,7 +3,7 @@ package coretypes
 import (
 	"sort"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 var (

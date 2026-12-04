@@ -3,7 +3,7 @@ package apiserver
 import (
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 // Config holds the configuration for config.

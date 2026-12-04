@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"zap-proto.io/zip"
 )
 
 // THE CENSUS. This file is the arithmetic that the wildcard used to hide.

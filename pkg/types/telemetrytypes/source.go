@@ -1,6 +1,6 @@
 package telemetrytypes
 
-import "github.com/hanzoai/o11y/pkg/valuer"
+import "hanzo.ai/o11y/pkg/valuer"
 
 type Source struct {
 	valuer.String

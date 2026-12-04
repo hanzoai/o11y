@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
-	"github.com/hanzoai/o11y/pkg/types/metrictypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/telemetryplane"
+	"hanzo.ai/o11y/pkg/types/metrictypes"
 )
 
 // Metrics live in the ONE event database beside the other signals, named for what

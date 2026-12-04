@@ -3,8 +3,8 @@ package noopmeterreporter
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/meterreporter"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/meterreporter"
 )
 
 type provider struct {

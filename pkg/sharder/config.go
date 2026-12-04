@@ -1,8 +1,8 @@
 package sharder
 
 import (
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type Config struct {

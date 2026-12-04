@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
-	"github.com/hanzoai/o11y/pkg/types/ruletypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/types/ruletypes"
 	"github.com/prometheus/alertmanager/notify"
 	"github.com/prometheus/alertmanager/template"
 	"github.com/prometheus/alertmanager/types"

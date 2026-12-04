@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y"
+	"hanzo.ai/o11y"
 )
 
 // fixedExemptions mirrors anonymous.go's openOps table, spelled a second time

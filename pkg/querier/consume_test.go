@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/types/spantypes"
 )
 
 func TestMergeSpanAttributeColumns_ParsesEventsAndLinks(t *testing.T) {

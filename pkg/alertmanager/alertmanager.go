@@ -5,12 +5,12 @@ import (
 
 	amConfig "github.com/prometheus/alertmanager/config"
 
-	"github.com/hanzoai/o11y/pkg/alertmanager/alertmanagerserver"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/statsreporter"
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/statsreporter"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var (

@@ -3,11 +3,11 @@ package implapdex
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/modules/apdex"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/types/apdextypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/modules/apdex"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/apdextypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/uptrace/bun"
 )
 

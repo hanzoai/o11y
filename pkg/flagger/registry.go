@@ -1,6 +1,6 @@
 package flagger
 
-import "github.com/hanzoai/o11y/pkg/types/featuretypes"
+import "hanzo.ai/o11y/pkg/types/featuretypes"
 
 var (
 	FeatureUseSpanMetrics         = featuretypes.MustNewName("use_span_metrics")

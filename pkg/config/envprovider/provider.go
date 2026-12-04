@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/config"
+	"hanzo.ai/o11y/pkg/config"
 	koanfenv "github.com/knadh/koanf/providers/env"
 )
 

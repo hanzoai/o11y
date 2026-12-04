@@ -25,13 +25,13 @@ package o11y
 // the bare value. The Out types below say which is which rather than papering
 // over the difference, because the document has to be true of the wire.
 
-//go:generate go run github.com/zap-proto/zip/cmd/zipdoc
+//go:generate go run zap-proto.io/zip/cmd/zipdoc
 
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y/pkg/types/spantypes"
+	"zap-proto.io/zip"
 )
 
 // mountTraces registers the six typed traces ops on the native router. The

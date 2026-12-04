@@ -7,8 +7,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 const (

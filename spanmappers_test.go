@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // THE WIRE PROOF for the span-mapper face. Same harness as every other slice.

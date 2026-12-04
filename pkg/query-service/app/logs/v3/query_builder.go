@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/telemetrylogs"
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/telemetrylogs"
+	"hanzo.ai/o11y/pkg/telemetryplane"
 )
 
 // The v3 logs builder read o11y_logs.distributed_logs — a database HIP-0132

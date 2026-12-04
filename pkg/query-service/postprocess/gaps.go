@@ -2,8 +2,8 @@ package postprocess
 
 import (
 	"github.com/hanzoai/govaluate"
-	"github.com/hanzoai/o11y/pkg/query-service/common"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/common"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 func StepIntervalForFunction(params *v3.QueryRangeParamsV3, query string) int64 {

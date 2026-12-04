@@ -3,8 +3,8 @@ package sqlschematest
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/sqlschema"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/sqlschema"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/schema"
 )

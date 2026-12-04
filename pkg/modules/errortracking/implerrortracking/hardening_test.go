@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/errortrackingtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

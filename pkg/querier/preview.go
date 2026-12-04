@@ -7,10 +7,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/telemetrystoretypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrystoretypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // QueryRangePreview validates and renders each query without executing it.

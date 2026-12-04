@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // FieldDataType is the data type of the field. It is expected to be used to disambiguate b/w

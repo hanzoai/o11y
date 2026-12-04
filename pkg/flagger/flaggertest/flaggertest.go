@@ -5,9 +5,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/flagger"
-	"github.com/hanzoai/o11y/pkg/flagger/configflagger"
-	"github.com/hanzoai/o11y/pkg/instrumentation/instrumentationtest"
+	"hanzo.ai/o11y/pkg/flagger"
+	"hanzo.ai/o11y/pkg/flagger/configflagger"
+	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"github.com/stretchr/testify/require"
 )
 

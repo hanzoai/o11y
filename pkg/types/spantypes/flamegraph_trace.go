@@ -3,7 +3,7 @@ package spantypes
 import (
 	"sort"
 
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 // FlamegraphTrace holds the level wise tree built from minimal spans.

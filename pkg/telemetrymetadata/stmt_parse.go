@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/hanzo-ds/sqlparser/parser"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 // TelemetryFieldVisitor is an AST visitor for extracting telemetry fields.

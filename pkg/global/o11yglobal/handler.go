@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/global"
-	"github.com/hanzoai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/global"
+	"hanzo.ai/o11y/pkg/http/render"
 )
 
 type handler struct {

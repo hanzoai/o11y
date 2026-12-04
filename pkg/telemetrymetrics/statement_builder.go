@@ -6,15 +6,15 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/datastoresql"
+	"hanzo.ai/o11y/pkg/datastoresql"
 
 	"github.com/hanzo-ds/sqlbuilder"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/flagger"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/types/metrictypes"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/flagger"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/types/metrictypes"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"golang.org/x/exp/slices"
 )
 
@@ -47,7 +47,7 @@ func NewMetricQueryStatementBuilder(
 	conditionBuilder qbtypes.ConditionBuilder,
 	flagger flagger.Flagger,
 ) *MetricQueryStatementBuilder {
-	metricsSettings := factory.NewScopedProviderSettings(settings, "github.com/hanzoai/o11y/pkg/telemetrymetrics")
+	metricsSettings := factory.NewScopedProviderSettings(settings, "hanzo.ai/o11y/pkg/telemetrymetrics")
 	return &MetricQueryStatementBuilder{
 		logger:        metricsSettings.Logger(),
 		metadataStore: metadataStore,

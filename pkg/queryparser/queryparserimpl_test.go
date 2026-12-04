@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/instrumentation/instrumentationtest"
-	"github.com/hanzoai/o11y/pkg/queryparser/queryfilterextractor"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
+	"hanzo.ai/o11y/pkg/queryparser/queryfilterextractor"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"github.com/stretchr/testify/require"
 )
 

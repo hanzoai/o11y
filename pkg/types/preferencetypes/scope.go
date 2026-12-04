@@ -1,6 +1,6 @@
 package preferencetypes
 
-import "github.com/hanzoai/o11y/pkg/valuer"
+import "hanzo.ai/o11y/pkg/valuer"
 
 var (
 	ScopeOrg  = Scope{valuer.NewString("org")}

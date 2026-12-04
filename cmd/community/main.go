@@ -3,9 +3,9 @@ package main
 import (
 	"log/slog"
 
-	"github.com/hanzoai/o11y/cmd"
-	"github.com/hanzoai/o11y/pkg/community"
-	"github.com/hanzoai/o11y/pkg/instrumentation"
+	"hanzo.ai/o11y/cmd"
+	"hanzo.ai/o11y/pkg/community"
+	"hanzo.ai/o11y/pkg/instrumentation"
 )
 
 func main() {

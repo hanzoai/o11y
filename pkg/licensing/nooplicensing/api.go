@@ -3,9 +3,9 @@ package nooplicensing
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/hanzoai/o11y/pkg/licensing"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/licensing"
 )
 
 // noopLicensingAPI answers the active license with no license: this build has

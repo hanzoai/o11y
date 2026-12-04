@@ -3,7 +3,7 @@ package sqlitesqlschema
 import (
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/sqlschema"
+	"hanzo.ai/o11y/pkg/sqlschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
 )

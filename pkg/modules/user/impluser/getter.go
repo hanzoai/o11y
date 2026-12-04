@@ -4,13 +4,13 @@ import (
 	"context"
 	"slices"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/flagger"
-	"github.com/hanzoai/o11y/pkg/modules/user"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/featuretypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/flagger"
+	"hanzo.ai/o11y/pkg/modules/user"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/featuretypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type getter struct {

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"net"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 // Config declares where the three ZAP signals are received. One address per

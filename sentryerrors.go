@@ -44,7 +44,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // mountSentryErrors registers the eighteen typed ops: the sentry product face on

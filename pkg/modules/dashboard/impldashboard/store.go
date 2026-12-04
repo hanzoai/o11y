@@ -4,10 +4,10 @@ import (
 	"context"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/types/dashboardtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/dashboardtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/uptrace/bun"
 )
 

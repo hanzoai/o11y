@@ -14,24 +14,24 @@ import (
 	"github.com/dustin/go-humanize"
 	"golang.org/x/exp/maps"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/flagger"
-	"github.com/hanzoai/o11y/pkg/prometheus"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/telemetrylogs"
-	"github.com/hanzoai/o11y/pkg/telemetrymetrics"
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/telemetrytraces"
-	"github.com/hanzoai/o11y/pkg/types/ctxtypes"
-	"github.com/hanzoai/o11y/pkg/types/instrumentationtypes"
-	"github.com/hanzoai/o11y/pkg/types/metrictypes"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/flagger"
+	"hanzo.ai/o11y/pkg/prometheus"
+	"hanzo.ai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/telemetrylogs"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/telemetryplane"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/telemetrytraces"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
+	"hanzo.ai/o11y/pkg/types/metrictypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var (
@@ -72,7 +72,7 @@ func New(
 	flagger flagger.Flagger,
 	logTraceIDWindowPadding time.Duration,
 ) *querier {
-	querierSettings := factory.NewScopedProviderSettings(settings, "github.com/hanzoai/o11y/pkg/querier")
+	querierSettings := factory.NewScopedProviderSettings(settings, "hanzo.ai/o11y/pkg/querier")
 	return &querier{
 		logger:                   querierSettings.Logger(),
 		fl:                       flagger,

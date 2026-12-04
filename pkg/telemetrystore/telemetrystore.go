@@ -4,7 +4,7 @@ import (
 	"context"
 
 	datastore "github.com/hanzo-ds/go"
-	"github.com/hanzoai/o11y/pkg/types/telemetrystoretypes"
+	"hanzo.ai/o11y/pkg/types/telemetrystoretypes"
 )
 
 type TelemetryStore interface {

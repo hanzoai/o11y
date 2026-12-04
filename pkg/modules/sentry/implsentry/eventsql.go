@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/sentrytypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/sentrytypes"
 )
 
 // This file is the PURE query layer over the error facts of event.fact: every function is a

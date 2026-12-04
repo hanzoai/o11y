@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/uptrace/bun"
 )
 

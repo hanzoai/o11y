@@ -5,12 +5,12 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 
 	"github.com/uptrace/bun/migrate"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlstore"
 )
 
 var (
@@ -36,7 +36,7 @@ func New(ctx context.Context, providerSettings factory.ProviderSettings, sqlstor
 			// and the migration will be retried.
 			migrate.WithMarkAppliedOnSuccess(true),
 		),
-		settings: factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/sqlmigrator"),
+		settings: factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/sqlmigrator"),
 		config:   config,
 		dialect:  sqlstore.BunDB().Dialect().Name().String(),
 	}

@@ -31,7 +31,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 )
 
-const meterName = "github.com/hanzoai/o11y/pkg/prober"
+const meterName = "hanzo.ai/o11y/pkg/prober"
 
 // Target is one thing to watch.
 type Target struct {

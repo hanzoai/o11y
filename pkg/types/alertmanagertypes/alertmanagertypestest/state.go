@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 )
 
 var _ alertmanagertypes.StateStore = (*StateStore)(nil)

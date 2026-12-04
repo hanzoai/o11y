@@ -3,9 +3,9 @@ package telemetrymeter
 import (
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
-	"github.com/hanzoai/o11y/pkg/types/metrictypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/telemetryplane"
+	"hanzo.ai/o11y/pkg/types/metrictypes"
 )
 
 // DBName is NOT the event plane. o11y_meter holds METERING — the billing-grade

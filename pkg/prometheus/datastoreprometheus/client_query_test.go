@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	dsmock "github.com/hanzo-ds/mock"
-	"github.com/hanzoai/o11y/pkg/telemetrystore/datastoremock"
-	"github.com/hanzoai/o11y/pkg/telemetrystore/telemetrystoretest"
+	"hanzo.ai/o11y/pkg/telemetrystore/datastoremock"
+	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
 	"github.com/stretchr/testify/require"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/telemetrystore"
 	"github.com/prometheus/prometheus/prompb"
 	"github.com/stretchr/testify/assert"
 )

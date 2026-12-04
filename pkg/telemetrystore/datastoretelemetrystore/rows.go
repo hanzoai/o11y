@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/hanzo-ds/go/lib/driver"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/telemetrystore"
 )
 
 // rowsWithHooks wraps driver.Rows and defers AfterQuery hooks until Close(),

@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y"
-	"github.com/hanzoai/o11y/pkg/query-service/app/integrations/messagingQueues/kafka"
-	"github.com/hanzoai/o11y/pkg/query-service/app/integrations/messagingQueues/queues"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/servicetypes/servicetypesv1"
-	"github.com/hanzoai/o11y/pkg/types/thirdpartyapitypes"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"hanzo.ai/o11y/pkg/query-service/app/integrations/messagingQueues/kafka"
+	"hanzo.ai/o11y/pkg/query-service/app/integrations/messagingQueues/queues"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/servicetypes/servicetypesv1"
+	"hanzo.ai/o11y/pkg/types/thirdpartyapitypes"
+	"zap-proto.io/zip"
 )
 
 // THE WIRE PROOF for the APM face — the service catalog, the messaging-queue

@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/hanzoai/o11y/pkg/alertmanager/nfmanager/nfroutingstore/sqlroutingstore"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/sqlstore/sqlstoretest"
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/alertmanager/nfmanager/nfroutingstore/sqlroutingstore"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/sqlstore/sqlstoretest"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 )
 
 type MockSQLRouteStore struct {

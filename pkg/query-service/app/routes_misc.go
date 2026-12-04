@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/hanzoai/o11y/pkg/http/middleware"
-	"github.com/hanzoai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/http/middleware"
+	"hanzo.ai/o11y/pkg/http/routing"
 )
 
 // Single-route resources that do not justify a file of their own. 14 routes.

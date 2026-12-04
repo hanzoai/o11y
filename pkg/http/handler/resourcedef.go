@@ -1,6 +1,6 @@
 package handler
 
-import "github.com/hanzoai/o11y/pkg/types/coretypes"
+import "hanzo.ai/o11y/pkg/types/coretypes"
 
 type ResourceDef interface {
 	// resolveRequest is unexported to seal the interface. It returns a slice so a

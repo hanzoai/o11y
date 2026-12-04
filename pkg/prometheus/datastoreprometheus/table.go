@@ -1,7 +1,7 @@
 package datastoreprometheus
 
 import (
-	"github.com/hanzoai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
 )
 
 // PromQL reads the same two tables every other metrics query reads, so it reads

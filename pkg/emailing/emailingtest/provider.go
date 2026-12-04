@@ -3,8 +3,8 @@ package emailingtest
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/emailing"
-	"github.com/hanzoai/o11y/pkg/types/emailtypes"
+	"hanzo.ai/o11y/pkg/emailing"
+	"hanzo.ai/o11y/pkg/types/emailtypes"
 )
 
 var _ emailing.Emailing = (*Provider)(nil)

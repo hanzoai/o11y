@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y"
+	"hanzo.ai/o11y"
 )
 
 // THE WIRE PROOF for the LLM-observability face — telemetry_test.go's discipline

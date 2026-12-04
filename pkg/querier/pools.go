@@ -3,7 +3,7 @@ package querier
 import (
 	"sync"
 
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 // Pools for reducing allocations in hot paths.

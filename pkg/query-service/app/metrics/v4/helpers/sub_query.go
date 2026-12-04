@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/querybuilder"
 )
 
 var (

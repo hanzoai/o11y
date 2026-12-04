@@ -1,6 +1,6 @@
 package telemetrylogs
 
-import "github.com/hanzoai/o11y/pkg/telemetryplane"
+import "hanzo.ai/o11y/pkg/telemetryplane"
 
 // Logs live in the ONE event database beside the other signals, as event.log:
 // singular, because a row is one log line. It carries the same 15-column envelope as

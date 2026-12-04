@@ -3,11 +3,11 @@ package impltracedetail
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/http/binding"
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/hanzoai/o11y/pkg/modules/tracedetail"
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/http/binding"
+	"hanzo.ai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/modules/tracedetail"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/types/spantypes"
 )
 
 type handler struct {

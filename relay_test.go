@@ -24,10 +24,10 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/hanzoai/o11y"
-	fiber "github.com/zap-proto/fiber/v3"
-	"github.com/zap-proto/fiber/v3/middleware/adaptor"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	fiber "zap-proto.io/fiber/v3"
+	"zap-proto.io/fiber/v3/middleware/adaptor"
+	"zap-proto.io/zip"
 )
 
 // adaptorRuntime installs a runtime that ROUTES, wrapped exactly as

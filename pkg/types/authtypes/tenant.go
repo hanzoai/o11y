@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 // The tenant is the org slug every warehouse row carries in its `org` column

@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/factory/factorytest"
-	"github.com/hanzoai/o11y/pkg/modules/errortracking"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/sqlstore/sqlitesqlstore"
-	"github.com/hanzoai/o11y/pkg/types/errortrackingtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/factory/factorytest"
+	"hanzo.ai/o11y/pkg/modules/errortracking"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/sqlstore/sqlitesqlstore"
+	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

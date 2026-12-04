@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/http/routing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hanzoai/o11y/pkg/modules/tracedetail"
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/modules/tracedetail"
+	"hanzo.ai/o11y/pkg/types/spantypes"
 )
 
 // stubModule answers only the call under test; the embedded interface carries the

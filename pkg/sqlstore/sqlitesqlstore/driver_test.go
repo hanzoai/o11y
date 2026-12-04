@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/factory/factorytest"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/factory/factorytest"
+	"hanzo.ai/o11y/pkg/sqlstore"
 	"github.com/stretchr/testify/require"
 )
 

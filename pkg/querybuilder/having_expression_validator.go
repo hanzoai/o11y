@@ -4,12 +4,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/datastoresql"
+	"hanzo.ai/o11y/pkg/datastoresql"
 
 	"github.com/antlr4-go/antlr/v4"
 	"github.com/hanzo-ds/sqlbuilder"
-	"github.com/hanzoai/o11y/pkg/errors"
-	grammar "github.com/hanzoai/o11y/pkg/parser/havingexpression/grammar"
+	"hanzo.ai/o11y/pkg/errors"
+	grammar "hanzo.ai/o11y/pkg/parser/havingexpression/grammar"
 )
 
 // havingExpressionRewriteVisitor walks the parse tree of a HavingExpression in a single

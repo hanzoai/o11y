@@ -7,17 +7,17 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/sqlmigration"
-	"github.com/hanzoai/o11y/pkg/sqlmigrator"
-	"github.com/hanzoai/o11y/pkg/sqlschema"
-	"github.com/hanzoai/o11y/pkg/sqlschema/postgressqlschema"
-	"github.com/hanzoai/o11y/pkg/sqlschema/sqlitesqlschema"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/sqlstore/postgressqlstore"
-	"github.com/hanzoai/o11y/pkg/sqlstore/sqlitesqlstore"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/telemetrystore/telemetrystoretest"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlmigration"
+	"hanzo.ai/o11y/pkg/sqlmigrator"
+	"hanzo.ai/o11y/pkg/sqlschema"
+	"hanzo.ai/o11y/pkg/sqlschema/postgressqlschema"
+	"hanzo.ai/o11y/pkg/sqlschema/sqlitesqlschema"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/sqlstore/postgressqlstore"
+	"hanzo.ai/o11y/pkg/sqlstore/sqlitesqlstore"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
 )
 
 // MigrateSQL brings the control-plane tables in db to the current version. A host that

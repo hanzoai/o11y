@@ -9,9 +9,9 @@ import (
 
 	"github.com/antlr4-go/antlr/v4"
 	sqlbuilder "github.com/hanzo-ds/sqlbuilder"
-	grammar "github.com/hanzoai/o11y/pkg/parser/filterquery/grammar"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	grammar "hanzo.ai/o11y/pkg/parser/filterquery/grammar"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/stretchr/testify/assert"
 )
 

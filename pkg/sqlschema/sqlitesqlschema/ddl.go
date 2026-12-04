@@ -5,9 +5,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 
-	"github.com/hanzoai/o11y/pkg/sqlschema"
+	"hanzo.ai/o11y/pkg/sqlschema"
 )
 
 // Inspired by https://github.com/go-gorm/sqlite

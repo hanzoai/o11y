@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/hanzoai/o11y/pkg/types/tagtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/types/tagtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // resolve canonicalizes a batch of user-supplied (key, value) tag pairs against

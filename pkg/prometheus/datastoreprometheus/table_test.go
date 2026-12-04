@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/telemetrymetrics"
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/telemetryplane"
 	"github.com/prometheus/prometheus/prompb"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

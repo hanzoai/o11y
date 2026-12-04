@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/instrumentation/instrumentationtest"
-	"github.com/hanzoai/o11y/pkg/types/cachetypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
+	"hanzo.ai/o11y/pkg/types/cachetypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	kvmock "github.com/hanzokv/mock/v9"
 	"github.com/stretchr/testify/assert"
 )
@@ -44,7 +44,7 @@ func (cacheable *CacheableA) UnmarshalBinary(data []byte) error {
 func TestSet(t *testing.T) {
 	db, mock := kvmock.NewClientMock()
 	providerSettings := instrumentationtest.New().ToProviderSettings()
-	cache := &provider{client: db, settings: factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/cache/rediscache")}
+	cache := &provider{client: db, settings: factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/cache/rediscache")}
 
 	cacheable := &CacheableA{
 		Key:    "some-random-key",

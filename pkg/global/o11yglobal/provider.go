@@ -3,10 +3,10 @@ package o11yglobal
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/global"
-	"github.com/hanzoai/o11y/pkg/identn"
-	"github.com/hanzoai/o11y/pkg/types/globaltypes"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/global"
+	"hanzo.ai/o11y/pkg/identn"
+	"hanzo.ai/o11y/pkg/types/globaltypes"
 )
 
 type provider struct {
@@ -22,7 +22,7 @@ func NewFactory(identNConfig identn.Config) factory.ProviderFactory[global.Globa
 }
 
 func newProvider(_ context.Context, providerSettings factory.ProviderSettings, config global.Config, identNConfig identn.Config) (global.Global, error) {
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/global/o11yglobal")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/global/o11yglobal")
 	return &provider{
 		config:       config,
 		identNConfig: identNConfig,

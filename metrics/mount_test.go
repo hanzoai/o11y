@@ -12,7 +12,7 @@ import (
 
 	luxlog "github.com/luxfi/log"
 	metric "github.com/luxfi/metric"
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // newTestApp mounts the subsystem on a real zip.App rooted at a fresh temp

@@ -1,8 +1,8 @@
 package metercollector
 
 import (
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/zeustypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/zeustypes"
 )
 
 const (

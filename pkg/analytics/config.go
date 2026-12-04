@@ -1,7 +1,7 @@
 package analytics
 
 import (
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 // This will be set via ldflags at build time.

@@ -6,8 +6,8 @@ import (
 	"net"
 
 	"github.com/google/uuid"
-	"github.com/hanzoai/o11y/pkg/types/opamptypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/opamptypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/rawbytes"
 	"github.com/knadh/koanf/v2"

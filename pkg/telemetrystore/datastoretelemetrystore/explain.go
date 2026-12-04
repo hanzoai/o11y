@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	datastore "github.com/hanzo-ds/go"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/telemetrystoretypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/telemetrystoretypes"
 )
 
 // ExplainPlanNode is a node in Datastore's `EXPLAIN json = 1, indexes = 1`

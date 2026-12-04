@@ -1,6 +1,6 @@
 package client
 
-import "github.com/hanzoai/o11y/pkg/valuer"
+import "hanzo.ai/o11y/pkg/valuer"
 
 var (
 	ContentTypeText = ContentType{valuer.NewString("text/plain")}

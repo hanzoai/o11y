@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/datastoresql"
+	"hanzo.ai/o11y/pkg/datastoresql"
 
 	sqlbuilder "github.com/hanzo-ds/sqlbuilder"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 // distinctSpanSelect returns spantypes.SpanProjection with the leading column

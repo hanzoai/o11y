@@ -3,8 +3,8 @@ package integrations
 import (
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	"github.com/hanzoai/o11y/pkg/types/pipelinetypes"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	"hanzo.ai/o11y/pkg/types/pipelinetypes"
 )
 
 const IntegrationPipelineIdSeparator string = "--"

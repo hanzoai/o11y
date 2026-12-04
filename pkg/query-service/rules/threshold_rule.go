@@ -9,19 +9,19 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/contextlinks"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/querier"
-	"github.com/hanzoai/o11y/pkg/types/ctxtypes"
-	"github.com/hanzoai/o11y/pkg/types/instrumentationtypes"
-	"github.com/hanzoai/o11y/pkg/types/rulestatehistorytypes"
-	"github.com/hanzoai/o11y/pkg/types/ruletypes"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/contextlinks"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/querier"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
+	"hanzo.ai/o11y/pkg/types/rulestatehistorytypes"
+	"hanzo.ai/o11y/pkg/types/ruletypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 
-	"github.com/hanzoai/o11y/pkg/units"
+	"hanzo.ai/o11y/pkg/units"
 
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 type ThresholdRule struct {

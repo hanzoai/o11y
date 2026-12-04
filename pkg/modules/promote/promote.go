@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/promotetypes"
+	"hanzo.ai/o11y/pkg/types/promotetypes"
 )
 
 type Module interface {

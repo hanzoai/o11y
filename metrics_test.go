@@ -24,9 +24,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y"
-	"github.com/hanzoai/o11y/pkg/types/metricreductionruletypes"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"hanzo.ai/o11y/pkg/types/metricreductionruletypes"
+	"zap-proto.io/zip"
 )
 
 // norm canonicalises JSON so a comparison is about the DATA, not the byte order

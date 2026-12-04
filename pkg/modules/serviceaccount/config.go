@@ -1,9 +1,9 @@
 package serviceaccount
 
 import (
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/types/serviceaccounttypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/types/serviceaccounttypes"
 )
 
 type Config struct {

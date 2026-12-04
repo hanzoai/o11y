@@ -22,14 +22,14 @@ package o11y
 // always did. The four writes answer 204 with no body, and the ops declare that
 // status rather than inventing a payload.
 
-//go:generate go run github.com/zap-proto/zip/cmd/zipdoc
+//go:generate go run zap-proto.io/zip/cmd/zipdoc
 
 import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y/pkg/types/spantypes"
+	"zap-proto.io/zip"
 )
 
 // mountSpanMappers registers the eight typed span-mapper ops.

@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/authz"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/authz"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 )
 
 // iamClient is a minimal HTTP+JSON client for the Hanzo IAM Casbin API.

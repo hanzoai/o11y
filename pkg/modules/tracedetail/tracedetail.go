@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 // Handler exposes HTTP handlers for trace detail APIs.

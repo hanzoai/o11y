@@ -1,6 +1,6 @@
 package audittypes
 
-import "github.com/hanzoai/o11y/pkg/valuer"
+import "hanzo.ai/o11y/pkg/valuer"
 
 // PrincipalType identifies the kind of actor that performed the action.
 // TODO: use PrincipalType from coretypes once the coretypes package is available.

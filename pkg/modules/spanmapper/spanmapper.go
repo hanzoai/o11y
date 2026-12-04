@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/query-service/agentConf"
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/query-service/agentConf"
+	"hanzo.ai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Module defines the business logic for span attribute mapping groups and mappers.

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/zaplogreceiver"
+	"hanzo.ai/o11y/pkg/zaplogreceiver"
 )
 
 var testNow = time.Date(2026, 7, 31, 12, 0, 0, 0, time.UTC)

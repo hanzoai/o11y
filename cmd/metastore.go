@@ -6,14 +6,14 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/instrumentation"
-	"github.com/hanzoai/o11y/pkg/o11y"
-	"github.com/hanzoai/o11y/pkg/sqlmigration"
-	"github.com/hanzoai/o11y/pkg/sqlmigrator"
-	"github.com/hanzoai/o11y/pkg/sqlschema"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/version"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/instrumentation"
+	"hanzo.ai/o11y/pkg/o11y"
+	"hanzo.ai/o11y/pkg/sqlmigration"
+	"hanzo.ai/o11y/pkg/sqlmigrator"
+	"hanzo.ai/o11y/pkg/sqlschema"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/version"
 )
 
 type SQLStoreProviderFactories func() factory.NamedMap[factory.ProviderFactory[sqlstore.SQLStore, sqlstore.Config]]

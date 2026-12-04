@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/telemetrymetrics"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
 	"github.com/prometheus/prometheus/prompb"
 	"golang.org/x/sync/singleflight"
 )

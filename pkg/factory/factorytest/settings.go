@@ -1,8 +1,8 @@
 package factorytest
 
 import (
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/instrumentation/instrumentationtest"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 )
 
 func NewSettings() factory.ProviderSettings {

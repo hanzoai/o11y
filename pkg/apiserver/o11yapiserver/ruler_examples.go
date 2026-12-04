@@ -1,6 +1,6 @@
 package o11yapiserver
 
-import "github.com/hanzoai/o11y/pkg/http/handler"
+import "hanzo.ai/o11y/pkg/http/handler"
 
 // postableRuleExamples returns example payloads attached to every rule-write
 // endpoint. They cover each alert type, rule type, and composite-query shape.

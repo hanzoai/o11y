@@ -3,8 +3,8 @@ package analytics
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/types/analyticstypes"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/types/analyticstypes"
 )
 
 type Analytics interface {

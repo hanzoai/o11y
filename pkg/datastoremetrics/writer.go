@@ -34,8 +34,8 @@ import (
 
 	datastore "github.com/hanzo-ds/go"
 	"github.com/hanzo-ds/go/lib/driver"
-	"github.com/hanzoai/o11y/pkg/telemetrymetrics"
-	"github.com/hanzoai/o11y/pkg/zapmetricreceiver"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/zapmetricreceiver"
 )
 
 // Temporality + type column values — the exact strings the query plane filters

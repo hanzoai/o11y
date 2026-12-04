@@ -3,8 +3,8 @@ package tagtypes
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type Store interface {

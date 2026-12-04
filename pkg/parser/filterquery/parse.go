@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/antlr4-go/antlr/v4"
-	grammar "github.com/hanzoai/o11y/pkg/parser/filterquery/grammar"
+	grammar "hanzo.ai/o11y/pkg/parser/filterquery/grammar"
 )
 
 func Parse(query string) (antlr.ParseTree, *antlr.CommonTokenStream, *ErrorCollector) {

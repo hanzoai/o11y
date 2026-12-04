@@ -1,8 +1,8 @@
 package dashboardtypes
 
 import (
-	"github.com/hanzoai/o11y/pkg/errors"
-	qbtypesv5 "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/errors"
+	qbtypesv5 "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 var ErrCodeDashboardListFilterInvalid = errors.MustNewCode("dashboard_list_filter_invalid")

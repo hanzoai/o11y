@@ -3,9 +3,9 @@ package cachetest
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/cache"
-	"github.com/hanzoai/o11y/pkg/cache/memorycache"
-	"github.com/hanzoai/o11y/pkg/factory/factorytest"
+	"hanzo.ai/o11y/pkg/cache"
+	"hanzo.ai/o11y/pkg/cache/memorycache"
+	"hanzo.ai/o11y/pkg/factory/factorytest"
 )
 
 func New(config cache.Config) (cache.Cache, error) {

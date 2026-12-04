@@ -42,7 +42,7 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // Runtime is the implementation this declaration names: the handler that answers

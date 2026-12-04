@@ -10,10 +10,10 @@ import (
 
 	"log/slog"
 
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	"github.com/hanzoai/o11y/pkg/query-service/metrics"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	"hanzo.ai/o11y/pkg/query-service/metrics"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/querybuilder"
 )
 
 // ValidateAndCastValue validates and casts the value of a key to the corresponding data type of the key

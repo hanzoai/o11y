@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/http/render"
+	"zap-proto.io/zip"
 )
 
 // The service-health probe group — liveness, readiness, health — dispatches on

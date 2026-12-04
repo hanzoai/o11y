@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y"
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/hanzoai/o11y/pkg/types/sentrytypes"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"hanzo.ai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/types/sentrytypes"
+	"zap-proto.io/zip"
 )
 
 // THE WIRE PROOF.

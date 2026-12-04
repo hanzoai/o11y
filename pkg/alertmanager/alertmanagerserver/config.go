@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/common/model"
 )

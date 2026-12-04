@@ -3,7 +3,7 @@ package middleware
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
 )
 
 type Comment struct{}

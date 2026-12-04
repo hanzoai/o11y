@@ -3,10 +3,10 @@ package prometheustest
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/prometheus"
-	"github.com/hanzoai/o11y/pkg/prometheus/datastoreprometheus"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/prometheus"
+	"hanzo.ai/o11y/pkg/prometheus/datastoreprometheus"
+	"hanzo.ai/o11y/pkg/telemetrystore"
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/storage"
@@ -27,7 +27,7 @@ var stCallback = func() (int64, error) {
 
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config prometheus.Config, telemetryStore telemetrystore.TelemetryStore) *Provider {
 
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/prometheus/prometheustest")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/prometheus/prometheustest")
 
 	engine := prometheus.NewEngine(settings.Logger(), config)
 

@@ -3,8 +3,8 @@ package kafka
 import (
 	"fmt"
 
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
-	"github.com/hanzoai/o11y/pkg/telemetrytraces"
+	"hanzo.ai/o11y/pkg/telemetryplane"
+	"hanzo.ai/o11y/pkg/telemetrytraces"
 )
 
 // spanTable is the one table these thirteen templates read. Every one of them

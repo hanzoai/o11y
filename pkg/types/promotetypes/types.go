@@ -3,8 +3,8 @@ package promotetypes
 import (
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/hanzoai/otel-collector/constants"
 	"github.com/hanzoai/otel-collector/pkg/keycheck"
 )

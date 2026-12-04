@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/http/handler"
-	"github.com/hanzoai/o11y/pkg/http/routing"
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/zap-proto/fiber/v3/middleware/adaptor"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y/pkg/http/handler"
+	"hanzo.ai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"zap-proto.io/fiber/v3/middleware/adaptor"
+	"zap-proto.io/zip"
 )
 
 // THE CENSUS. Every registration must reach the router, and every route on the

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"maps"
 
-	"github.com/hanzoai/o11y/pkg/types/cachetypes"
+	"hanzo.ai/o11y/pkg/types/cachetypes"
 )
 
 var _ cachetypes.Cacheable = (*CachedData)(nil)

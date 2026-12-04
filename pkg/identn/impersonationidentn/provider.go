@@ -5,12 +5,12 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/identn"
-	"github.com/hanzoai/o11y/pkg/modules/organization"
-	"github.com/hanzoai/o11y/pkg/modules/user"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/identn"
+	"hanzo.ai/o11y/pkg/modules/organization"
+	"hanzo.ai/o11y/pkg/modules/user"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 )
 
 type provider struct {
@@ -31,7 +31,7 @@ func NewFactory(orgGetter organization.Getter, userGetter user.Getter, userConfi
 }
 
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config identn.Config, orgGetter organization.Getter, userGetter user.Getter, userConfig user.Config) (identn.IdentN, error) {
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/identn/impersonationidentn")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/identn/impersonationidentn")
 
 	settings.Logger().WarnContext(ctx, "impersonation identity provider is enabled, all requests will impersonate the root user")
 

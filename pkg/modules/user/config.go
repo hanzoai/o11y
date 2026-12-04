@@ -1,9 +1,9 @@
 package user
 
 import (
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Config is what remains once o11y stopped holding credentials: WHICH row the

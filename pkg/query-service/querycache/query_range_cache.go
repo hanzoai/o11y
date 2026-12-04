@@ -9,13 +9,13 @@ import (
 
 	"log/slog"
 
-	"github.com/hanzoai/o11y/pkg/cache"
-	"github.com/hanzoai/o11y/pkg/errors"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/cache"
+	"hanzo.ai/o11y/pkg/errors"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 
-	"github.com/hanzoai/o11y/pkg/query-service/utils/labels"
-	"github.com/hanzoai/o11y/pkg/types/cachetypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/query-service/utils/labels"
+	"hanzo.ai/o11y/pkg/types/cachetypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type queryCache struct {

@@ -1,7 +1,7 @@
 package featuretypes
 
 import (
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 	"github.com/open-feature/go-sdk/openfeature"
 )
 

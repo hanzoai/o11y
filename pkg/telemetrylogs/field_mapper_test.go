@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/flagger/flaggertest"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/flagger/flaggertest"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	schema "github.com/hanzoai/otel-collector/cmd/o11yschemamigrator/schema_migrator"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

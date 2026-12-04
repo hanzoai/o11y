@@ -6,16 +6,16 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/modules/dashboard"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/cloudintegrationtypes"
-	"github.com/hanzoai/o11y/pkg/types/dashboardtypes"
-	"github.com/hanzoai/o11y/pkg/types/pipelinetypes"
-	ruletypes "github.com/hanzoai/o11y/pkg/types/ruletypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/modules/dashboard"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	"hanzo.ai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/cloudintegrationtypes"
+	"hanzo.ai/o11y/pkg/types/dashboardtypes"
+	"hanzo.ai/o11y/pkg/types/pipelinetypes"
+	ruletypes "hanzo.ai/o11y/pkg/types/ruletypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type IntegrationAuthor struct {

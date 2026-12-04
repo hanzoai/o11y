@@ -33,10 +33,10 @@ package o11y
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/types/inframonitoringtypes"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
+	"zap-proto.io/zip"
 )
 
 // mountInfra registers the forty-four typed infra ops on the native router:

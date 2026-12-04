@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/zapreceiver"
+	"hanzo.ai/o11y/pkg/zapreceiver"
 )
 
 // A path binds a socket, and the socket is on disk where the sender expects it.

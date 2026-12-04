@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/require"
 

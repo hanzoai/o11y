@@ -40,15 +40,15 @@ import (
 	"log/slog"
 	"syscall"
 
-	"github.com/hanzoai/o11y/pkg/datastorelogs"
-	"github.com/hanzoai/o11y/pkg/datastoremetrics"
-	"github.com/hanzoai/o11y/pkg/datastoretraces"
-	o11yerrors "github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/zaplogreceiver"
-	"github.com/hanzoai/o11y/pkg/zapmetricreceiver"
-	"github.com/hanzoai/o11y/pkg/zapreceiver"
+	"hanzo.ai/o11y/pkg/datastorelogs"
+	"hanzo.ai/o11y/pkg/datastoremetrics"
+	"hanzo.ai/o11y/pkg/datastoretraces"
+	o11yerrors "hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/zaplogreceiver"
+	"hanzo.ai/o11y/pkg/zapmetricreceiver"
+	"hanzo.ai/o11y/pkg/zapreceiver"
 )
 
 // stopper is the only thing Service needs from a receiver once it is up.
@@ -71,7 +71,7 @@ var _ factory.Service = (*Service)(nil)
 func New(settings factory.ProviderSettings, config Config, store telemetrystore.TelemetryStore) *Service {
 	return &Service{
 		config:  config,
-		logger:  settings.Logger.With(slog.String("pkg", "github.com/hanzoai/o11y/pkg/zapingest")),
+		logger:  settings.Logger.With(slog.String("pkg", "hanzo.ai/o11y/pkg/zapingest")),
 		store:   store,
 		stopped: make(chan struct{}),
 	}

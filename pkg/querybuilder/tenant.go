@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/hanzo-ds/sqlbuilder"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 )
 
 // TenantCondition is the `org = ?` condition that scopes a read of an event

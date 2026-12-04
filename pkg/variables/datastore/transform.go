@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/hanzo-ds/sqlparser/parser"
-	"github.com/hanzoai/o11y/pkg/variables"
+	"hanzo.ai/o11y/pkg/variables"
 )
 
 // VariableValue represents a variable's assigned value.

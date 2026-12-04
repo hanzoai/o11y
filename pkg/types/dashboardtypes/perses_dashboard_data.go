@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	qb "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/errors"
+	qb "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"github.com/perses/spec/go/common"
 	"github.com/perses/spec/go/dashboard"
 )

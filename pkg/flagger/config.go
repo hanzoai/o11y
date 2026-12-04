@@ -1,6 +1,6 @@
 package flagger
 
-import "github.com/hanzoai/o11y/pkg/factory"
+import "hanzo.ai/o11y/pkg/factory"
 
 type Config struct {
 	Config ConfigProvider `mapstructure:"config"`

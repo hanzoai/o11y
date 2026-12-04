@@ -6,12 +6,12 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/http/routing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hanzoai/o11y/pkg/modules/rulestatehistory"
-	"github.com/hanzoai/o11y/pkg/types/rulestatehistorytypes"
+	"hanzo.ai/o11y/pkg/modules/rulestatehistory"
+	"hanzo.ai/o11y/pkg/types/rulestatehistorytypes"
 )
 
 // stubModule answers only the call under test; the embedded interface carries the

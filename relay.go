@@ -59,7 +59,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // The two public roots this package answers on, each spelled ONCE. Both are

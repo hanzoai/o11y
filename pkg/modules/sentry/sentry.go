@@ -11,9 +11,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/errortrackingtypes"
-	"github.com/hanzoai/o11y/pkg/types/sentrytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
+	"hanzo.ai/o11y/pkg/types/sentrytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Module is the org-scoped business surface. Ingest is the only method that takes

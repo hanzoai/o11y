@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 func AddMetricValueFilter(mq *v3.BuilderQuery) *v3.MetricValueFilter {

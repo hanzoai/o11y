@@ -1,10 +1,10 @@
 package implinframonitoring
 
 import (
-	"github.com/hanzoai/o11y/pkg/types/inframonitoringtypes"
-	"github.com/hanzoai/o11y/pkg/types/metrictypes"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
+	"hanzo.ai/o11y/pkg/types/metrictypes"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 const volumesBaseFilterExpr = "k8s.persistentvolumeclaim.name != ''"

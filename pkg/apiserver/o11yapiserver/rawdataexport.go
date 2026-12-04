@@ -3,11 +3,11 @@ package o11yapiserver
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/http/handler"
-	"github.com/hanzoai/o11y/pkg/http/routing"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/exporttypes"
-	v5 "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/http/handler"
+	"hanzo.ai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/exporttypes"
+	v5 "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 // ESCAPE HATCH. export_raw_data is deliberately NOT a typed query-core op: it

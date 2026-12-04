@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/types/templatingtypes"
+	"hanzo.ai/o11y/pkg/types/templatingtypes"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"

@@ -46,7 +46,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // mountLLMObs registers the fourteen typed LLM-observability ops on the native

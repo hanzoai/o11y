@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/hanzoai/o11y/pkg/query-service/app/metrics/v4/helpers"
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/query-service/app/metrics/v4/helpers"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/utils"
 )
 
 // See https://datastore.com/docs/en/sql-reference/window-functions for more details on `lagInFrame` function

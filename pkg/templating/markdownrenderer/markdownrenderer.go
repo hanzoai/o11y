@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"sync"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/templating/markdownrenderer/blockkit"
-	"github.com/hanzoai/o11y/pkg/templating/markdownrenderer/mrkdwn"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/templating/markdownrenderer/blockkit"
+	"hanzo.ai/o11y/pkg/templating/markdownrenderer/mrkdwn"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 )

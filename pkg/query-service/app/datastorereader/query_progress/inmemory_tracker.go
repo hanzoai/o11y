@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	datastore "github.com/hanzo-ds/go"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
+	"hanzo.ai/o11y/pkg/query-service/model"
 	"golang.org/x/exp/maps"
 )
 

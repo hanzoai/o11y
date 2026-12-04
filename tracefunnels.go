@@ -26,13 +26,13 @@ package o11y
 // envelope are all still the runtime's, executed in the order they always were.
 // What is new here is the TYPE and the prose that goes with it.
 
-//go:generate go run github.com/zap-proto/zip/cmd/zipdoc
+//go:generate go run zap-proto.io/zip/cmd/zipdoc
 
 import (
 	"context"
 
-	tf "github.com/hanzoai/o11y/pkg/types/tracefunneltypes"
-	"github.com/zap-proto/zip"
+	tf "hanzo.ai/o11y/pkg/types/tracefunneltypes"
+	"zap-proto.io/zip"
 )
 
 // mountTraceFunnels registers the eighteen typed trace-funnel ops. The literal

@@ -3,9 +3,9 @@ package app
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/http/middleware"
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/hanzoai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/http/middleware"
+	"hanzo.ai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/http/routing"
 )
 
 // mountLicenses registers the licensing surface. 2 routes.

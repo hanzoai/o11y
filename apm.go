@@ -33,7 +33,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // mountAPM registers the twenty-one typed APM ops on the native router — the

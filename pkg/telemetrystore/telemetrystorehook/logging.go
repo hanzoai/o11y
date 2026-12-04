@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/telemetrystore"
 )
 
 type logging struct {
@@ -23,7 +23,7 @@ func NewLoggingFactory() factory.ProviderFactory[telemetrystore.TelemetryStoreHo
 
 func NewLogging(ctx context.Context, providerSettings factory.ProviderSettings, config telemetrystore.Config) (telemetrystore.TelemetryStoreHook, error) {
 	return &logging{
-		logger: factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/telemetrystore/telemetrystorehook").Logger(),
+		logger: factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/telemetrystore/telemetrystorehook").Logger(),
 		level:  slog.LevelDebug,
 	}, nil
 }

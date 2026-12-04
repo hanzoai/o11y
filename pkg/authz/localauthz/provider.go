@@ -43,15 +43,15 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/hanzoai/o11y/pkg/authz"
-	"github.com/hanzoai/o11y/pkg/authz/authzstore/sqlauthzstore"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/hanzoai/o11y/pkg/types/serviceaccounttypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/authz"
+	"hanzo.ai/o11y/pkg/authz/authzstore/sqlauthzstore"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/types/serviceaccounttypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // tupleStore is the in-process relationship-tuple set. A tuple is the triple
@@ -115,7 +115,7 @@ type provider struct {
 // in the given SQL store; tuples live in-process.
 func NewProviderFactory(store sqlstore.SQLStore) factory.ProviderFactory[authz.AuthZ, authz.Config] {
 	return factory.NewProviderFactory(factory.MustNewName("local"), func(ctx context.Context, ps factory.ProviderSettings, config authz.Config) (authz.AuthZ, error) {
-		return newProvider(store, factory.NewScopedProviderSettings(ps, "github.com/hanzoai/o11y/pkg/authz/localauthz")), nil
+		return newProvider(store, factory.NewScopedProviderSettings(ps, "hanzo.ai/o11y/pkg/authz/localauthz")), nil
 	})
 }
 

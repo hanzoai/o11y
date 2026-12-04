@@ -1,7 +1,7 @@
 package opamp
 
 import (
-	"github.com/hanzoai/o11y/pkg/query-service/app/opamp/model"
+	"hanzo.ai/o11y/pkg/query-service/app/opamp/model"
 )
 
 // Interface for a source of otel collector config recommendations.

@@ -4,12 +4,12 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/http/handler"
-	"github.com/hanzoai/o11y/pkg/http/middleware"
-	"github.com/hanzoai/o11y/pkg/http/routing"
-	"github.com/hanzoai/o11y/pkg/modules/llmobs"
+	"hanzo.ai/o11y/pkg/http/handler"
+	"hanzo.ai/o11y/pkg/http/middleware"
+	"hanzo.ai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/modules/llmobs"
 	"github.com/swaggest/openapi-go/openapi3"
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // TestLLMObsRoutes proves the llmobs routes register at their PUBLIC paths —

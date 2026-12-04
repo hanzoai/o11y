@@ -3,8 +3,8 @@ package queryparser
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/queryparser/queryfilterextractor"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/queryparser/queryfilterextractor"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 // QueryParser defines the interface for parsing and analyzing queries.

@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/flagger/flaggertest"
-	"github.com/hanzoai/o11y/pkg/instrumentation/instrumentationtest"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/flagger/flaggertest"
+	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
+	"hanzo.ai/o11y/pkg/querybuilder"
 	"github.com/stretchr/testify/require"
 )
 

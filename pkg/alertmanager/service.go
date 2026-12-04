@@ -8,12 +8,12 @@ import (
 	"github.com/prometheus/alertmanager/featurecontrol"
 	"github.com/prometheus/alertmanager/matcher/compat"
 
-	"github.com/hanzoai/o11y/pkg/alertmanager/alertmanagerserver"
-	"github.com/hanzoai/o11y/pkg/alertmanager/nfmanager"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/modules/organization"
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
+	"hanzo.ai/o11y/pkg/alertmanager/nfmanager"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/modules/organization"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 )
 
 type Service struct {

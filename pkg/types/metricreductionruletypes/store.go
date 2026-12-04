@@ -3,7 +3,7 @@ package metricreductionruletypes
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type Store interface {

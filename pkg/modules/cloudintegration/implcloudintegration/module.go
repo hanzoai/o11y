@@ -3,10 +3,10 @@ package implcloudintegration
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/modules/cloudintegration"
-	"github.com/hanzoai/o11y/pkg/types/cloudintegrationtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/modules/cloudintegration"
+	"hanzo.ai/o11y/pkg/types/cloudintegrationtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type module struct{}

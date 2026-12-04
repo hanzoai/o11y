@@ -4,12 +4,12 @@ import (
 	"context"
 	"net/mail"
 
-	"github.com/hanzoai/o11y/pkg/emailing"
-	"github.com/hanzoai/o11y/pkg/emailing/templatestore/filetemplatestore"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/smtp/client"
-	"github.com/hanzoai/o11y/pkg/types/emailtypes"
+	"hanzo.ai/o11y/pkg/emailing"
+	"hanzo.ai/o11y/pkg/emailing/templatestore/filetemplatestore"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/smtp/client"
+	"hanzo.ai/o11y/pkg/types/emailtypes"
 )
 
 type provider struct {
@@ -24,7 +24,7 @@ func NewFactory() factory.ProviderFactory[emailing.Emailing, emailing.Config] {
 }
 
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config emailing.Config) (emailing.Emailing, error) {
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/emailing/smtpemailing")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/emailing/smtpemailing")
 
 	// Try to create a template store. If it fails, use an empty store.
 	store, err := filetemplatestore.NewStore(ctx, config.Templates.Directory, emailtypes.Templates, settings.Logger())

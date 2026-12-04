@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	logsV3 "github.com/hanzoai/o11y/pkg/query-service/app/logs/v3"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
+	logsV3 "hanzo.ai/o11y/pkg/query-service/app/logs/v3"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/utils"
 )
 
 var jsonLogOperators = map[v3.FilterOperator]string{

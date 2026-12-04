@@ -46,7 +46,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // mountDashboards registers the twenty-two typed dashboard ops on the native

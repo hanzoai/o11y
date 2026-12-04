@@ -3,10 +3,10 @@ package implretention
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/modules/retention"
-	"github.com/hanzoai/o11y/pkg/types/retentiontypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/modules/retention"
+	"hanzo.ai/o11y/pkg/types/retentiontypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type getter struct {

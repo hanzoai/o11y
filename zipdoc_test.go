@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/hanzoai/o11y"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"zap-proto.io/zip"
 )
 
 // A DESCRIPTION IS ADDRESSED, and an address nothing declares is not inert.

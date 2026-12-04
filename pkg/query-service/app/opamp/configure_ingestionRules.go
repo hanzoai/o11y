@@ -9,9 +9,9 @@ import (
 	"github.com/open-telemetry/opamp-go/protobufs"
 	"go.opentelemetry.io/collector/confmap"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	model "github.com/hanzoai/o11y/pkg/query-service/app/opamp/model"
-	"github.com/hanzoai/o11y/pkg/query-service/app/opamp/otelconfig"
+	"hanzo.ai/o11y/pkg/errors"
+	model "hanzo.ai/o11y/pkg/query-service/app/opamp/model"
+	"hanzo.ai/o11y/pkg/query-service/app/opamp/otelconfig"
 )
 
 var (

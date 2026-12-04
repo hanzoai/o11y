@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 // ApplyMetricLimit applies limit to the metrics query results

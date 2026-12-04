@@ -42,9 +42,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	"zap-proto.io/zip"
 )
 
 // errorsRuntime installs a stand-in for the o11y runtime that answers the way

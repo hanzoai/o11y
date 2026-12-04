@@ -1,6 +1,6 @@
 package version
 
-import "github.com/hanzoai/o11y/pkg/factory"
+import "hanzo.ai/o11y/pkg/factory"
 
 type BannerConfig struct {
 	Enabled bool `mapstructure:"enabled"`

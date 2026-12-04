@@ -7,11 +7,11 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/identn"
-	"github.com/hanzoai/o11y/pkg/modules/serviceaccount"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/identn"
+	"hanzo.ai/o11y/pkg/modules/serviceaccount"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 )
 
 type provider struct {
@@ -31,7 +31,7 @@ func New(serviceAccount serviceaccount.Module, config identn.Config, providerSet
 	return &provider{
 		serviceAccount: serviceAccount,
 		config:         config,
-		settings:       factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/identn/apikeyidentn"),
+		settings:       factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/identn/apikeyidentn"),
 		sfGroup:        &singleflight.Group{},
 	}, nil
 }

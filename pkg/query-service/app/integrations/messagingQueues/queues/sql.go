@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	format "github.com/hanzoai/o11y/pkg/query-service/utils"
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
-	"github.com/hanzoai/o11y/pkg/telemetrytraces"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	format "hanzo.ai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/telemetryplane"
+	"hanzo.ai/o11y/pkg/telemetrytraces"
 )
 
 // spanTable — see the kafka sibling. o11y_traces was dropped by HIP-0132;

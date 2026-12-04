@@ -3,7 +3,7 @@ package metricreductionruletypes_test
 import (
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/types/metricreductionruletypes"
+	"hanzo.ai/o11y/pkg/types/metricreductionruletypes"
 	"github.com/stretchr/testify/require"
 )
 

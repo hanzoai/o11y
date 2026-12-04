@@ -11,17 +11,17 @@ import (
 
 	"log/slog"
 
-	"github.com/hanzoai/o11y/pkg/query-service/app/metrics/v4/helpers"
-	"github.com/hanzoai/o11y/pkg/query-service/common"
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	"github.com/hanzoai/o11y/pkg/query-service/interfaces"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/postprocess"
-	"github.com/hanzoai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/o11y/pkg/query-service/app/metrics/v4/helpers"
+	"hanzo.ai/o11y/pkg/query-service/common"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	"hanzo.ai/o11y/pkg/query-service/interfaces"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/postprocess"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
 
-	"github.com/hanzoai/o11y/pkg/types/instrumentationtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"
 )

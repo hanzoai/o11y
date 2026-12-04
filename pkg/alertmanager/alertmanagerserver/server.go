@@ -10,7 +10,7 @@ import (
 	"github.com/prometheus/alertmanager/types"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 	"github.com/prometheus/alertmanager/dispatch"
 	"github.com/prometheus/alertmanager/featurecontrol"
 	"github.com/prometheus/alertmanager/inhibit"
@@ -23,10 +23,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/common/model"
 
-	"github.com/hanzoai/o11y/pkg/alertmanager/alertmanagernotify"
-	"github.com/hanzoai/o11y/pkg/alertmanager/alertmanagertemplate"
-	"github.com/hanzoai/o11y/pkg/alertmanager/nfmanager"
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
+	"hanzo.ai/o11y/pkg/alertmanager/nfmanager"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 )
 
 // This is not a real snapshot file and will never be used. We need this placeholder to ensure maintenance runs on shutdown.

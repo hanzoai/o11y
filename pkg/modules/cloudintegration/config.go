@@ -1,7 +1,7 @@
 package cloudintegration
 
 import (
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 type Config struct {

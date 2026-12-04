@@ -3,7 +3,7 @@ package segmentanalytics
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/factory"
 	segment "github.com/segmentio/analytics-go/v3"
 )
 

@@ -1,6 +1,6 @@
 package coretypes
 
-import "github.com/hanzoai/o11y/pkg/valuer"
+import "hanzo.ai/o11y/pkg/valuer"
 
 var (
 	ActionCategoryAccessControl       = ActionCategory{valuer.NewString("access_control")}

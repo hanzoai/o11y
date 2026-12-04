@@ -3,8 +3,8 @@ package telemetrytypes
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/types/metrictypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/metrictypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // MetadataStore is the interface for the telemetry metadata store.

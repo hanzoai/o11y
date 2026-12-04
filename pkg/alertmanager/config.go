@@ -5,9 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/alertmanager/alertmanagerserver"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 type Config struct {

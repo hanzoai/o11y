@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	logsV3 "github.com/hanzoai/o11y/pkg/query-service/app/logs/v3"
-	logsV4 "github.com/hanzoai/o11y/pkg/query-service/app/logs/v4"
-	metricsv3 "github.com/hanzoai/o11y/pkg/query-service/app/metrics/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	logsV3 "hanzo.ai/o11y/pkg/query-service/app/logs/v3"
+	logsV4 "hanzo.ai/o11y/pkg/query-service/app/logs/v4"
+	metricsv3 "hanzo.ai/o11y/pkg/query-service/app/metrics/v3"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"github.com/stretchr/testify/require"
 )
 

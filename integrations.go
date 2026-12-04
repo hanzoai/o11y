@@ -46,11 +46,11 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/query-service/app/integrations"
-	citypes "github.com/hanzoai/o11y/pkg/types/cloudintegrationtypes"
-	"github.com/hanzoai/o11y/pkg/types/gatewaytypes"
-	"github.com/hanzoai/o11y/pkg/types/zeustypes"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y/pkg/query-service/app/integrations"
+	citypes "hanzo.ai/o11y/pkg/types/cloudintegrationtypes"
+	"hanzo.ai/o11y/pkg/types/gatewaytypes"
+	"hanzo.ai/o11y/pkg/types/zeustypes"
+	"zap-proto.io/zip"
 )
 
 // mountIntegrations registers the integrations face's typed ops on the native

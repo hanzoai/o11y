@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/hanzoai/o11y/pkg/community"
-	"github.com/hanzoai/o11y/pkg/o11y"
+	"hanzo.ai/o11y/pkg/community"
+	"hanzo.ai/o11y/pkg/o11y"
 )
 
 // NewO11yConfig resolves the O11y config from the given YAML files plus the
