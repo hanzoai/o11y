@@ -1,6 +1,6 @@
 // HIP-1241 metrics capability — one native store, three signals.
 //
-//	import "github.com/hanzoai/o11y/metrics"
+//	import "hanzo.ai/o11y/metrics"
 //	metrics.Use(app, metrics.Deps{Logger: log, DataDir: dir, Brand: brand, Org: principal.Org})
 //
 // This code was github.com/hanzoai/metrics, whose NOTICE names this module its
@@ -39,7 +39,7 @@ import (
 
 	luxlog "github.com/luxfi/log"
 	metric "github.com/luxfi/metric"
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // Version is surfaced on the /health routes.

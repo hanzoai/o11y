@@ -3,7 +3,7 @@ package utils
 import (
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
+	"hanzo.ai/o11y/pkg/query-service/constants"
 )
 
 var (

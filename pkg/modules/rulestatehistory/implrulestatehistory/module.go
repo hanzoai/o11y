@@ -5,10 +5,10 @@ import (
 	"math"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/modules/rulestatehistory"
-	"github.com/hanzoai/o11y/pkg/types/rulestatehistorytypes"
-	"github.com/hanzoai/o11y/pkg/types/ruletypes"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/modules/rulestatehistory"
+	"hanzo.ai/o11y/pkg/types/rulestatehistorytypes"
+	"hanzo.ai/o11y/pkg/types/ruletypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 type module struct {

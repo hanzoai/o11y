@@ -3,7 +3,7 @@ package coretypes
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 var errCodeResolvedResourcesNotFound = errors.MustNewCode("resolved_resources_not_found")

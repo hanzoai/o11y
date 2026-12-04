@@ -7,7 +7,7 @@ package o11y
 import (
 	"net/http"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // route registers one hatch at its full public address. See mountHatches for

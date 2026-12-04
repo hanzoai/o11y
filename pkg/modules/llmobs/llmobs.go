@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/llmobstypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/llmobstypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Module is the native LLM-observability surface that absorbs the upstream product:

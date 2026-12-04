@@ -3,14 +3,14 @@ package implserviceaccount
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/http/binding"
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/hanzoai/o11y/pkg/modules/serviceaccount"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/hanzoai/o11y/pkg/types/serviceaccounttypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/http/binding"
+	"hanzo.ai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/modules/serviceaccount"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/types/serviceaccounttypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type handler struct {

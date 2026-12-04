@@ -7,16 +7,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/datastoresql"
+	"hanzo.ai/o11y/pkg/datastoresql"
 
 	sqlbuilder "github.com/hanzo-ds/sqlbuilder"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/rulestatehistorytypes"
-	"github.com/hanzoai/o11y/pkg/types/ruletypes"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/telemetryplane"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/rulestatehistorytypes"
+	"hanzo.ai/o11y/pkg/types/ruletypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 // o11y_analytics is NOT the event plane and must not be repointed at it:

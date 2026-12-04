@@ -3,8 +3,8 @@ package transition
 import (
 	"fmt"
 
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 // ConvertV5TimeSeriesDataToV4Result converts v5 TimeSeriesData to v4 Result.

@@ -1,6 +1,6 @@
 package logparsingpipeline
 
-import "github.com/hanzoai/o11y/pkg/errors"
+import "hanzo.ai/o11y/pkg/errors"
 
 var (
 	CodeInvalidOperatorType       = errors.MustNewCode("operator_type_mismatch")

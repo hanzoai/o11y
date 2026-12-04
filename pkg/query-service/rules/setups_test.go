@@ -5,19 +5,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/flagger"
-	"github.com/hanzoai/o11y/pkg/instrumentation/instrumentationtest"
-	"github.com/hanzoai/o11y/pkg/querier"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/telemetrylogs"
-	"github.com/hanzoai/o11y/pkg/telemetrymetrics"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/telemetrytraces"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes/telemetrytypestest"
+	"hanzo.ai/o11y/pkg/flagger"
+	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
+	"hanzo.ai/o11y/pkg/querier"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/telemetrylogs"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/telemetrytraces"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes/telemetrytypestest"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hanzoai/o11y/pkg/flagger/flaggertest"
+	"hanzo.ai/o11y/pkg/flagger/flaggertest"
 )
 
 func prepareQuerierForMetrics(t *testing.T, telemetryStore telemetrystore.TelemetryStore) (querier.Querier, *telemetrytypestest.MockMetadataStore) {

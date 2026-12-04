@@ -3,8 +3,8 @@ package retention
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/types/retentiontypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/retentiontypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Getter resolves retention data and expressions for read paths.

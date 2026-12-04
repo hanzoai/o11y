@@ -1,7 +1,7 @@
 package authz
 
 import (
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 // Config configures o11y's authorization seam. Hanzo IAM is the sole

@@ -6,14 +6,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/identn/iamidentn"
-	"github.com/hanzoai/o11y/pkg/modules/errortracking"
-	"github.com/hanzoai/o11y/pkg/modules/sentry"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/errortrackingtypes"
-	"github.com/hanzoai/o11y/pkg/types/sentrytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/identn/iamidentn"
+	"hanzo.ai/o11y/pkg/modules/errortracking"
+	"hanzo.ai/o11y/pkg/modules/sentry"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
+	"hanzo.ai/o11y/pkg/types/sentrytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // nowUTC is the ONE package time source for lifecycle writes (overridable in tests).

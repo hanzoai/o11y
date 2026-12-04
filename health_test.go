@@ -6,10 +6,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/hanzoai/o11y"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/http/render"
+	"zap-proto.io/zip"
 )
 
 // fakeHealth stands in for the runtime's factory.Handler. It renders through the

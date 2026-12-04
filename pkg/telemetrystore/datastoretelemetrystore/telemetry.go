@@ -1,7 +1,7 @@
 package datastoretelemetrystore
 
 import (
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 	"go.opentelemetry.io/otel/metric"
 )
 

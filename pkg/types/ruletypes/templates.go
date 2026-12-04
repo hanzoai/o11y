@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 
 	htmltpl "html/template"
 	texttpl "text/template"

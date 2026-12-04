@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/zapreceiver"
+	"hanzo.ai/o11y/pkg/zapreceiver"
 	"github.com/luxfi/zap"
 )
 

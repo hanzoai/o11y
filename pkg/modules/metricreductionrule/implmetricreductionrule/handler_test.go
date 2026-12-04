@@ -5,12 +5,12 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/http/routing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // The three per-rule routes address a rule by a PATH segment, so what has to

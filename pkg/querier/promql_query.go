@@ -15,13 +15,13 @@ import (
 	"github.com/prometheus/prometheus/promql"
 	"github.com/prometheus/prometheus/promql/parser"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/prometheus"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/types/ctxtypes"
-	"github.com/hanzoai/o11y/pkg/types/instrumentationtypes"
-	qbv5 "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/prometheus"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
+	qbv5 "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 // unquotedDottedNamePattern matches unquoted identifiers containing dots

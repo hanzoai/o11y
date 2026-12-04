@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/http/routing"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/gatewaytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/gatewaytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/stretchr/testify/assert"
 )
 

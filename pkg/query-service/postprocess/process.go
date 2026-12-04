@@ -5,9 +5,9 @@ import (
 
 	"github.com/hanzoai/govaluate"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/query-service/app/queryBuilder"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/query-service/app/queryBuilder"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 // postProcessResult applies having clause, metric limit, reduce function to the result

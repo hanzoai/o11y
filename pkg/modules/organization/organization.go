@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type Getter interface {

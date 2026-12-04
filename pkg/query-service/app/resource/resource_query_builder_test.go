@@ -4,9 +4,9 @@ import (
 	"reflect"
 	"testing"
 
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/telemetrylogs"
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/telemetrylogs"
+	"hanzo.ai/o11y/pkg/telemetryplane"
 )
 
 func Test_buildResourceFilter(t *testing.T) {

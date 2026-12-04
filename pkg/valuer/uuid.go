@@ -6,7 +6,7 @@ import (
 	"reflect"
 
 	"github.com/google/uuid"
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 var _ Valuer = (*UUID)(nil)

@@ -3,9 +3,9 @@ package impldashboard
 import (
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/types/dashboardtypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/dashboardtypes"
 )
 
 type Compiled struct {

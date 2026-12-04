@@ -10,10 +10,10 @@ import (
 	"github.com/open-telemetry/opamp-go/server"
 	"github.com/open-telemetry/opamp-go/server/types"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/instrumentation"
-	model "github.com/hanzoai/o11y/pkg/query-service/app/opamp/model"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/instrumentation"
+	model "hanzo.ai/o11y/pkg/query-service/app/opamp/model"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var opAmpServer *Server

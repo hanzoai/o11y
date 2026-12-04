@@ -3,7 +3,7 @@ package zeus
 import (
 	"net/url"
 
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 var _ factory.Config = (*Config)(nil)

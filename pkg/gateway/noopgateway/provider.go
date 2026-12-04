@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/gateway"
-	"github.com/hanzoai/o11y/pkg/types/gatewaytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/gateway"
+	"hanzo.ai/o11y/pkg/types/gatewaytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type provider struct{}

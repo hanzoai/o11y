@@ -3,11 +3,11 @@ package nooplicensing
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/licensing"
-	"github.com/hanzoai/o11y/pkg/types/licensetypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/licensing"
+	"hanzo.ai/o11y/pkg/types/licensetypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type noopLicensing struct {

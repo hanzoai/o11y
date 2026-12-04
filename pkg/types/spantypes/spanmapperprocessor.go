@@ -3,8 +3,8 @@ package spantypes
 import (
 	"sort"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/query-service/agentConf"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/query-service/agentConf"
 	"gopkg.in/yaml.v3"
 )
 

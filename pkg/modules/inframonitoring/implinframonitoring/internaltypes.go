@@ -1,6 +1,6 @@
 package implinframonitoring
 
-import "github.com/hanzoai/o11y/pkg/types/inframonitoringtypes"
+import "hanzo.ai/o11y/pkg/types/inframonitoringtypes"
 
 // The types in this file are only used within the implinframonitoring package, and are not exposed outside.
 // They are primarily used for internal processing and structuring of data within the module's implementation.

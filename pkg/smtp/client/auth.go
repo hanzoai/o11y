@@ -4,7 +4,7 @@ import (
 	"net/smtp"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 type loginAuth struct {

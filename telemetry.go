@@ -23,13 +23,13 @@ package o11y
 // here and every other path under the prefix still reaches the runtime
 // untouched (telemetry_test.go pins both halves).
 
-//go:generate go run github.com/zap-proto/zip/cmd/zipdoc
+//go:generate go run zap-proto.io/zip/cmd/zipdoc
 
 import (
 	"context"
 	"time"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // mountTelemetry registers the five typed telemetry ops on the native router.

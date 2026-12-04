@@ -3,10 +3,10 @@ package noopzeus
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/types/zeustypes"
-	"github.com/hanzoai/o11y/pkg/zeus"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/types/zeustypes"
+	"hanzo.ai/o11y/pkg/zeus"
 )
 
 type provider struct{}

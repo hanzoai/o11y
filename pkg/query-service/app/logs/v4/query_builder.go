@@ -4,14 +4,14 @@ import (
 	"fmt"
 	"strings"
 
-	logsV3 "github.com/hanzoai/o11y/pkg/query-service/app/logs/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/app/resource"
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/telemetrylogs"
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
+	logsV3 "hanzo.ai/o11y/pkg/query-service/app/logs/v3"
+	"hanzo.ai/o11y/pkg/query-service/app/resource"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/telemetrylogs"
+	"hanzo.ai/o11y/pkg/telemetryplane"
 )
 
 var logOperators = map[v3.FilterOperator]string{

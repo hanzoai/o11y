@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/http/routing"
-	"github.com/hanzoai/o11y/pkg/query-service/common"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/query-service/common"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -6,16 +6,16 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/datastoresql"
+	"hanzo.ai/o11y/pkg/datastoresql"
 
 	"github.com/hanzo-ds/sqlbuilder"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/flagger"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/telemetryresourcefilter"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/flagger"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/telemetryresourcefilter"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 type auditQueryStatementBuilder struct {
@@ -41,7 +41,7 @@ func NewAuditQueryStatementBuilder(
 	jsonKeyToKey qbtypes.JsonKeyToFieldFunc,
 	flagger flagger.Flagger,
 ) *auditQueryStatementBuilder {
-	auditSettings := factory.NewScopedProviderSettings(settings, "github.com/hanzoai/o11y/pkg/telemetryaudit")
+	auditSettings := factory.NewScopedProviderSettings(settings, "hanzo.ai/o11y/pkg/telemetryaudit")
 
 	resourceFilterStmtBuilder := telemetryresourcefilter.New[qbtypes.LogAggregation](
 		settings,

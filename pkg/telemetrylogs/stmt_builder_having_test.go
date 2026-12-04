@@ -3,8 +3,8 @@ package telemetrylogs
 import (
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/web"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/web"
 )
 
 type provider struct{}

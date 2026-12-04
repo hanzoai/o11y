@@ -7,14 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/http/routing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hanzoai/o11y/pkg/modules/preference"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/preferencetypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/modules/preference"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/preferencetypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // The four per-preference routes name the preference by a PATH segment, so what

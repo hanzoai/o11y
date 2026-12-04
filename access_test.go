@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/valuer"
+	"zap-proto.io/zip"
 )
 
 // THE WIRE PROOF, for the access-control face.

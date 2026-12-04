@@ -3,7 +3,7 @@ package sqlstoretest
 import (
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/sqlstore"
 	"github.com/uptrace/bun/schema"
 )
 

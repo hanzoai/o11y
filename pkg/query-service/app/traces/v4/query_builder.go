@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/query-service/app/resource"
-	tracesV3 "github.com/hanzoai/o11y/pkg/query-service/app/traces/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/telemetrytraces"
+	"hanzo.ai/o11y/pkg/query-service/app/resource"
+	tracesV3 "hanzo.ai/o11y/pkg/query-service/app/traces/v3"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/telemetrytraces"
 )
 
 const NANOSECOND = 1000000000

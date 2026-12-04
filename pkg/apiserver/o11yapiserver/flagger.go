@@ -3,10 +3,10 @@ package o11yapiserver
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/http/handler"
-	"github.com/hanzoai/o11y/pkg/http/routing"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/featuretypes"
+	"hanzo.ai/o11y/pkg/http/handler"
+	"hanzo.ai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/featuretypes"
 )
 
 // addFlaggerRoutes registers the one features route on the runtime's own

@@ -6,12 +6,12 @@ import (
 	"sync"
 
 	"github.com/expr-lang/expr"
-	"github.com/hanzoai/o11y/pkg/alertmanager/nfmanager"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/alertmanager/nfmanager"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"github.com/prometheus/common/model"
 
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 type provider struct {
@@ -33,7 +33,7 @@ func NewFactory(routeStore alertmanagertypes.RouteStore) factory.ProviderFactory
 
 // New creates a new rule-based grouping strategy provider.
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config nfmanager.Config, routeStore alertmanagertypes.RouteStore) (nfmanager.NotificationManager, error) {
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/alertmanager/nfmanager/rulebasednotification")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/alertmanager/nfmanager/rulebasednotification")
 
 	return &provider{
 		settings:                             settings,

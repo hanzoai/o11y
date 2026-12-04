@@ -1,7 +1,7 @@
 package factory
 
 import (
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 // Named is implemented by all types of factories.

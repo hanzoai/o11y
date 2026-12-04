@@ -4,9 +4,9 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	routeTypes "github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	routeTypes "hanzo.ai/o11y/pkg/types/alertmanagertypes"
 )
 
 type store struct {

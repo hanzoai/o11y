@@ -49,7 +49,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // mountIdentity registers the identity face's typed ops on the native router.

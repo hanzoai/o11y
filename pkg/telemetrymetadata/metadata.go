@@ -7,27 +7,27 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/datastoresql"
+	"hanzo.ai/o11y/pkg/datastoresql"
 
 	"github.com/hanzo-ds/sqlbuilder"
 	"golang.org/x/exp/maps"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/flagger"
-	"github.com/hanzoai/o11y/pkg/querybuilder"
-	"github.com/hanzoai/o11y/pkg/telemetryaudit"
-	"github.com/hanzoai/o11y/pkg/telemetrylogs"
-	"github.com/hanzoai/o11y/pkg/telemetrymetrics"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/telemetrytraces"
-	"github.com/hanzoai/o11y/pkg/types/ctxtypes"
-	"github.com/hanzoai/o11y/pkg/types/featuretypes"
-	"github.com/hanzoai/o11y/pkg/types/instrumentationtypes"
-	"github.com/hanzoai/o11y/pkg/types/metrictypes"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/flagger"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	"hanzo.ai/o11y/pkg/telemetryaudit"
+	"hanzo.ai/o11y/pkg/telemetrylogs"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/telemetrytraces"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/o11y/pkg/types/featuretypes"
+	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
+	"hanzo.ai/o11y/pkg/types/metrictypes"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var (
@@ -102,7 +102,7 @@ func NewTelemetryMetaStore(
 	columnEvolutionMetadataTblName string,
 	fl flagger.Flagger,
 ) telemetrytypes.MetadataStore {
-	metadataSettings := factory.NewScopedProviderSettings(settings, "github.com/hanzoai/o11y/pkg/telemetrymetadata")
+	metadataSettings := factory.NewScopedProviderSettings(settings, "hanzo.ai/o11y/pkg/telemetrymetadata")
 
 	fm := NewFieldMapper()
 	conditionBuilder := NewConditionBuilder(fm)

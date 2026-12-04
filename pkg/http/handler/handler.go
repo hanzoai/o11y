@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/http/render"
 	"github.com/swaggest/openapi-go"
 	"github.com/swaggest/openapi-go/openapi3"
 )

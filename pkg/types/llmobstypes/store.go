@@ -3,7 +3,7 @@ package llmobstypes
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Store persists the two net-new tables (scores, annotations). The span views

@@ -10,11 +10,11 @@ import (
 	"github.com/hanzokv/go/extra/kvotel/v9"
 	kv "github.com/hanzokv/go/v9"
 
-	"github.com/hanzoai/o11y/pkg/cache"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/types/cachetypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/cache"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/types/cachetypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type provider struct {
@@ -27,7 +27,7 @@ func NewFactory() factory.ProviderFactory[cache.Cache, cache.Config] {
 }
 
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config cache.Config) (cache.Cache, error) {
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/cache/rediscache")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/cache/rediscache")
 	client := kv.NewClient(&kv.Options{
 		Addr:     strings.Join([]string{config.Redis.Host, fmt.Sprint(config.Redis.Port)}, ":"),
 		Password: config.Redis.Password,

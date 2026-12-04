@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/hanzoai/o11y/pkg/instrumentation/instrumentationtest"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/sqlstore/sqlstoretest"
-	"github.com/hanzoai/o11y/pkg/types/ruletypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/sqlstore/sqlstoretest"
+	"hanzo.ai/o11y/pkg/types/ruletypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/stretchr/testify/require"
 )
 

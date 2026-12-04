@@ -8,12 +8,12 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	dsmock "github.com/hanzo-ds/mock"
-	"github.com/hanzoai/o11y/pkg/modules/tracedetail/impltracedetail"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/telemetrystore/telemetrystoretest"
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
-	"github.com/hanzoai/o11y/pkg/types/spantypes/spantypestest"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/modules/tracedetail/impltracedetail"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
+	"hanzo.ai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/types/spantypes/spantypestest"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -12,8 +12,8 @@ import (
 	"slices"
 
 	"github.com/hanzoai/govaluate"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/http/binding"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/http/binding"
 )
 
 type QueryBuilderFormula struct {

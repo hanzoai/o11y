@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/zapmetricreceiver"
+	"hanzo.ai/o11y/pkg/zapmetricreceiver"
 )
 
 func f64(v float64) *float64 { return &v }

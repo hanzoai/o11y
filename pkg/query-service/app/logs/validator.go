@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 func ValidateUpdateFieldPayload(field *model.UpdateField) error {

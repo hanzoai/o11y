@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 	jsoniter "github.com/json-iterator/go"
 	"github.com/tidwall/gjson"
 )

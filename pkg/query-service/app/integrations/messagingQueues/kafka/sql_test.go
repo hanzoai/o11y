@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/hanzoai/o11y/pkg/telemetryplane"
-	"github.com/hanzoai/o11y/pkg/telemetrytraces"
+	"hanzo.ai/o11y/pkg/telemetryplane"
+	"hanzo.ai/o11y/pkg/telemetrytraces"
 )
 
 // This package had NO test at all, and thirteen SQL templates in it named

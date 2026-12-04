@@ -7,9 +7,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	"github.com/hanzoai/o11y/pkg/types/pipelinetypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	"hanzo.ai/o11y/pkg/types/pipelinetypes"
 )
 
 var lockLogsPipelineSpec sync.RWMutex

@@ -6,9 +6,9 @@ import (
 
 	"github.com/open-feature/go-sdk/openfeature"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/types/featuretypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/types/featuretypes"
 )
 
 // Any feature flag provider has to implement this interface.
@@ -64,7 +64,7 @@ type flagger struct {
 }
 
 func New(ctx context.Context, ps factory.ProviderSettings, config Config, registry featuretypes.Registry, factories ...factory.ProviderFactory[FlaggerProvider, Config]) (Flagger, error) {
-	settings := factory.NewScopedProviderSettings(ps, "github.com/hanzoai/o11y/pkg/flagger")
+	settings := factory.NewScopedProviderSettings(ps, "hanzo.ai/o11y/pkg/flagger")
 
 	providers := make(map[string]FlaggerProvider)
 	clients := make(map[string]*openfeature.Client)

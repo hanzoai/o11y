@@ -1,6 +1,6 @@
 package telemetrymetrics
 
-import "github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+import "hanzo.ai/o11y/pkg/types/telemetrytypes"
 
 var IntrinsicFields = []string{
 	"__normalized",

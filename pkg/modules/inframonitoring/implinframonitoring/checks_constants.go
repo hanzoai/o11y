@@ -1,6 +1,6 @@
 package implinframonitoring
 
-import "github.com/hanzoai/o11y/pkg/types/inframonitoringtypes"
+import "hanzo.ai/o11y/pkg/types/inframonitoringtypes"
 
 // Component names — the 5 OTel collector receivers/processors that produce
 // metrics and resource attributes consumed by infra-monitoring tabs. Bare

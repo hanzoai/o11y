@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/hanzoai/o11y/pkg/prometheus"
+	"hanzo.ai/o11y/pkg/prometheus"
 	"github.com/prometheus/prometheus/prompb"
 	"github.com/prometheus/prometheus/storage"
 )

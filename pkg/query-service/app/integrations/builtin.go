@@ -13,7 +13,7 @@ import (
 	"io/fs"
 	"path"
 
-	"github.com/hanzoai/o11y/pkg/query-service/model"
+	"hanzo.ai/o11y/pkg/query-service/model"
 	koanfJson "github.com/knadh/koanf/parsers/json"
 	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"

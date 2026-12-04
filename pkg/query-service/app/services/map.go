@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	datastore "github.com/hanzo-ds/go"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
+	"hanzo.ai/o11y/pkg/query-service/model"
 )
 
 var (

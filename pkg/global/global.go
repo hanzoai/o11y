@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/globaltypes"
+	"hanzo.ai/o11y/pkg/types/globaltypes"
 )
 
 type Global interface {

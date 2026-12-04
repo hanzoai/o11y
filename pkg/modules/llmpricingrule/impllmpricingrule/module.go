@@ -5,14 +5,14 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/flagger"
-	"github.com/hanzoai/o11y/pkg/modules/llmpricingrule"
-	"github.com/hanzoai/o11y/pkg/query-service/agentConf"
-	"github.com/hanzoai/o11y/pkg/types/featuretypes"
-	"github.com/hanzoai/o11y/pkg/types/llmpricingruletypes"
-	"github.com/hanzoai/o11y/pkg/types/opamptypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/flagger"
+	"hanzo.ai/o11y/pkg/modules/llmpricingrule"
+	"hanzo.ai/o11y/pkg/query-service/agentConf"
+	"hanzo.ai/o11y/pkg/types/featuretypes"
+	"hanzo.ai/o11y/pkg/types/llmpricingruletypes"
+	"hanzo.ai/o11y/pkg/types/opamptypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type module struct {

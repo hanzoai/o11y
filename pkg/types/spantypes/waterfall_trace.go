@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/types/cachetypes"
+	"hanzo.ai/o11y/pkg/types/cachetypes"
 )
 
 type TraceSummary struct {

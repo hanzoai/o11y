@@ -1,6 +1,6 @@
 package telemetrymetadata
 
-import "github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+import "hanzo.ai/o11y/pkg/types/telemetrytypes"
 
 type BackwardCompatibleKeyMap map[string]string
 

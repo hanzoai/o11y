@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/types/sentrytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/types/sentrytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Sentry error events are the error facts of event.fact — the ONE occurrence table,

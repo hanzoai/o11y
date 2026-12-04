@@ -3,7 +3,7 @@ package types
 import (
 	"encoding/json"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 // Do not take inspiration from this. This is a hack to avoid using valuer.String and use upper case strings.

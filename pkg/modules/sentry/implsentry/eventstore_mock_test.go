@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	dsmock "github.com/hanzo-ds/mock"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/telemetrystore/telemetrystoretest"
-	"github.com/hanzoai/o11y/pkg/types/sentrytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
+	"hanzo.ai/o11y/pkg/types/sentrytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

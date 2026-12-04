@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/telemetrytraces"
+	"hanzo.ai/o11y/pkg/telemetrytraces"
 )
 
 type migrateCommon struct {

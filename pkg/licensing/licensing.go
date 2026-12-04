@@ -4,11 +4,11 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/statsreporter"
-	"github.com/hanzoai/o11y/pkg/types/licensetypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/statsreporter"
+	"hanzo.ai/o11y/pkg/types/licensetypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var (

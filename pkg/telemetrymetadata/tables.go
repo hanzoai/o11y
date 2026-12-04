@@ -1,6 +1,6 @@
 package telemetrymetadata
 
-import "github.com/hanzoai/o11y/pkg/telemetryplane"
+import "hanzo.ai/o11y/pkg/telemetryplane"
 
 // DBName is NOT the event plane, and that is deliberate.
 //

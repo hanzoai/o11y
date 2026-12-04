@@ -1,10 +1,10 @@
 package tracefunneltypes
 
 import (
-	"github.com/hanzoai/o11y/pkg/errors"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/uptrace/bun"
 )
 

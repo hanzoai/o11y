@@ -4,8 +4,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/pprof"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/pprof"
 )
 
 type provider struct {

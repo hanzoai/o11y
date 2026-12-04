@@ -10,10 +10,10 @@ import (
 	"github.com/expr-lang/expr/ast"
 	"github.com/expr-lang/expr/parser"
 	"github.com/google/uuid"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	"github.com/hanzoai/o11y/pkg/query-service/queryBuilderToExpr"
-	"github.com/hanzoai/o11y/pkg/types/pipelinetypes"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	"hanzo.ai/o11y/pkg/query-service/queryBuilderToExpr"
+	"hanzo.ai/o11y/pkg/types/pipelinetypes"
 	o11ystanzahelper "github.com/hanzoai/otel-collector/processor/o11ylogspipelineprocessor/stanza/operator/helper"
 )
 

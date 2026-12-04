@@ -3,7 +3,7 @@ package emailing
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/types/emailtypes"
+	"hanzo.ai/o11y/pkg/types/emailtypes"
 )
 
 type Emailing interface {

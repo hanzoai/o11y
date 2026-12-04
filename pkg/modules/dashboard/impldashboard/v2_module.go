@@ -3,11 +3,11 @@ package impldashboard
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/hanzoai/o11y/pkg/types/dashboardtypes"
-	"github.com/hanzoai/o11y/pkg/types/tagtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/types/dashboardtypes"
+	"hanzo.ai/o11y/pkg/types/tagtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 func (m *module) CreateV2(ctx context.Context, orgID valuer.UUID, createdBy string, creator valuer.UUID, source dashboardtypes.Source, postable dashboardtypes.PostableDashboardV2) (*dashboardtypes.DashboardV2, error) {

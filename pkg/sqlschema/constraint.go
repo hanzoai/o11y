@@ -3,7 +3,7 @@ package sqlschema
 import (
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var (

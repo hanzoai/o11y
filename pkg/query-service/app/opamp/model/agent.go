@@ -8,14 +8,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/types/opamptypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/opamptypes"
+	"hanzo.ai/o11y/pkg/valuer"
 
 	"github.com/open-telemetry/opamp-go/protobufs"
 	opampTypes "github.com/open-telemetry/opamp-go/server/types"
-	"github.com/zap-proto/zap2pb"
+	"zap-proto.io/zap2pb"
 )
 
 type Agent struct {

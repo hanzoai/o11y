@@ -3,9 +3,9 @@ package impllogspipeline
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/modules/logspipeline"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/modules/logspipeline"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 const elementType = "log_pipelines"

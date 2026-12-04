@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Store persists the one net-new table (o11y_issues). Every method is org-scoped:

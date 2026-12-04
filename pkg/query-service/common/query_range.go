@@ -5,10 +5,10 @@ import (
 	"sort"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/querycache"
-	"github.com/hanzoai/o11y/pkg/query-service/utils/labels"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/querycache"
+	"hanzo.ai/o11y/pkg/query-service/utils/labels"
 )
 
 func AdjustedMetricTimeRange(start, end, step int64, mq v3.BuilderQuery) (int64, int64) {

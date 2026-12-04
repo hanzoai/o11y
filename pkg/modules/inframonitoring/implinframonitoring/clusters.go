@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"github.com/hanzoai/o11y/pkg/types/inframonitoringtypes"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // buildClusterRecords assembles the page records. Node condition counts and

@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/hanzo-ds/sqlparser/parser"
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 // excludedFunctions contains functions that should cause ExtractOriginField to return empty string.

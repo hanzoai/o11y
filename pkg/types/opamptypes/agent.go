@@ -3,9 +3,9 @@ package opamptypes
 import (
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/open-telemetry/opamp-go/protobufs"
 	"github.com/uptrace/bun"
 )

@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlstore"
 	"github.com/uptrace/bun"
 )
 
@@ -21,7 +21,7 @@ func NewLoggingFactory() factory.ProviderFactory[sqlstore.SQLStoreHook, sqlstore
 
 func NewLogging(ctx context.Context, providerSettings factory.ProviderSettings, config sqlstore.Config) (sqlstore.SQLStoreHook, error) {
 	return &logging{
-		logger: factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/sqlstore/sqlstorehook").Logger(),
+		logger: factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/sqlstore/sqlstorehook").Logger(),
 		level:  slog.LevelDebug,
 	}, nil
 }

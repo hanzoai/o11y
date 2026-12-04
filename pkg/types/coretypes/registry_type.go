@@ -3,7 +3,7 @@ package coretypes
 import (
 	"regexp"
 
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var Types = []Type{

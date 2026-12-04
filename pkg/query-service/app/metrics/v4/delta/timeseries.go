@@ -3,10 +3,10 @@ package delta
 import (
 	"fmt"
 
-	"github.com/hanzoai/o11y/pkg/query-service/app/metrics/v4/helpers"
-	"github.com/hanzoai/o11y/pkg/query-service/constants"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/query-service/app/metrics/v4/helpers"
+	"hanzo.ai/o11y/pkg/query-service/constants"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/utils"
 )
 
 // TODO(srikanthccv): support multiple quantiles; see https://github.com/hanzoai/o11y/issues/4016#issuecomment-1838583305

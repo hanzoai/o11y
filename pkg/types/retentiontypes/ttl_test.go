@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types"
 	"github.com/stretchr/testify/require"
 )
 

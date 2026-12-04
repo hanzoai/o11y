@@ -6,11 +6,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hanzoai/o11y/cmd"
-	"github.com/hanzoai/o11y/pkg/community"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/o11y"
-	"github.com/hanzoai/o11y/pkg/version"
+	"hanzo.ai/o11y/cmd"
+	"hanzo.ai/o11y/pkg/community"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/o11y"
+	"hanzo.ai/o11y/pkg/version"
 )
 
 func registerServer(parentCmd *cobra.Command, logger *slog.Logger) {

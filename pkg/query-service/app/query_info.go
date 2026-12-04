@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/querier"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/querier"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 // TODO(srikanthccv): Move to the querier layer

@@ -31,13 +31,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/identn"
-	"github.com/hanzoai/o11y/pkg/modules/user"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/identn"
+	"hanzo.ai/o11y/pkg/modules/user"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Canonical identity headers injected by hanzoai/gateway after it validates the
@@ -104,7 +104,7 @@ func NewFactory(resolver OrgResolver, creator OrgCreator, authorizer Authorizer,
 
 func New(providerSettings factory.ProviderSettings, resolver OrgResolver, creator OrgCreator, authorizer Authorizer, users UserResolver, userMaker UserCreator) (identn.IdentN, error) {
 	return &provider{
-		settings:   factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/identn/iamidentn"),
+		settings:   factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/identn/iamidentn"),
 		resolver:   resolver,
 		creator:    creator,
 		authorizer: authorizer,

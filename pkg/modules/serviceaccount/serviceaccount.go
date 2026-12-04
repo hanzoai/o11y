@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/statsreporter"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/serviceaccounttypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/statsreporter"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/serviceaccounttypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type Getter interface {

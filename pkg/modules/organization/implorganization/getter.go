@@ -3,11 +3,11 @@ package implorganization
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/modules/organization"
-	"github.com/hanzoai/o11y/pkg/sharder"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/modules/organization"
+	"hanzo.ai/o11y/pkg/sharder"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type getter struct {

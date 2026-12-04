@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	"hanzo.ai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 // THE WIRE PROOF for the traces face — logs_test.go's discipline applied to the

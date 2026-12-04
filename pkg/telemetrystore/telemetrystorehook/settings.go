@@ -4,9 +4,9 @@ import (
 	"context"
 
 	datastore "github.com/hanzo-ds/go"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
 )
 
 type provider struct {

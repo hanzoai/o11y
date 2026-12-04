@@ -38,7 +38,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // mountLogs registers the nine typed logs ops on the native router. The

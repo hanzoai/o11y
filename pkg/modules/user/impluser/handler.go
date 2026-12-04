@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/http/render"
-	root "github.com/hanzoai/o11y/pkg/modules/user"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/http/render"
+	root "hanzo.ai/o11y/pkg/modules/user"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type handler struct{}

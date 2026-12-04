@@ -6,10 +6,10 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	datastore "github.com/hanzo-ds/go"
 	dsmock "github.com/hanzo-ds/mock"
-	"github.com/hanzoai/o11y/pkg/telemetrystore"
-	"github.com/hanzoai/o11y/pkg/telemetrystore/datastoremock"
-	"github.com/hanzoai/o11y/pkg/telemetrystore/datastoretelemetrystore"
-	"github.com/hanzoai/o11y/pkg/types/telemetrystoretypes"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/telemetrystore/datastoremock"
+	"hanzo.ai/o11y/pkg/telemetrystore/datastoretelemetrystore"
+	"hanzo.ai/o11y/pkg/types/telemetrystoretypes"
 )
 
 var _ telemetrystore.TelemetryStore = (*Provider)(nil)

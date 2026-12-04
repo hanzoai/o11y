@@ -3,7 +3,7 @@ package authtypes
 import (
 	"encoding/json"
 
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Identity is WHO a request is, as resolved by an identN provider. It is

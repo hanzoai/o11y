@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/errortrackingtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Module is the grouped-Issue lifecycle over the error facts of the event plane

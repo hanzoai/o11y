@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/instrumentation/instrumentationtest"
-	"github.com/hanzoai/o11y/pkg/types/parsertypes"
-	"github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
+	"hanzo.ai/o11y/pkg/types/parsertypes"
+	"hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 func TestAPI_AnalyzeQueryFilter(t *testing.T) {

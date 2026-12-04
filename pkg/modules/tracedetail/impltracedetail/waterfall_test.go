@@ -37,7 +37,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/types/spantypes"
 	"github.com/stretchr/testify/assert"
 )
 

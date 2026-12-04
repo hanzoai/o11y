@@ -3,7 +3,7 @@ package implinframonitoring
 import (
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/types/inframonitoringtypes"
+	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
 	"github.com/stretchr/testify/require"
 )
 

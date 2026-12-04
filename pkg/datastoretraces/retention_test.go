@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/telemetrytraces"
+	"hanzo.ai/o11y/pkg/telemetrytraces"
 )
 
 // planeWriters is every INSERT this package issues, paired with the table it

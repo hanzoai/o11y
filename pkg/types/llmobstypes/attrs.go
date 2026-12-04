@@ -1,6 +1,6 @@
 package llmobstypes
 
-import "github.com/hanzoai/o11y/pkg/errors"
+import "hanzo.ai/o11y/pkg/errors"
 
 // OTel GenAI semantic-convention attribute keys used to project O11y spans
 // into LLM observations. The pricing-owned keys

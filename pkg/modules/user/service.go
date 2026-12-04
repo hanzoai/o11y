@@ -1,6 +1,6 @@
 package user
 
-import "github.com/hanzoai/o11y/pkg/factory"
+import "hanzo.ai/o11y/pkg/factory"
 
 type Service interface {
 	factory.ServiceWithHealthy

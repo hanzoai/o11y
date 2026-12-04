@@ -3,7 +3,7 @@ package zeustypes
 import (
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 type MeterWindow struct {

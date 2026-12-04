@@ -3,10 +3,10 @@ package impltag
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/modules/tag"
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/hanzoai/o11y/pkg/types/tagtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/modules/tag"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/types/tagtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type module struct {

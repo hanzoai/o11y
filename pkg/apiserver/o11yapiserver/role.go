@@ -3,11 +3,11 @@ package o11yapiserver
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/http/handler"
-	"github.com/hanzoai/o11y/pkg/http/routing"
-	"github.com/hanzoai/o11y/pkg/types"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
+	"hanzo.ai/o11y/pkg/http/handler"
+	"hanzo.ai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/coretypes"
 )
 
 // ALL FIVE role routes are ALSO declared as typed ops at the module's mount

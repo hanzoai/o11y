@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 	"gonum.org/v1/gonum/graph/simple"
 	"gonum.org/v1/gonum/graph/topo"
 )
@@ -47,7 +47,7 @@ func NewRegistry(ctx context.Context, logger *slog.Logger, services ...NamedServ
 		servicesByName[s.Name()] = ss
 	}
 
-	registryLogger := logger.With(slog.String("pkg", "github.com/hanzoai/o11y/pkg/factory"))
+	registryLogger := logger.With(slog.String("pkg", "hanzo.ai/o11y/pkg/factory"))
 
 	for _, ss := range servicesWithState {
 		for _, dep := range ss.service.DependsOn() {

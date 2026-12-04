@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/valuer"
 
-	traceFunnels "github.com/hanzoai/o11y/pkg/types/tracefunneltypes"
+	traceFunnels "hanzo.ai/o11y/pkg/types/tracefunneltypes"
 )
 
 // Module defines the interface for trace funnel operations.

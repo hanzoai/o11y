@@ -5,8 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/hanzoai/o11y"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"zap-proto.io/zip"
 )
 
 // Mount is total: it must not fail, and it must leave every route the runtime

@@ -38,7 +38,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // mountPlatform registers the typed platform ops on the native router, in the

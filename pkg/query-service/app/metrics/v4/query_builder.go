@@ -4,14 +4,14 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/query-service/app/metrics"
-	metricsV3 "github.com/hanzoai/o11y/pkg/query-service/app/metrics/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/app/metrics/v4/cumulative"
-	"github.com/hanzoai/o11y/pkg/query-service/app/metrics/v4/delta"
-	"github.com/hanzoai/o11y/pkg/query-service/app/metrics/v4/helpers"
-	"github.com/hanzoai/o11y/pkg/query-service/common"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/app/metrics"
+	metricsV3 "hanzo.ai/o11y/pkg/query-service/app/metrics/v3"
+	"hanzo.ai/o11y/pkg/query-service/app/metrics/v4/cumulative"
+	"hanzo.ai/o11y/pkg/query-service/app/metrics/v4/delta"
+	"hanzo.ai/o11y/pkg/query-service/app/metrics/v4/helpers"
+	"hanzo.ai/o11y/pkg/query-service/common"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 // PrepareMetricQuery prepares the query to be used for fetching metrics

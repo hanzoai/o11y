@@ -48,9 +48,9 @@ import (
 
 	datastore "github.com/hanzo-ds/go"
 	"github.com/hanzo-ds/go/lib/driver"
-	"github.com/hanzoai/o11y/pkg/sightings"
-	"github.com/hanzoai/o11y/pkg/telemetrylogs"
-	"github.com/hanzoai/o11y/pkg/zaplogreceiver"
+	"hanzo.ai/o11y/pkg/sightings"
+	"hanzo.ai/o11y/pkg/telemetrylogs"
+	"hanzo.ai/o11y/pkg/zaplogreceiver"
 )
 
 // Field contexts and data types — the exact strings the read plane filters on

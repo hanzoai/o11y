@@ -12,14 +12,14 @@ import (
 	"github.com/google/uuid"
 	yaml "gopkg.in/yaml.v3"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/query-service/app/opamp"
-	filterprocessor "github.com/hanzoai/o11y/pkg/query-service/app/opamp/otelconfig/filterprocessor"
-	tsp "github.com/hanzoai/o11y/pkg/query-service/app/opamp/otelconfig/tailsampler"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/types/opamptypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/query-service/app/opamp"
+	filterprocessor "hanzo.ai/o11y/pkg/query-service/app/opamp/otelconfig/filterprocessor"
+	tsp "hanzo.ai/o11y/pkg/query-service/app/opamp/otelconfig/tailsampler"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/opamptypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var m *Manager

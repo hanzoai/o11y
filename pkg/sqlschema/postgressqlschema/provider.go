@@ -9,10 +9,10 @@ import (
 
 	"github.com/uptrace/bun"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/sqlschema"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlschema"
+	"hanzo.ai/o11y/pkg/sqlstore"
 )
 
 type provider struct {
@@ -29,7 +29,7 @@ func NewFactory(sqlstore sqlstore.SQLStore) factory.ProviderFactory[sqlschema.SQ
 }
 
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config sqlschema.Config, sqlstore sqlstore.SQLStore) (sqlschema.SQLSchema, error) {
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/sqlschema/postgressqlschema")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/sqlschema/postgressqlschema")
 	fmter := Formatter{sqlschema.NewFormatter(sqlstore.BunDB().Dialect())}
 
 	return &provider{

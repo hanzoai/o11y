@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/hanzoai/o11y"
-	"github.com/hanzoai/o11y/pkg/http/routing"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"hanzo.ai/o11y/pkg/http/routing"
+	"zap-proto.io/zip"
 )
 
 // BY NAME, NOT BY COUNT.

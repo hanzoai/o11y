@@ -3,7 +3,7 @@ package fileprovider
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/config"
+	"hanzo.ai/o11y/pkg/config"
 	koanfyaml "github.com/knadh/koanf/parsers/yaml"
 	koanffile "github.com/knadh/koanf/providers/file"
 )

@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	citypes "github.com/hanzoai/o11y/pkg/types/cloudintegrationtypes"
+	"hanzo.ai/o11y/pkg/errors"
+	citypes "hanzo.ai/o11y/pkg/types/cloudintegrationtypes"
 )
 
 const definitionsRoot = "fs/definitions"

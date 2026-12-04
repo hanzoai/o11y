@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Temporality is the temporality of the metric specified in OTLP data model

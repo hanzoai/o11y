@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // TestRulesAlertsOpsRelayVerbatim pins the rules & alerting typed face: every op

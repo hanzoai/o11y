@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hanzoai/o11y/pkg/modules/dashboard"
-	"github.com/hanzoai/o11y/pkg/query-service/agentConf"
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
-	"github.com/hanzoai/o11y/pkg/types/pipelinetypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/modules/dashboard"
+	"hanzo.ai/o11y/pkg/query-service/agentConf"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/pipelinetypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type Controller struct {

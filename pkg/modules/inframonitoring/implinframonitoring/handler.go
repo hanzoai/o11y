@@ -3,12 +3,12 @@ package implinframonitoring
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/http/binding"
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/hanzoai/o11y/pkg/modules/inframonitoring"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/inframonitoringtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/http/binding"
+	"hanzo.ai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/modules/inframonitoring"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type handler struct {

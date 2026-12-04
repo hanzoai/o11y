@@ -3,8 +3,8 @@ package analyticstest
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/analytics"
-	"github.com/hanzoai/o11y/pkg/types/analyticstypes"
+	"hanzo.ai/o11y/pkg/analytics"
+	"hanzo.ai/o11y/pkg/types/analyticstypes"
 )
 
 var _ analytics.Analytics = (*Provider)(nil)

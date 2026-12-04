@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 )
 
 type identNResolver struct {
@@ -63,7 +63,7 @@ func NewIdentNResolver(ctx context.Context, providerSettings factory.ProviderSet
 
 	return &identNResolver{
 		identNs:  identNs,
-		settings: factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/identn"),
+		settings: factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/identn"),
 	}, nil
 }
 

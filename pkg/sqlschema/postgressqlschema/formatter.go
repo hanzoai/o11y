@@ -3,7 +3,7 @@ package postgressqlschema
 import (
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/sqlschema"
+	"hanzo.ai/o11y/pkg/sqlschema"
 )
 
 type Formatter struct {

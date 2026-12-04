@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"net/http"
 
-	errorsV2 "github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/hanzoai/o11y/pkg/modules/spanpercentile"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
-	"github.com/hanzoai/o11y/pkg/types/spanpercentiletypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	errorsV2 "hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/modules/spanpercentile"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/spanpercentiletypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type handler struct {

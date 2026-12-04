@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	tf "github.com/hanzoai/o11y/pkg/types/tracefunneltypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	tf "hanzo.ai/o11y/pkg/types/tracefunneltypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // THE WIRE PROOF for the trace-funnels face. Same harness as every other slice:

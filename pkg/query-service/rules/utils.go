@@ -3,7 +3,7 @@ package rules
 import (
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/types/metrictypes"
+	"hanzo.ai/o11y/pkg/types/metrictypes"
 )
 
 // GenerateMetricQueryCHArgs generates query arguments for metric queries used in tests.

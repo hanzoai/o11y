@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y"
-	"github.com/hanzoai/o11y/pkg/types"
-	citypes "github.com/hanzoai/o11y/pkg/types/cloudintegrationtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"hanzo.ai/o11y/pkg/types"
+	citypes "hanzo.ai/o11y/pkg/types/cloudintegrationtypes"
+	"hanzo.ai/o11y/pkg/valuer"
+	"zap-proto.io/zip"
 )
 
 // THE CLOUD-INTEGRATIONS FACE, under proof.

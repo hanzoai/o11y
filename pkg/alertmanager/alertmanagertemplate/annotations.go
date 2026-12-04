@@ -1,7 +1,7 @@
 package alertmanagertemplate
 
 import (
-	"github.com/hanzoai/o11y/pkg/types/ruletypes"
+	"hanzo.ai/o11y/pkg/types/ruletypes"
 	"github.com/prometheus/alertmanager/types"
 )
 

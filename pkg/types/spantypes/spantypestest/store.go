@@ -1,8 +1,8 @@
 package spantypestest
 
 import (
-	"github.com/hanzoai/o11y/pkg/telemetrystore/datastoremock"
-	"github.com/hanzoai/o11y/pkg/types/spantypes"
+	"hanzo.ai/o11y/pkg/telemetrystore/datastoremock"
+	"hanzo.ai/o11y/pkg/types/spantypes"
 )
 
 // TraceStoreTest pairs a TraceStore with the Datastore mock.

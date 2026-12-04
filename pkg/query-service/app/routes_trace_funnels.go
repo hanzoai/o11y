@@ -3,8 +3,8 @@ package app
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/http/middleware"
-	"github.com/hanzoai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/http/middleware"
+	"hanzo.ai/o11y/pkg/http/routing"
 )
 
 // mountTraceFunnels registers funnel CRUD plus the two analytics families

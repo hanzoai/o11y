@@ -4,9 +4,9 @@ import (
 	"log/slog"
 	"strconv"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/utils"
+	"hanzo.ai/o11y/pkg/errors"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/utils"
 )
 
 var TracesListViewDefaultSelectedColumns = []v3.AttributeKey{

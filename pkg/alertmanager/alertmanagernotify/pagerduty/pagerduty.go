@@ -16,9 +16,9 @@ import (
 	"strings"
 
 	"github.com/alecthomas/units"
-	"github.com/hanzoai/o11y/pkg/alertmanager/alertmanagertemplate"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	commoncfg "github.com/prometheus/common/config"
 	"github.com/prometheus/common/model"
 

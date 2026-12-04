@@ -3,8 +3,8 @@ package metricreductionruletypes_test
 import (
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/http/binding"
-	"github.com/hanzoai/o11y/pkg/types/metricreductionruletypes"
+	"hanzo.ai/o11y/pkg/http/binding"
+	"hanzo.ai/o11y/pkg/types/metricreductionruletypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

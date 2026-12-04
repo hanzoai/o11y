@@ -3,8 +3,8 @@ package impldashboard
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/types/dashboardtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/dashboardtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 func (module *module) CreateView(ctx context.Context, orgID valuer.UUID, postable dashboardtypes.PostableDashboardView) (*dashboardtypes.DashboardView, error) {

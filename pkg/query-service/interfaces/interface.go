@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/query-service/model"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/o11y/pkg/query-service/querycache"
-	"github.com/hanzoai/o11y/pkg/types/retentiontypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/query-service/model"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/query-service/querycache"
+	"hanzo.ai/o11y/pkg/types/retentiontypes"
+	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/prometheus/prometheus/promql"
 	"github.com/prometheus/prometheus/util/stats"
 )

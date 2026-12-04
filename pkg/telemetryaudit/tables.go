@@ -1,6 +1,6 @@
 package telemetryaudit
 
-import "github.com/hanzoai/o11y/pkg/telemetryplane"
+import "hanzo.ai/o11y/pkg/telemetryplane"
 
 // DBName is NOT the event plane. o11y_audit holds the audit trail, which has a
 // different retention and a different access gate from telemetry and was not in

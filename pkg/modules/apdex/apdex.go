@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/apdextypes"
+	"hanzo.ai/o11y/pkg/types/apdextypes"
 )
 
 type Module interface {

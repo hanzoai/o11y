@@ -14,9 +14,9 @@ import (
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
 
-	o11yerrors "github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
+	o11yerrors "hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlstore"
 )
 
 type provider struct {
@@ -77,7 +77,7 @@ func New(ctx context.Context, providerSettings factory.ProviderSettings, config 
 // NewWithDB wraps a pool the host already owns (its connection budget, its
 // search_path). The store never closes it.
 func NewWithDB(ctx context.Context, providerSettings factory.ProviderSettings, sqldb *sql.DB, hooks ...sqlstore.SQLStoreHook) sqlstore.SQLStore {
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/postgressqlstore")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/postgressqlstore")
 	settings.Logger().InfoContext(ctx, "connected to postgres", slog.String("driver", "pgx"))
 
 	bunDB := sqlstore.NewBunDB(settings, sqldb, pgdialect.New(), hooks)

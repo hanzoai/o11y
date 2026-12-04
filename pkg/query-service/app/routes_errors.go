@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/hanzoai/o11y/pkg/http/middleware"
-	"github.com/hanzoai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/http/middleware"
+	"hanzo.ai/o11y/pkg/http/routing"
 )
 
 // mountErrors registers the exceptions/errors surface: list, count, and the

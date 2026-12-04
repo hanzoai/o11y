@@ -15,10 +15,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/alertmanager/alertmanagertemplate"
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/templating/markdownrenderer"
-	"github.com/hanzoai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/templating/markdownrenderer"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	commoncfg "github.com/prometheus/common/config"
 	"github.com/prometheus/common/model"
 

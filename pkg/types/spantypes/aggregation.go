@@ -4,9 +4,9 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/telemetrytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var validAggregationFieldName = regexp.MustCompile(`^[a-zA-Z0-9._\-]+$`)

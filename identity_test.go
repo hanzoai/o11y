@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y"
+	"zap-proto.io/zip"
 )
 
 // THE WIRE PROOF for what is LEFT of the identity face. The reads take the bytes

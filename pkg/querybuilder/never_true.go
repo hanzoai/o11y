@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/antlr4-go/antlr/v4"
-	"github.com/hanzoai/o11y/pkg/errors"
-	grammar "github.com/hanzoai/o11y/pkg/parser/filterquery/grammar"
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/errors"
+	grammar "hanzo.ai/o11y/pkg/parser/filterquery/grammar"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 // FieldConstraint represents a constraint on a field.

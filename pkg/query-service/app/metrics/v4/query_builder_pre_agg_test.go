@@ -3,8 +3,8 @@ package v4
 import (
 	"testing"
 
-	metricsV3 "github.com/hanzoai/o11y/pkg/query-service/app/metrics/v3"
-	v3 "github.com/hanzoai/o11y/pkg/query-service/model/v3"
+	metricsV3 "hanzo.ai/o11y/pkg/query-service/app/metrics/v3"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"github.com/stretchr/testify/assert"
 )
 

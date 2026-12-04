@@ -1,7 +1,7 @@
 package audittypes
 
 import (
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/valuer"
 	"go.opentelemetry.io/collector/pdata/plog"
 )
 

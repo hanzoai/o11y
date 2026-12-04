@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/config"
-	"github.com/hanzoai/o11y/pkg/config/envprovider"
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/config"
+	"hanzo.ai/o11y/pkg/config/envprovider"
+	"hanzo.ai/o11y/pkg/factory"
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

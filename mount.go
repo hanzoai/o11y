@@ -3,7 +3,7 @@ package o11y
 import (
 	"net/http"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // Mount registers Hanzo o11y's HTTP surface under /v1/o11y per HIP-0106.

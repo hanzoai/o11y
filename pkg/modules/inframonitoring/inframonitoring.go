@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/statsreporter"
-	"github.com/hanzoai/o11y/pkg/types/inframonitoringtypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/statsreporter"
+	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type Handler interface {

@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/version"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/version"
 )
 
 var RootCmd = &cobra.Command{

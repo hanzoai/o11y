@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/query-service/agentConf"
-	"github.com/hanzoai/o11y/pkg/types/llmpricingruletypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/query-service/agentConf"
+	"hanzo.ai/o11y/pkg/types/llmpricingruletypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type Module interface {

@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/types/gatewaytypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/gatewaytypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var (

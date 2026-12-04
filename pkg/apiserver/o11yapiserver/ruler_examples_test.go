@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/hanzoai/o11y/pkg/types/ruletypes"
+	"hanzo.ai/o11y/pkg/types/ruletypes"
 )
 
 // TestPostableRuleExamplesValidate verifies every example payload returned by

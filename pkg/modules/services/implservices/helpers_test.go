@@ -3,8 +3,8 @@ package implservices
 import (
 	"testing"
 
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/hanzoai/o11y/pkg/types/servicetypes/servicetypesv1"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/servicetypes/servicetypesv1"
 	"github.com/stretchr/testify/assert"
 )
 

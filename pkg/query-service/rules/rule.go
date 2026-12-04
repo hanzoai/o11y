@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/types/rulestatehistorytypes"
-	ruletypes "github.com/hanzoai/o11y/pkg/types/ruletypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/rulestatehistorytypes"
+	ruletypes "hanzo.ai/o11y/pkg/types/ruletypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // A Rule encapsulates a vector expression which is evaluated at a specified

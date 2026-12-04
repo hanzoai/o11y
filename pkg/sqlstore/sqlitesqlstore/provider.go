@@ -7,9 +7,9 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlstore"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
 
@@ -19,7 +19,7 @@ import (
 	// constraint-error primitives used below. Naming an engine here instead would
 	// claim that driver name a second time in the cgo cloud binary, panicking at
 	// init, and would pin this package to one backend's DSN dialect.
-	"github.com/hanzoai/sqlite"
+	"hanzo.ai/sqlite"
 )
 
 type provider struct {
@@ -47,7 +47,7 @@ func NewFactory(hookFactories ...factory.ProviderFactory[sqlstore.SQLStoreHook, 
 }
 
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config sqlstore.Config, hooks ...sqlstore.SQLStoreHook) (sqlstore.SQLStore, error) {
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/sqlitesqlstore")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/sqlitesqlstore")
 
 	// Build the DSN with backend-correct pragma syntax. hanzoai/sqlite.PragmaDSN
 	// emits `_pragma=journal_mode(wal)` under the modernc backend and
@@ -76,7 +76,7 @@ func New(ctx context.Context, providerSettings factory.ProviderSettings, config 
 // NewWithDB wraps a database the host already opened (a pool it sized and keyed). The
 // store never closes it. The database must enforce foreign keys.
 func NewWithDB(ctx context.Context, providerSettings factory.ProviderSettings, sqldb *sql.DB, hooks ...sqlstore.SQLStoreHook) sqlstore.SQLStore {
-	settings := factory.NewScopedProviderSettings(providerSettings, "github.com/hanzoai/o11y/pkg/sqlitesqlstore")
+	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/sqlitesqlstore")
 	bunDB := sqlstore.NewBunDB(settings, sqldb, sqlitedialect.New(), hooks)
 	return &provider{
 		settings:  settings,

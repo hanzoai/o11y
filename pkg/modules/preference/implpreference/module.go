@@ -3,10 +3,10 @@ package implpreference
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/modules/preference"
-	"github.com/hanzoai/o11y/pkg/types/preferencetypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/modules/preference"
+	"hanzo.ai/o11y/pkg/types/preferencetypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type module struct {

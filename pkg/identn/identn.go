@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 )
 
 type IdentNResolver interface {

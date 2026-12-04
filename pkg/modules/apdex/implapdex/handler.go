@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/http/render"
-	"github.com/hanzoai/o11y/pkg/modules/apdex"
-	"github.com/hanzoai/o11y/pkg/types/apdextypes"
-	"github.com/hanzoai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/modules/apdex"
+	"hanzo.ai/o11y/pkg/types/apdextypes"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 )
 
 type handler struct {

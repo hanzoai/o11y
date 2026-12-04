@@ -34,7 +34,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/zap-proto/zip"
+	"zap-proto.io/zip"
 )
 
 // mountAccess registers the twenty typed access-control ops on the native

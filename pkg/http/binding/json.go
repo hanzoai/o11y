@@ -5,8 +5,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/jsonschema"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/jsonschema"
 )
 
 const (

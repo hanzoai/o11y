@@ -35,11 +35,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/hanzoai/o11y/pkg/http/handler"
-	"github.com/hanzoai/o11y/pkg/types/coretypes"
-	"github.com/zap-proto/fiber/v3"
-	"github.com/zap-proto/fiber/v3/middleware/adaptor"
-	"github.com/zap-proto/zip"
+	"hanzo.ai/o11y/pkg/http/handler"
+	"hanzo.ai/o11y/pkg/types/coretypes"
+	"zap-proto.io/fiber/v3"
+	"zap-proto.io/fiber/v3/middleware/adaptor"
+	"zap-proto.io/zip"
 )
 
 // Chain is the middleware a route is served through, built for the route's

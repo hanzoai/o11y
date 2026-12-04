@@ -3,7 +3,7 @@ package factory
 import (
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/http/render"
+	"hanzo.ai/o11y/pkg/http/render"
 )
 
 // Handler provides HTTP handler functions for service health checks.

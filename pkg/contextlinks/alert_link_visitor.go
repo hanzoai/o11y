@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/antlr4-go/antlr/v4"
-	parser "github.com/hanzoai/o11y/pkg/parser/filterquery/grammar"
+	parser "hanzo.ai/o11y/pkg/parser/filterquery/grammar"
 	"golang.org/x/exp/maps"
 
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 type WhereClauseRewriter struct {

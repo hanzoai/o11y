@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/hanzoai/o11y/pkg/types/metricsexplorertypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/types/metricsexplorertypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Handler exposes HTTP handlers for the metrics module.

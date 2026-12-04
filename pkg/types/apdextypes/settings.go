@@ -1,7 +1,7 @@
 package apdextypes
 
 import (
-	"github.com/hanzoai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/types"
 	"github.com/uptrace/bun"
 )
 

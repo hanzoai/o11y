@@ -3,8 +3,8 @@ package noopstatsreporter
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/factory"
-	"github.com/hanzoai/o11y/pkg/statsreporter"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/statsreporter"
 )
 
 type provider struct {

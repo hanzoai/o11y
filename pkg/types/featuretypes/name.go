@@ -3,7 +3,7 @@ package featuretypes
 import (
 	"regexp"
 
-	"github.com/hanzoai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 var nameRegex = regexp.MustCompile(`^[a-z][a-z0-9_]+$`)

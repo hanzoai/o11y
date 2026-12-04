@@ -13,10 +13,10 @@ import (
 
 	"github.com/pkg/errors"
 
-	o11yerrors "github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	o11yerrors "hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/valuer"
 
-	qbtypes "github.com/hanzoai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 type DataSource string

@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/hanzoai/o11y/pkg/errors"
-	"github.com/hanzoai/o11y/pkg/modules/tracefunnel"
-	"github.com/hanzoai/o11y/pkg/types"
-	traceFunnels "github.com/hanzoai/o11y/pkg/types/tracefunneltypes"
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/modules/tracefunnel"
+	"hanzo.ai/o11y/pkg/types"
+	traceFunnels "hanzo.ai/o11y/pkg/types/tracefunneltypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type module struct {

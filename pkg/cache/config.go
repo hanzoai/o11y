@@ -1,7 +1,7 @@
 package cache
 
 import (
-	"github.com/hanzoai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 type Memory struct {

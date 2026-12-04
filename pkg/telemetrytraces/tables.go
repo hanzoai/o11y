@@ -1,6 +1,6 @@
 package telemetrytraces
 
-import "github.com/hanzoai/o11y/pkg/telemetryplane"
+import "hanzo.ai/o11y/pkg/telemetryplane"
 
 // Spans live in the ONE event database beside the other signals, as event.span:
 // singular, because a row is one span. It carries the same 15-column envelope as

@@ -3,7 +3,7 @@ package sentrytypes
 import (
 	"context"
 
-	"github.com/hanzoai/o11y/pkg/valuer"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // ProjectStore persists o11y_sentry_projects. Every method is org-scoped.
