@@ -26,6 +26,17 @@ OpenTelemetry SDK or the OTel Collector at it:
 
 ```bash
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+export OTEL_SERVICE_NAME=hanzo-cloud
+export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=local
+export OTEL_EXPORTER_OTLP_HEADERS="X-Org-Id=<org-id>"
+```
+
+Run the OTLP ingest and query round-trip smoke check against a running stack (or `--self-test` in isolation):
+
+```bash
+node scripts/otlp-smoke.mjs --otlp-endpoint http://localhost:4318 --query-url http://localhost:8080
+node scripts/otlp-smoke.mjs --self-test
 ```
 
 Traces, metrics and logs land in Datastore and show up under APM, Logs, Traces, Metrics
