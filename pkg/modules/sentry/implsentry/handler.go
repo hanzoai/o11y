@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"hanzo.ai/o11y/pkg/errors"
@@ -128,10 +129,10 @@ func (h *handler) ListIssues(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var projectID *valuer.UUID
-	if raw := r.URL.Query().Get("project"); raw != "" {
-		id, err := valuer.NewUUID(raw)
+	if raw := strings.TrimSpace(r.URL.Query().Get("project")); raw != "" {
+		id, err := h.resolveProject(ctx, orgID, raw, "project is not a valid uuid")
 		if err != nil {
-			render.Error(rw, errors.Newf(errors.TypeInvalidInput, sentrytypes.ErrCodeSentryInvalidInput, "project is not a valid uuid"))
+			render.Error(rw, err)
 			return
 		}
 		projectID = &id
@@ -204,7 +205,7 @@ func (h *handler) IssueEvents(rw http.ResponseWriter, r *http.Request) {
 		render.Error(rw, err)
 		return
 	}
-	projectID, err := projectFromQuery(r)
+	projectID, err := h.projectFromQuery(ctx, orgID, r)
 	if err != nil {
 		render.Error(rw, err)
 		return
@@ -248,7 +249,7 @@ func (h *handler) GetEvent(rw http.ResponseWriter, r *http.Request) {
 		render.Error(rw, err)
 		return
 	}
-	projectID, err := projectFromQuery(r)
+	projectID, err := h.projectFromQuery(ctx, orgID, r)
 	if err != nil {
 		render.Error(rw, err)
 		return
@@ -273,7 +274,7 @@ func (h *handler) ListLogs(rw http.ResponseWriter, r *http.Request) {
 		render.Error(rw, err)
 		return
 	}
-	projectID, err := projectFromQuery(r)
+	projectID, err := h.projectFromQuery(ctx, orgID, r)
 	if err != nil {
 		render.Error(rw, err)
 		return
@@ -294,7 +295,7 @@ func (h *handler) ListTraces(rw http.ResponseWriter, r *http.Request) {
 		render.Error(rw, err)
 		return
 	}
-	projectID, err := projectFromQuery(r)
+	projectID, err := h.projectFromQuery(ctx, orgID, r)
 	if err != nil {
 		render.Error(rw, err)
 		return
@@ -315,7 +316,7 @@ func (h *handler) GetTrace(rw http.ResponseWriter, r *http.Request) {
 		render.Error(rw, err)
 		return
 	}
-	projectID, err := projectFromQuery(r)
+	projectID, err := h.projectFromQuery(ctx, orgID, r)
 	if err != nil {
 		render.Error(rw, err)
 		return
@@ -336,7 +337,7 @@ func (h *handler) Stats(rw http.ResponseWriter, r *http.Request) {
 		render.Error(rw, err)
 		return
 	}
-	projectID, err := projectFromQuery(r)
+	projectID, err := h.projectFromQuery(ctx, orgID, r)
 	if err != nil {
 		render.Error(rw, err)
 		return
@@ -373,15 +374,47 @@ func idFromPath(r *http.Request) (valuer.UUID, error) {
 	return id, nil
 }
 
-// projectFromQuery reads and validates the mandatory ?project= param for the
-// project-scoped reads (logs/traces/stats). The value must be a UUID; ownership is
-// enforced downstream by the org-scoped project lookup in the module.
-func projectFromQuery(r *http.Request) (valuer.UUID, error) {
-	id, err := valuer.NewUUID(r.URL.Query().Get("project"))
-	if err != nil {
-		return valuer.UUID{}, errors.Newf(errors.TypeInvalidInput, sentrytypes.ErrCodeSentryInvalidInput, "a valid project query param is required")
+// projectFromQuery reads and resolves the mandatory ?project= param for the
+// project-scoped reads (logs/traces/stats/events). Accepts a project UUID,
+// slug, or name within the caller's org; ownership is enforced by the
+// org-scoped project lookup.
+func (h *handler) projectFromQuery(ctx context.Context, orgID valuer.UUID, r *http.Request) (valuer.UUID, error) {
+	return h.resolveProject(ctx, orgID, r.URL.Query().Get("project"), "a valid project query param is required")
+}
+
+// resolveProject resolves a ?project= query parameter (UUID, slug, or name) to
+// a project UUID within the caller's org. UUIDs fast-path without a store read;
+// non-UUIDs are matched case-insensitively against the org's projects by slug
+// (preferred) or name.
+func (h *handler) resolveProject(ctx context.Context, orgID valuer.UUID, raw string, missingMsg string) (valuer.UUID, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return valuer.UUID{}, errors.Newf(errors.TypeInvalidInput, sentrytypes.ErrCodeSentryInvalidInput, "%s", missingMsg)
 	}
-	return id, nil
+	if id, err := valuer.NewUUID(raw); err == nil {
+		return id, nil
+	}
+	projects, err := h.module.ListProjects(ctx, orgID)
+	if err != nil {
+		return valuer.UUID{}, err
+	}
+	var nameMatch *valuer.UUID
+	for _, p := range projects.Items {
+		if p == nil || p.Project == nil {
+			continue
+		}
+		if strings.EqualFold(p.Slug, raw) {
+			return p.ID, nil
+		}
+		if nameMatch == nil && strings.EqualFold(p.Name, raw) {
+			id := p.ID
+			nameMatch = &id
+		}
+	}
+	if nameMatch != nil {
+		return *nameMatch, nil
+	}
+	return valuer.UUID{}, errors.Newf(errors.TypeNotFound, sentrytypes.ErrCodeSentryNotFound, "project %q not found", raw)
 }
 
 func queryLimit(r *http.Request) int {
