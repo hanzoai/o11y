@@ -253,6 +253,40 @@ func TestSetRouteConfigWithNonNilRoute(t *testing.T) {
 	assert.Equal(t, model.Duration(5*time.Minute), *cfg.alertmanagerConfig.Route.RepeatInterval)
 }
 
+func TestSetRouteConfigIdempotentGroupBy(t *testing.T) {
+	cfg := NewConfig(&config.Config{}, "1")
+	require.NoError(t, cfg.SetRouteConfig(RouteConfig{
+		GroupByStr:     []string{"alertname"},
+		GroupInterval:  time.Minute,
+		GroupWait:      time.Minute,
+		RepeatInterval: time.Minute,
+	}))
+	// Re-applying the same group_by must not fail with duplicated label "alertname".
+	require.NoError(t, cfg.SetRouteConfig(RouteConfig{
+		GroupByStr:     []string{"alertname"},
+		GroupInterval:  2 * time.Minute,
+		GroupWait:      time.Minute,
+		RepeatInterval: 2 * time.Minute,
+	}))
+	assert.Equal(t, []model.LabelName{"alertname"}, cfg.alertmanagerConfig.Route.GroupBy)
+
+	// Transitioning from "..." to explicit labels must reset GroupByAll.
+	require.NoError(t, cfg.SetRouteConfig(RouteConfig{
+		GroupByStr:     []string{"..."},
+		GroupInterval:  time.Minute,
+		GroupWait:      time.Minute,
+		RepeatInterval: time.Minute,
+	}))
+	require.NoError(t, cfg.SetRouteConfig(RouteConfig{
+		GroupByStr:     []string{"alertname"},
+		GroupInterval:  time.Minute,
+		GroupWait:      time.Minute,
+		RepeatInterval: time.Minute,
+	}))
+	assert.False(t, cfg.alertmanagerConfig.Route.GroupByAll)
+	assert.Equal(t, []model.LabelName{"alertname"}, cfg.alertmanagerConfig.Route.GroupBy)
+}
+
 func TestUTF8Validation(t *testing.T) {
 	testCases := []struct {
 		name  string
