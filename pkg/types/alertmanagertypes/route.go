@@ -15,6 +15,9 @@ func NewRouteFromRouteConfig(route *config.Route, cfg RouteConfig) (*config.Rout
 			RepeatInterval: (*model.Duration)(&cfg.RepeatInterval),
 		}
 	} else {
+		// Reset parsed GroupBy state before UnmarshalYAML appends GroupByStr again.
+		route.GroupBy = nil
+		route.GroupByAll = false
 		route.GroupByStr = cfg.GroupByStr
 		route.GroupInterval = (*model.Duration)(&cfg.GroupInterval)
 		route.GroupWait = (*model.Duration)(&cfg.GroupWait)
