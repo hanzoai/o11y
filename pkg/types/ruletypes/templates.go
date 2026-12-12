@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -19,6 +20,32 @@ import (
 
 	"golang.org/x/text/cases"
 )
+
+// tmplNumber reads a template value as a float64. The alert pipeline hands an
+// annotation $value as a string, and the humanize functions are written against
+// float64, so a rule that pipes $value into one used to fail to render. A value
+// that is not a number reads as NaN, which each function prints verbatim.
+func tmplNumber(x any) float64 {
+	switch v := x.(type) {
+	case float64:
+		return v
+	case float32:
+		return float64(v)
+	case int:
+		return float64(v)
+	case int64:
+		return float64(v)
+	case uint64:
+		return float64(v)
+	case string:
+		f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		if err != nil {
+			return math.NaN()
+		}
+		return f
+	}
+	return math.NaN()
+}
 
 // this file contains all the methods and structs
 // related to go templating in rule labels and annotations
@@ -123,7 +150,8 @@ func NewTemplateExpander(
 				sort.Stable(sorter)
 				return v
 			},
-			"humanize": func(v float64) string {
+			"humanize": func(x any) string {
+				v := tmplNumber(x)
 				if v == 0 || math.IsNaN(v) || math.IsInf(v, 0) {
 					return fmt.Sprintf("%.4g", v)
 				}
@@ -148,7 +176,8 @@ func NewTemplateExpander(
 				}
 				return fmt.Sprintf("%.4g%s", v, prefix)
 			},
-			"humanize1024": func(v float64) string {
+			"humanize1024": func(x any) string {
+				v := tmplNumber(x)
 				if math.Abs(v) <= 1 || math.IsNaN(v) || math.IsInf(v, 0) {
 					return fmt.Sprintf("%.4g", v)
 				}
@@ -162,7 +191,8 @@ func NewTemplateExpander(
 				}
 				return fmt.Sprintf("%.4g%s", v, prefix)
 			},
-			"humanizeDuration": func(v float64) string {
+			"humanizeDuration": func(x any) string {
+				v := tmplNumber(x)
 				if math.IsNaN(v) || math.IsInf(v, 0) {
 					return fmt.Sprintf("%.4g", v)
 				}
@@ -202,7 +232,8 @@ func NewTemplateExpander(
 				}
 				return fmt.Sprintf("%.4g%ss", v, prefix)
 			},
-			"humanizeTimestamp": func(v float64) string {
+			"humanizeTimestamp": func(x any) string {
+				v := tmplNumber(x)
 				if math.IsNaN(v) || math.IsInf(v, 0) {
 					return fmt.Sprintf("%.4g", v)
 				}

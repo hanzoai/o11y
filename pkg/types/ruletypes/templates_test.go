@@ -104,3 +104,22 @@ func TestTemplateExpander_WithPrometheusLabelsSyntax(t *testing.T) {
 		require.Equal(t, want, result, text)
 	}
 }
+
+func TestTemplateExpander_HumanizeAcceptsStringValue(t *testing.T) {
+	defs := "{{$labels := .Labels}}{{$value := .Value}}{{$threshold := .Threshold}}"
+	data := AlertTemplateData(map[string]string{"entry": "cron-x"}, "3725", "900")
+	cases := map[string]string{
+		"{{$value | humanizeDuration}}":     "1h 2m 5s",
+		"{{humanizeDuration $value}}":       "1h 2m 5s",
+		"{{$value | humanize}}":             "3.725k",
+		"{{$value | humanize1024}}":         "3.638ki",
+		"{{$value | humanizeTimestamp}}":    "1970-01-01 01:02:05 +0000 UTC",
+		"{{humanizeDuration 3725.0}}":       "1h 2m 5s",
+		"{{humanizeDuration \"nonsense\"}}": "NaN",
+	}
+	for tpl, want := range cases {
+		got, err := NewTemplateExpander(context.Background(), defs+tpl, "t", data, nil).Expand()
+		require.NoError(t, err, tpl)
+		require.Equal(t, want, got, tpl)
+	}
+}
