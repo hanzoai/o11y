@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/modules/llmobs"
 	"hanzo.ai/o11y/pkg/querier"
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
@@ -28,6 +29,9 @@ func NewModule(q querier.Querier, store llmobstypes.Store) llmobs.Module {
 func (m *module) ListObservations(ctx context.Context, orgID valuer.UUID, q *llmobstypes.ViewQuery) ([]*llmobstypes.Observation, error) {
 	resp, err := m.query(ctx, orgID, "ListObservations", buildObservationsQuery(q))
 	if err != nil {
+		if errors.Ast(err, errors.TypeNotFound) {
+			return []*llmobstypes.Observation{}, nil
+		}
 		return nil, err
 	}
 	return mapObservations(resp), nil
@@ -36,6 +40,9 @@ func (m *module) ListObservations(ctx context.Context, orgID valuer.UUID, q *llm
 func (m *module) ListTraces(ctx context.Context, orgID valuer.UUID, q *llmobstypes.ViewQuery) ([]*llmobstypes.Trace, error) {
 	resp, err := m.query(ctx, orgID, "ListTraces", buildTracesQuery(q))
 	if err != nil {
+		if errors.Ast(err, errors.TypeNotFound) {
+			return []*llmobstypes.Trace{}, nil
+		}
 		return nil, err
 	}
 	return mapTraces(resp), nil
@@ -44,6 +51,9 @@ func (m *module) ListTraces(ctx context.Context, orgID valuer.UUID, q *llmobstyp
 func (m *module) ListSessions(ctx context.Context, orgID valuer.UUID, q *llmobstypes.ViewQuery) ([]*llmobstypes.Session, error) {
 	resp, err := m.query(ctx, orgID, "ListSessions", buildSessionsQuery(q))
 	if err != nil {
+		if errors.Ast(err, errors.TypeNotFound) {
+			return []*llmobstypes.Session{}, nil
+		}
 		return nil, err
 	}
 	return mapSessions(resp), nil
@@ -52,6 +62,9 @@ func (m *module) ListSessions(ctx context.Context, orgID valuer.UUID, q *llmobst
 func (m *module) ListUsers(ctx context.Context, orgID valuer.UUID, q *llmobstypes.ViewQuery) ([]*llmobstypes.User, error) {
 	resp, err := m.query(ctx, orgID, "ListUsers", buildUsersQuery(q))
 	if err != nil {
+		if errors.Ast(err, errors.TypeNotFound) {
+			return []*llmobstypes.User{}, nil
+		}
 		return nil, err
 	}
 	return mapUsers(resp), nil

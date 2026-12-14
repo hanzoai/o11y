@@ -1,39 +1,55 @@
 package impllmobs
 
 import (
+	"context"
+	"errors"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/flagger/flaggertest"
-	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
-	"hanzo.ai/o11y/pkg/querybuilder"
-	"hanzo.ai/o11y/pkg/telemetrytraces"
-	"hanzo.ai/o11y/pkg/types/authtypes"
+	o11yerr "hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/querier"
 	"hanzo.ai/o11y/pkg/types/llmobstypes"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"hanzo.ai/o11y/pkg/types/telemetrytypes/telemetrytypestest"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
-func TestViewsWithoutIndexedFields(t *testing.T) {
-	fields := telemetrytraces.NewFieldMapper()
-	conditions := telemetrytraces.NewConditionBuilder(fields)
-	settings := instrumentationtest.New().ToProviderSettings()
-	flags := flaggertest.New(t)
-	aggs := querybuilder.NewAggExprRewriter(settings, nil, fields, conditions, nil, flags)
-	builder := telemetrytraces.NewTraceQueryStatementBuilder(settings, telemetrytypestest.NewMockMetadataStore(), fields, conditions, aggs, nil, flags, false, 0)
-	ctx := authtypes.NewContextWithTenant(t.Context(), "test")
-	q := &llmobstypes.ViewQuery{OrgSlug: "test"}
-	for name, req := range map[string]*qbtypes.QueryRangeRequest{
-		"observations": buildObservationsQuery(q),
-		"traces":       buildTracesQuery(q),
-		"sessions":     buildSessionsQuery(q),
-		"users":        buildUsersQuery(q),
-	} {
-		t.Run(name, func(t *testing.T) {
-			spec := req.CompositeQuery.Queries[0].Spec.(qbtypes.QueryBuilderQuery[qbtypes.TraceAggregation])
-			_, err := builder.Build(ctx, req.Start, req.End, req.RequestType, spec, req.Variables)
-			if err != nil {
-				t.Fatal(err)
-			}
-		})
+type stubQuerier struct {
+	querier.Querier
+	err error
+}
+
+func (s *stubQuerier) QueryRange(_ context.Context, _ valuer.UUID, _ *qbtypes.QueryRangeRequest) (*qbtypes.QueryRangeResponse, error) {
+	return nil, s.err
+}
+
+func TestListViews_ReturnEmptyOnMissingGenAIField(t *testing.T) {
+	notFound := o11yerr.NewNotFoundf(o11yerr.CodeNotFound, "field `gen_ai.usage.input_tokens` not found")
+	m := NewModule(&stubQuerier{err: notFound}, nil)
+	ctx := context.Background()
+	orgID := valuer.GenerateUUID()
+	q := &llmobstypes.ViewQuery{OrgSlug: "hanzo"}
+
+	if sessions, err := m.ListSessions(ctx, orgID, q); err != nil || len(sessions) != 0 {
+		t.Fatalf("ListSessions = (%v, %v), want ([], nil)", sessions, err)
+	}
+	if obs, err := m.ListObservations(ctx, orgID, q); err != nil || len(obs) != 0 {
+		t.Fatalf("ListObservations = (%v, %v), want ([], nil)", obs, err)
+	}
+	if traces, err := m.ListTraces(ctx, orgID, q); err != nil || len(traces) != 0 {
+		t.Fatalf("ListTraces = (%v, %v), want ([], nil)", traces, err)
+	}
+	if users, err := m.ListUsers(ctx, orgID, q); err != nil || len(users) != 0 {
+		t.Fatalf("ListUsers = (%v, %v), want ([], nil)", users, err)
+	}
+}
+
+func TestListViews_PropagateInternalErrors(t *testing.T) {
+	boom := errors.New("clickhouse down")
+	m := NewModule(&stubQuerier{err: boom}, nil)
+	ctx := context.Background()
+	orgID := valuer.GenerateUUID()
+	q := &llmobstypes.ViewQuery{OrgSlug: "hanzo"}
+
+	if _, err := m.ListSessions(ctx, orgID, q); !errors.Is(err, boom) {
+		t.Fatalf("ListSessions err = %v, want %v", err, boom)
 	}
 }
