@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/hanzoai/otel-collector/exporter/jsontypeexporter"
 )
 
 // FieldSelectorMatchType is the match type of the field key selector.
@@ -22,7 +22,7 @@ const (
 	// BodyJSONStringSearchPrefix is the prefix used for body JSON search queries.
 	// e.g., "body.status" where "body." is the prefix.
 	BodyJSONStringSearchPrefix = "body."
-	ArraySep                   = jsontypeexporter.ArraySeparator
+	ArraySep                   = otelschema.ArraySeparator
 	ArraySepSuffix             = "[]"
 	// TODO(Piyush): Remove once we've migrated to the new array syntax.
 	ArrayAnyIndex       = "[*]."

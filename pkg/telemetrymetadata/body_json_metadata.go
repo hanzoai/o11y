@@ -18,8 +18,7 @@ import (
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
 	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schemamigrator "github.com/hanzoai/otel-collector/cmd/o11yschemamigrator/schema_migrator"
-	"github.com/hanzoai/otel-collector/constants"
+	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
 )
 
 var (
@@ -144,8 +143,8 @@ func buildListLogsJSONIndexesQuery(cluster string, filters ...string) (string, [
 	sb.Where(sb.Equal("database", telemetrylogs.DBName))
 	sb.Where(sb.Equal("table", telemetrylogs.LogLocalTableName))
 	sb.Where(sb.Or(
-		sb.ILike("expr", fmt.Sprintf("%%%s%%", querybuilder.FormatValueForContains(constants.BodyV2ColumnPrefix))),
-		sb.ILike("expr", fmt.Sprintf("%%%s%%", querybuilder.FormatValueForContains(constants.BodyPromotedColumnPrefix))),
+		sb.ILike("expr", fmt.Sprintf("%%%s%%", querybuilder.FormatValueForContains(schemamigrator.BodyV2ColumnPrefix))),
+		sb.ILike("expr", fmt.Sprintf("%%%s%%", querybuilder.FormatValueForContains(schemamigrator.BodyPromotedColumnPrefix))),
 	))
 
 	filterExprs := []string{}

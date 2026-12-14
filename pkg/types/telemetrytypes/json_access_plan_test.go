@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	otelconstants "github.com/hanzoai/otel-collector/constants"
+	otelconstants "hanzo.ai/o11y/pkg/otelschema"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 )

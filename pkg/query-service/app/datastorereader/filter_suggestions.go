@@ -11,7 +11,6 @@ import (
 	errorsV2 "hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
-	"github.com/hanzoai/otel-collector/utils/fingerprint"
 )
 
 func (r *DatastoreReader) GetQBFilterSuggestionsForLogs(
@@ -247,7 +246,14 @@ func newRankingStrategy() attribRankingStrategy {
 	}
 
 	// Synonyms of interesting attributes should come next
-	resourceHierarchy := fingerprint.ResourceHierarchy()
+	resourceAttrSynonyms := map[string][]string{
+		"service.name":           {"service.name", "service", "service_name", "app", "application"},
+		"deployment.environment": {"deployment.environment", "deployment.environment.name", "env", "environment"},
+		"k8s.namespace.name":     {"k8s.namespace.name", "k8s.namespace", "namespace"},
+		"k8s.pod.name":           {"k8s.pod.name", "k8s.pod", "pod", "pod.name"},
+		"k8s.container.name":     {"k8s.container.name", "container.name", "container"},
+		"k8s.node.name":          {"k8s.node.name", "k8s.node", "host.name", "node.name", "node"},
+	}
 	for _, attr := range []string{
 		"service.name",
 		"deployment.environment",
@@ -257,7 +263,7 @@ func newRankingStrategy() attribRankingStrategy {
 		"k8s.node.name",
 	} {
 		interestingResourceAttrsInDescRank = append(
-			interestingResourceAttrsInDescRank, resourceHierarchy.Synonyms(attr)...,
+			interestingResourceAttrsInDescRank, resourceAttrSynonyms[attr]...,
 		)
 	}
 
