@@ -6,7 +6,7 @@ import (
 	"github.com/hanzo-ds/sqlbuilder"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schema "github.com/hanzoai/otel-collector/cmd/o11yschemamigrator/schema_migrator"
+	schema "hanzo.ai/o11y/pkg/otelschema"
 )
 
 var (

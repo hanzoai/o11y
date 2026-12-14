@@ -9,10 +9,6 @@ import (
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	"hanzo.ai/o11y/pkg/types/pipelinetypes"
-	"github.com/hanzoai/otel-collector/pkg/collectorsimulator"
-	_ "github.com/hanzoai/otel-collector/pkg/parser/grok"
-	"github.com/hanzoai/otel-collector/processor/o11ylogspipelineprocessor"
-	"go.opentelemetry.io/collector/otelcol"
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
 )
@@ -36,19 +32,6 @@ func SimulatePipelinesProcessing(ctx context.Context, pipelines []pipelinetypes.
 	}
 	simulatorInputPLogs := O11yLogsToPLogs(logs)
 
-	processorFactories, err := otelcol.MakeFactoryMap(o11ylogspipelineprocessor.NewFactory())
-	if err != nil {
-		return nil, nil, errors.WrapInternalf(err, CodeProcessorFactoryMapFailed, "could not construct processor factory map")
-	}
-
-	// Pipelines translate to logtransformprocessors in otel collector config.
-	// Each logtransformprocessor (stanza) does its own batching with a flush
-	// interval of 100ms. So e2e processing time for logs grows linearly with
-	// the number of logtransformprocessors involved.
-	// See defaultFlushInterval at https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/pkg/stanza/adapter/emitter.go
-	// TODO(Raj): Remove this after flushInterval is exposed in logtransformprocessor config
-	timeout := time.Millisecond * time.Duration(len(pipelines)*100+100)
-
 	configGenerator := func(baseConf []byte) ([]byte, error) {
 		updatedConf, err := GenerateCollectorConfigWithPipelines(baseConf, pipelines)
 		if err != nil {
@@ -57,15 +40,13 @@ func SimulatePipelinesProcessing(ctx context.Context, pipelines []pipelinetypes.
 		return updatedConf, nil
 	}
 
-	outputPLogs, collectorErrs, simulationErr := collectorsimulator.SimulateLogsProcessing(
+	outputPLogs, collectorErrs, simulationErr := simulateLogsProcessing(
 		ctx,
-		processorFactories,
 		configGenerator,
 		simulatorInputPLogs,
-		timeout,
 	)
 	if simulationErr != nil {
-		if errors.Is(simulationErr, collectorsimulator.ErrInvalidConfig) {
+		if errors.Is(simulationErr, ErrInvalidConfig) {
 			return nil, nil, errors.WrapInvalidInputf(simulationErr, errors.CodeInvalidInput, "invalid config")
 		}
 		return nil, nil, errors.WrapInternalf(simulationErr, errors.CodeInternal, "could not simulate log pipelines processing")

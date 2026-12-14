@@ -4,9 +4,8 @@ import (
 	"strings"
 
 	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/hanzoai/otel-collector/constants"
-	"github.com/hanzoai/otel-collector/pkg/keycheck"
 )
 
 type WrappedIndex struct {
@@ -36,8 +35,8 @@ func (i *PromotePath) ValidateAndSetDefaults() error {
 		return errors.Newf(errors.TypeInvalidInput, errors.CodeInvalidInput, "array paths can not be promoted or indexed")
 	}
 
-	if strings.HasPrefix(i.Path, constants.BodyV2ColumnPrefix) || strings.HasPrefix(i.Path, constants.BodyPromotedColumnPrefix) {
-		return errors.Newf(errors.TypeInvalidInput, errors.CodeInvalidInput, "`%s`, `%s` don't add these prefixes to the path", constants.BodyV2ColumnPrefix, constants.BodyPromotedColumnPrefix)
+	if strings.HasPrefix(i.Path, otelschema.BodyV2ColumnPrefix) || strings.HasPrefix(i.Path, otelschema.BodyPromotedColumnPrefix) {
+		return errors.Newf(errors.TypeInvalidInput, errors.CodeInvalidInput, "`%s`, `%s` don't add these prefixes to the path", otelschema.BodyV2ColumnPrefix, otelschema.BodyPromotedColumnPrefix)
 	}
 
 	if !strings.HasPrefix(i.Path, telemetrytypes.BodyJSONStringSearchPrefix) {
@@ -47,7 +46,7 @@ func (i *PromotePath) ValidateAndSetDefaults() error {
 	// remove the "body." prefix from the path
 	i.Path = strings.TrimPrefix(i.Path, telemetrytypes.BodyJSONStringSearchPrefix)
 
-	isCardinal := keycheck.IsCardinal(i.Path)
+	isCardinal := otelschema.IsCardinal(i.Path)
 	if isCardinal {
 		return errors.Newf(errors.TypeInvalidInput, errors.CodeInvalidInput, "cardinal paths can not be promoted or indexed")
 	}

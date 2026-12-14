@@ -5,7 +5,7 @@ import (
 
 	"github.com/expr-lang/expr/vm"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
-	o11ystanzahelper "github.com/hanzoai/otel-collector/processor/o11ylogspipelineprocessor/stanza/operator/helper"
+	o11ystanzahelper "hanzo.ai/o11y/pkg/stanzaexpr"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/entry"
 	"github.com/stretchr/testify/assert"
 )

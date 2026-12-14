@@ -5,7 +5,7 @@ import (
 
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/hanzoai/otel-collector/constants"
+	constants "hanzo.ai/o11y/pkg/otelschema"
 )
 
 const (

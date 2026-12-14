@@ -14,7 +14,7 @@ import (
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/types/pipelinetypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	o11ystanzahelper "github.com/hanzoai/otel-collector/processor/o11ylogspipelineprocessor/stanza/operator/helper"
+	o11ystanzahelper "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/operator/helper"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/entry"
 	. "github.com/smartystreets/goconvey/convey"
 	"github.com/stretchr/testify/require"

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schema "github.com/hanzoai/otel-collector/cmd/o11yschemamigrator/schema_migrator"
+	schema "hanzo.ai/o11y/pkg/otelschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -12,7 +12,7 @@ import (
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes/telemetrytypestest"
-	schemamigrator "github.com/hanzoai/otel-collector/cmd/o11yschemamigrator/schema_migrator"
+	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
 	"github.com/stretchr/testify/require"
 )
 

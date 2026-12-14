@@ -13,8 +13,7 @@ import (
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	schema "github.com/hanzoai/otel-collector/cmd/o11yschemamigrator/schema_migrator"
-	"github.com/hanzoai/otel-collector/utils"
+	schema "hanzo.ai/o11y/pkg/otelschema"
 
 	"golang.org/x/exp/maps"
 )
@@ -39,8 +38,8 @@ var (
 		"body":               {Name: "body", Type: schema.ColumnTypeString},
 		messageSubColumn:     {Name: messageSubColumn, Type: schema.ColumnTypeString},
 		LogsV2BodyV2Column: {Name: LogsV2BodyV2Column, Type: schema.JSONColumnType{
-			MaxDynamicTypes: utils.ToPointer(uint(32)),
-			MaxDynamicPaths: utils.ToPointer(uint(0)),
+			MaxDynamicTypes: schema.ToPointer(uint(32)),
+			MaxDynamicPaths: schema.ToPointer(uint(0)),
 		}},
 		LogsV2BodyPromotedColumn: {Name: LogsV2BodyPromotedColumn, Type: schema.JSONColumnType{}},
 		// attributes columns: all three data-type views address the ONE envelope

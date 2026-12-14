@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/hanzoai/otel-collector/exporter/jsontypeexporter"
 )
 
 type JSONAccessBranchType struct {
@@ -76,7 +76,7 @@ func (n *JSONAccessNode) Alias() string {
 	parentAlias := strings.TrimLeft(n.Parent.Alias(), "`")
 	parentAlias = strings.TrimRight(parentAlias, "`")
 
-	sep := jsontypeexporter.ArraySeparator
+	sep := otelschema.ArraySeparator
 	if n.Parent.isRoot {
 		sep = "."
 	}

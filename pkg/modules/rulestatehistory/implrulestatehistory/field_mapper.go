@@ -8,7 +8,7 @@ import (
 	"github.com/hanzo-ds/sqlbuilder"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schema "github.com/hanzoai/otel-collector/cmd/o11yschemamigrator/schema_migrator"
+	schema "hanzo.ai/o11y/pkg/otelschema"
 )
 
 var ruleStateHistoryColumns = map[string]*schema.Column{

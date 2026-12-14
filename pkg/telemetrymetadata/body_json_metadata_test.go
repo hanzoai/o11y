@@ -6,7 +6,7 @@ import (
 
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/telemetrylogs"
-	"github.com/hanzoai/otel-collector/constants"
+	constants "hanzo.ai/o11y/pkg/otelschema"
 	"github.com/stretchr/testify/require"
 )
 

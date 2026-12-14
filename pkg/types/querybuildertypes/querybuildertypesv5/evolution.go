@@ -8,7 +8,7 @@ import (
 
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schema "github.com/hanzoai/otel-collector/cmd/o11yschemamigrator/schema_migrator"
+	schema "hanzo.ai/o11y/pkg/otelschema"
 )
 
 // SelectEvolutionsForColumns selects the appropriate evolution entries for each column based on the time range.

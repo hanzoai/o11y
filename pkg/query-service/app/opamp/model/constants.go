@@ -1,4 +1,4 @@
 package model
 
-// Must match collectorConfigKey in https://github.com/hanzoai/otel-collector/blob/main/opamp/config_manager.go
+// CollectorConfigFilename is the canonical OpAMP remote config map key.
 const CollectorConfigFilename = "collector.yaml"
