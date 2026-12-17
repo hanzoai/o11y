@@ -14,6 +14,9 @@ type Config struct {
 	// See https://github.com/prometheus/alertmanager/blob/3b06b97af4d146e141af92885a185891eb79a5b0/cmd/alertmanager/main.go#L155C54-L155C249
 	ExternalURL *url.URL `mapstructure:"external_url"`
 
+	// Gate, when set, lets one replica at a time send notifications.
+	Gate Gate `mapstructure:"-" yaml:"-"`
+
 	// GlobalConfig is the global configuration for the alertmanager
 	Global alertmanagertypes.GlobalConfig `mapstructure:"global" yaml:"global"`
 
