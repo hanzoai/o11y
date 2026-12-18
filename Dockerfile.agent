@@ -12,6 +12,7 @@ COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \
     go mod download
 COPY cmd/o11y-agent ./cmd/o11y-agent
+COPY pkg/zappqtls ./pkg/zappqtls
 COPY pkg/zapreceiver ./pkg/zapreceiver
 COPY pkg/zaplogreceiver ./pkg/zaplogreceiver
 COPY pkg/zapmetricreceiver ./pkg/zapmetricreceiver

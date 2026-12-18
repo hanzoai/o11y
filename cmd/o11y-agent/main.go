@@ -42,7 +42,10 @@ func main() {
 	podLogsDir := envOr("O11Y_POD_LOGS_DIR", "/var/log/pods")
 	hostfsRoot := envOr("O11Y_HOSTFS_ROOT", "/hostfs")
 	procRoot := envOr("O11Y_PROC_ROOT", "/proc")
-	statePath := envOr("O11Y_STATE_PATH", "/var/lib/o11y-agent/offsets.json")
+	checkpointPath := os.Getenv("O11Y_CHECKPOINT_PATH")
+	if checkpointPath == "" {
+		checkpointPath = envOr("O11Y_STATE_PATH", "/var/lib/o11y-agent/offsets.json")
+	}
 
 	metricsInterval := 30 * time.Second
 	if raw := os.Getenv("O11Y_METRICS_INTERVAL"); raw != "" {
@@ -51,14 +54,23 @@ func main() {
 		}
 	}
 
-	tlsCfg, err := loadOptionalPQTLS(
-		os.Getenv("HANZO_ZAP_TLS_CA"),
-		os.Getenv("HANZO_ZAP_TLS_CERT"),
-		os.Getenv("HANZO_ZAP_TLS_KEY"),
-		envOr("HANZO_ZAP_TLS_SERVER_NAME", "o11y-ingest.hanzo.svc.cluster.local"),
-	)
+	serverName := os.Getenv("O11Y_TLS_SERVER_NAME")
+	if serverName == "" {
+		serverName = envOr("HANZO_ZAP_TLS_SERVER_NAME", "o11y-ingest.hanzo.svc.cluster.local")
+	}
+
+	tlsCfg, err := loadClientPQTLS(tlsClientOptions{
+		CAPath:                 os.Getenv("O11Y_TLS_CA"),
+		CertPath:               os.Getenv("O11Y_TLS_CERT"),
+		KeyPath:                os.Getenv("O11Y_TLS_KEY"),
+		ServerName:             serverName,
+		TargetAddrs:            []string{spansAddr, logsAddr, metricsAddr},
+		AllowPlaintextLoopback: envBool("O11Y_ALLOW_PLAINTEXT_LOOPBACK"),
+		InsecurePlaintext:      envBool("O11Y_INSECURE_PLAINTEXT"),
+		Logger:                 logger,
+	})
 	if err != nil {
-		logger.Error("failed to load PQ ZAP TLS config", "err", err)
+		logger.Error("failed to initialize Pure-PQ ZAP mTLS", "err", err)
 		os.Exit(1)
 	}
 
@@ -71,7 +83,7 @@ func main() {
 	var wg sync.WaitGroup
 
 	if podLogsDir != "disabled" {
-		tailer := newPodLogTailer(podLogsDir, nodeName, statePath, client.SendLogs, logger)
+		tailer := newPodLogTailer(podLogsDir, nodeName, checkpointPath, client.SendLogs, logger)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -93,7 +105,7 @@ func main() {
 	}
 	healthSrv := &http.Server{
 		Addr:              healthListen,
-		Handler:           newHealthHandler(nodeName, start, client),
+		Handler:           newHealthHandler(nodeName, start, checkpointPath, client),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -119,6 +131,7 @@ func main() {
 		"otlp_http", otlpListen,
 		"health", healthListen,
 		"pod_logs", podLogsDir,
+		"checkpoint", checkpointPath,
 		"pq_tls", tlsCfg != nil,
 	)
 

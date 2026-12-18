@@ -28,6 +28,7 @@ package zapmetricreceiver
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,6 +37,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"hanzo.ai/o11y/pkg/zappqtls"
 	"lux.network/zap"
 )
 
@@ -110,6 +112,11 @@ type Config struct {
 
 	// Logger — defaults to slog.Default().
 	Logger *slog.Logger
+
+	// TLS optionally supplies a server TLS config for TCP listeners. When nil on
+	// a TCP listener, HANZO_ZAP_TLS_* / HANZO_PQ_TLS_DIR are loaded fail-closed
+	// via zappqtls.ServerConfigFromEnv (Pure-PQ TLS 1.3 mTLS).
+	TLS *tls.Config
 }
 
 // Receiver hosts a luxfi/zap node that accepts MsgMetricBatch messages
@@ -151,9 +158,18 @@ func New(cfg Config) (*Receiver, error) {
 	// loopback TCP today for no reason, unauthenticated on 0.0.0.0. Over a
 	// socket the filesystem's own permissions decide who may write, which is
 	// the discipline the rest of the plane already keeps (0700 dir, 0600 sock).
+	var tlsCfg *tls.Config
 	if zap.Network(cfg.Listen) == "tcp" {
 		if _, err := portOf(cfg.Listen); err != nil {
 			return nil, fmt.Errorf("zapmetricreceiver: invalid Listen %q: %w", cfg.Listen, err)
+		}
+		tlsCfg = cfg.TLS
+		if tlsCfg == nil {
+			var err error
+			tlsCfg, err = zappqtls.ServerConfigFromEnv()
+			if err != nil {
+				return nil, fmt.Errorf("zapmetricreceiver: pq-mtls config: %w", err)
+			}
 		}
 	}
 
@@ -165,6 +181,7 @@ func New(cfg Config) (*Receiver, error) {
 		NodeID:      cfg.NodeID,
 		ServiceType: "_o11y._tcp",
 		Address:     cfg.Listen,
+		TLS:         tlsCfg,
 		Logger:      cfg.Logger,
 		NoDiscovery: true,
 	})
@@ -173,7 +190,7 @@ func New(cfg Config) (*Receiver, error) {
 		return nil, fmt.Errorf("zapmetricreceiver: start node: %w", err)
 	}
 	cfg.Logger.Info("o11y zap metric receiver listening",
-		"listen", cfg.Listen, "nodeID", cfg.NodeID, "msgType", MsgMetricBatch)
+		"listen", cfg.Listen, "nodeID", cfg.NodeID, "msgType", MsgMetricBatch, "pq_mtls", tlsCfg != nil)
 	return r, nil
 }
 

@@ -1,0 +1,232 @@
+// Copyright (C) 2025-2026, Hanzo AI Inc. All rights reserved.
+// SPDX-License-Identifier: BSD-3-Clause
+
+// Package zappqtls provides fail-closed Pure-PQ TLS 1.3 mTLS configuration for
+// Hanzo O11y ZAP receivers (:4317/:4318/:4319) and clients (cmd/o11y-agent).
+//
+// Policy:
+//   - TLS 1.3 only (MinVersion == MaxVersion == tls.VersionTLS13)
+//   - Post-quantum key exchange only: MLKEM1024 preferred, X25519MLKEM768 accepted
+//     (zero P-256 / classical fallback)
+//   - Mutual authentication (tls.RequireAndVerifyClientCert) with ML-DSA
+//     certificates (FIPS 204 ML-DSA-65/87; zero classical ECDSA/RSA leaf certs)
+package zappqtls
+
+import (
+	"crypto/mldsa"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+const (
+	EnvZAPTLSCert   = "HANZO_ZAP_TLS_CERT"
+	EnvZAPTLSKey    = "HANZO_ZAP_TLS_KEY"
+	EnvZAPTLSCA     = "HANZO_ZAP_TLS_CA"
+	EnvPQTLSDIR     = "HANZO_PQ_TLS_DIR"
+	EnvZAPRequirePQ = "HANZO_ZAP_REQUIRE_PQ"
+)
+
+// PQCurves restricts TLS 1.3 key exchange to post-quantum KEM groups only.
+var PQCurves = []tls.CurveID{
+	tls.MLKEM1024,
+	tls.X25519MLKEM768,
+}
+
+// IsPQCurve reports whether c is an approved post-quantum TLS 1.3 key exchange.
+func IsPQCurve(c tls.CurveID) bool {
+	return c == tls.MLKEM1024 || c == tls.X25519MLKEM768
+}
+
+// VerifyPQConnection enforces TLS 1.3, post-quantum key exchange, and an ML-DSA
+// peer certificate on every completed handshake.
+func VerifyPQConnection(cs tls.ConnectionState) error {
+	if cs.Version != tls.VersionTLS13 {
+		return fmt.Errorf("zappqtls: negotiated TLS version 0x%04x, want TLS 1.3", cs.Version)
+	}
+	if !IsPQCurve(cs.CurveID) {
+		return fmt.Errorf("zappqtls: negotiated non-PQ key exchange %v, want MLKEM1024 or X25519MLKEM768", cs.CurveID)
+	}
+	if len(cs.PeerCertificates) == 0 {
+		return errors.New("zappqtls: peer presented no certificate")
+	}
+	if _, ok := cs.PeerCertificates[0].PublicKey.(*mldsa.PublicKey); !ok {
+		return fmt.Errorf("zappqtls: peer leaf certificate public key is %T, want *mldsa.PublicKey (zero classical P-256/RSA)", cs.PeerCertificates[0].PublicKey)
+	}
+	return nil
+}
+
+// ValidateMLDSACertificate verifies that cert carries a FIPS 204 ML-DSA leaf
+// certificate and refuses classical P-256/ECDSA/RSA certificates fail-closed.
+func ValidateMLDSACertificate(cert tls.Certificate) error {
+	leaf := cert.Leaf
+	if leaf == nil {
+		if len(cert.Certificate) == 0 {
+			return errors.New("zappqtls: empty certificate chain")
+		}
+		var err error
+		leaf, err = x509.ParseCertificate(cert.Certificate[0])
+		if err != nil {
+			return fmt.Errorf("zappqtls: parse leaf certificate: %w", err)
+		}
+	}
+	if _, ok := leaf.PublicKey.(*mldsa.PublicKey); !ok {
+		return fmt.Errorf("zappqtls: certificate leaf public key is %T, want *mldsa.PublicKey (zero P-256/classical)", leaf.PublicKey)
+	}
+	return nil
+}
+
+func loadCAPool(caPath string) (*x509.CertPool, error) {
+	if strings.TrimSpace(caPath) == "" {
+		return nil, errors.New("zappqtls: CA certificate path is required")
+	}
+	caPEM, err := os.ReadFile(caPath)
+	if err != nil {
+		return nil, fmt.Errorf("zappqtls: read CA %s: %w", caPath, err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(caPEM) {
+		return nil, fmt.Errorf("zappqtls: no certificates parsed from CA %s", caPath)
+	}
+	return pool, nil
+}
+
+func loadMLDSAKeyPair(certPath, keyPath string) (tls.Certificate, error) {
+	if strings.TrimSpace(certPath) == "" || strings.TrimSpace(keyPath) == "" {
+		return tls.Certificate{}, fmt.Errorf("zappqtls: both cert and key paths are required (cert=%t key=%t)", certPath != "", keyPath != "")
+	}
+	cert, err := tls.LoadX509KeyPair(certPath, keyPath)
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("zappqtls: load keypair (%s, %s): %w", certPath, keyPath, err)
+	}
+	if err := ValidateMLDSACertificate(cert); err != nil {
+		return tls.Certificate{}, err
+	}
+	return cert, nil
+}
+
+// LoadServerConfig builds a fail-closed Pure-PQ TLS 1.3 mTLS server config
+// requiring verified ML-DSA client certificates and MLKEM1024/X25519MLKEM768.
+func LoadServerConfig(certPath, keyPath, caPath string) (*tls.Config, error) {
+	cert, err := loadMLDSAKeyPair(certPath, keyPath)
+	if err != nil {
+		return nil, err
+	}
+	caPool, err := loadCAPool(caPath)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{
+		Certificates:           []tls.Certificate{cert},
+		ClientCAs:              caPool,
+		ClientAuth:             tls.RequireAndVerifyClientCert,
+		MinVersion:             tls.VersionTLS13,
+		MaxVersion:             tls.VersionTLS13,
+		SessionTicketsDisabled: true,
+		CurvePreferences:       append([]tls.CurveID(nil), PQCurves...),
+		VerifyConnection:       VerifyPQConnection,
+	}, nil
+}
+
+// LoadClientConfig builds a fail-closed Pure-PQ TLS 1.3 mTLS client config
+// authenticating with an ML-DSA client certificate and verifying the server
+// against caPath with MLKEM1024/X25519MLKEM768 only.
+func LoadClientConfig(caPath, certPath, keyPath, serverName string) (*tls.Config, error) {
+	caPool, err := loadCAPool(caPath)
+	if err != nil {
+		return nil, err
+	}
+	cert, err := loadMLDSAKeyPair(certPath, keyPath)
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{
+		RootCAs:                caPool,
+		Certificates:           []tls.Certificate{cert},
+		ServerName:             strings.TrimSpace(serverName),
+		MinVersion:             tls.VersionTLS13,
+		MaxVersion:             tls.VersionTLS13,
+		SessionTicketsDisabled: true,
+		CurvePreferences:       append([]tls.CurveID(nil), PQCurves...),
+		VerifyConnection:       VerifyPQConnection,
+	}, nil
+}
+
+// ResolveEnvPaths resolves CA, cert, and key paths from explicit overrides,
+// HANZO_ZAP_TLS_*, and HANZO_PQ_TLS_DIR. anyConfigured is true whenever any
+// TLS path, directory, or HANZO_ZAP_REQUIRE_PQ=true is set.
+func ResolveEnvPaths(caOverride, certOverride, keyOverride string) (caPath, certPath, keyPath string, anyConfigured bool) {
+	caPath = firstNonEmpty(caOverride, os.Getenv(EnvZAPTLSCA))
+	certPath = firstNonEmpty(certOverride, os.Getenv(EnvZAPTLSCert))
+	keyPath = firstNonEmpty(keyOverride, os.Getenv(EnvZAPTLSKey))
+	dir := strings.TrimSpace(os.Getenv(EnvPQTLSDIR))
+	requirePQ := parseBoolEnv(EnvZAPRequirePQ)
+
+	anyConfigured = caPath != "" || certPath != "" || keyPath != "" || dir != "" || requirePQ
+	if dir != "" {
+		if caPath == "" {
+			caPath = filepath.Join(dir, "ca.crt")
+		}
+		if certPath == "" {
+			certPath = filepath.Join(dir, "tls.crt")
+		}
+		if keyPath == "" {
+			keyPath = filepath.Join(dir, "tls.key")
+		}
+	}
+	return caPath, certPath, keyPath, anyConfigured
+}
+
+// ServerConfigFromEnv loads a fail-closed Pure-PQ mTLS server config when
+// HANZO_ZAP_TLS_*, HANZO_PQ_TLS_DIR, or HANZO_ZAP_REQUIRE_PQ is configured.
+// When none of those environment variables are set, it returns (nil, nil).
+func ServerConfigFromEnv() (*tls.Config, error) {
+	caPath, certPath, keyPath, configured := ResolveEnvPaths("", "", "")
+	if !configured {
+		return nil, nil
+	}
+	return LoadServerConfig(certPath, keyPath, caPath)
+}
+
+// IsLoopbackAddr reports whether addr (host:port or bare host) refers to a
+// loopback interface (localhost, 127.0.0.0/8, or ::1).
+func IsLoopbackAddr(addr string) bool {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return true
+	}
+	host := addr
+	if h, _, err := net.SplitHostPort(addr); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if s := strings.TrimSpace(v); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func parseBoolEnv(key string) bool {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return false
+	}
+	b, err := strconv.ParseBool(v)
+	return err == nil && b
+}

@@ -6,18 +6,20 @@ package main
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"hanzo.ai/o11y/pkg/zaplogreceiver"
 	"hanzo.ai/o11y/pkg/zapmetricreceiver"
+	"hanzo.ai/o11y/pkg/zappqtls"
 	"hanzo.ai/o11y/pkg/zapreceiver"
 	"lux.network/zap"
 )
@@ -139,6 +141,7 @@ type zapClient struct {
 	spans   *zapSender
 	logs    *zapSender
 	metrics *zapSender
+	pqTLS   bool
 }
 
 func newZAPClient(nodeName, spansAddr, logsAddr, metricsAddr string, tlsCfg *tls.Config, logger *slog.Logger) *zapClient {
@@ -146,6 +149,7 @@ func newZAPClient(nodeName, spansAddr, logsAddr, metricsAddr string, tlsCfg *tls
 		spans:   newZAPSender(spansAddr, zapreceiver.MsgSpanBatch, "o11y-agent-spans-"+nodeName, tlsCfg, logger),
 		logs:    newZAPSender(logsAddr, zaplogreceiver.MsgLogBatch, "o11y-agent-logs-"+nodeName, tlsCfg, logger),
 		metrics: newZAPSender(metricsAddr, zapmetricreceiver.MsgMetricBatch, "o11y-agent-metrics-"+nodeName, tlsCfg, logger),
+		pqTLS:   tlsCfg != nil,
 	}
 }
 
@@ -180,32 +184,66 @@ func (c *zapClient) Close() {
 	c.metrics.Close()
 }
 
-// loadOptionalPQTLS loads a PQ TLS 1.3 client config (X25519MLKEM768, zero P-256)
-// when HANZO_ZAP_TLS_CA is set; returns nil (plaintext ZAP) when unset.
-func loadOptionalPQTLS(caPath, certPath, keyPath, serverName string) (*tls.Config, error) {
-	if caPath == "" {
+type tlsClientOptions struct {
+	CAPath                  string
+	CertPath                string
+	KeyPath                 string
+	ServerName              string
+	TargetAddrs             []string
+	AllowPlaintextLoopback  bool
+	InsecurePlaintext       bool
+	Logger                  *slog.Logger
+}
+
+// loadClientPQTLS enforces fail-closed Pure-PQ TLS 1.3 mTLS (MLKEM1024 /
+// X25519MLKEM768 + ML-DSA-65 client & server certs, zero P-256).
+//
+// There is ZERO silent plaintext fallback: if CA/cert/key are missing or
+// invalid, startup fails closed unless explicitly opted-in via:
+//   - O11Y_ALLOW_PLAINTEXT_LOOPBACK=true (loopback targets only), or
+//   - O11Y_INSECURE_PLAINTEXT=true (explicit migration override; validates any
+//     mounted PQ cert bundle on startup and logs a warning).
+func loadClientPQTLS(opts tlsClientOptions) (*tls.Config, error) {
+	caPath, certPath, keyPath, configured := zappqtls.ResolveEnvPaths(opts.CAPath, opts.CertPath, opts.KeyPath)
+
+	if opts.InsecurePlaintext {
+		// Validate mounted PQ bundle if present so cutover readiness is verified.
+		if configured {
+			if _, err := zappqtls.LoadClientConfig(caPath, certPath, keyPath, opts.ServerName); err != nil {
+				return nil, fmt.Errorf("mounted PQ ZAP TLS bundle failed validation under O11Y_INSECURE_PLAINTEXT: %w", err)
+			}
+		}
+		if opts.Logger != nil {
+			opts.Logger.Warn("o11y-agent: O11Y_INSECURE_PLAINTEXT=true enabled; dialing plaintext ZAP (remove once o11y-ingest rolls Pure-PQ mTLS)",
+				"pq_bundle_verified", configured,
+			)
+		}
 		return nil, nil
 	}
-	caPEM, err := os.ReadFile(caPath)
-	if err != nil {
-		return nil, fmt.Errorf("read ZAP TLS CA: %w", err)
-	}
-	pool := x509.NewCertPool()
-	if !pool.AppendCertsFromPEM(caPEM) {
-		return nil, errors.New("parse ZAP TLS CA: no certificates found")
-	}
-	cfg := &tls.Config{
-		MinVersion:       tls.VersionTLS13,
-		RootCAs:          pool,
-		ServerName:       serverName,
-		CurvePreferences: []tls.CurveID{tls.X25519MLKEM768},
-	}
-	if certPath != "" && keyPath != "" {
-		cert, err := tls.LoadX509KeyPair(certPath, keyPath)
-		if err != nil {
-			return nil, fmt.Errorf("load ZAP TLS client cert: %w", err)
+
+	if opts.AllowPlaintextLoopback && !configured {
+		for _, addr := range opts.TargetAddrs {
+			if !zappqtls.IsLoopbackAddr(addr) {
+				return nil, fmt.Errorf("o11y-agent: O11Y_ALLOW_PLAINTEXT_LOOPBACK=true refuses non-loopback ZAP target %q (configure Pure-PQ mTLS via HANZO_ZAP_TLS_* / O11Y_TLS_*)", addr)
+			}
 		}
-		cfg.Certificates = []tls.Certificate{cert}
+		if opts.Logger != nil {
+			opts.Logger.Warn("o11y-agent: O11Y_ALLOW_PLAINTEXT_LOOPBACK=true enabled for loopback targets")
+		}
+		return nil, nil
 	}
-	return cfg, nil
+
+	if caPath == "" || certPath == "" || keyPath == "" {
+		return nil, errors.New("o11y-agent: Pure-PQ mTLS is required (set O11Y_TLS_CA/CERT/KEY or HANZO_ZAP_TLS_CA/CERT/KEY or HANZO_PQ_TLS_DIR; silent plaintext fallback is forbidden)")
+	}
+	return zappqtls.LoadClientConfig(caPath, certPath, keyPath, opts.ServerName)
+}
+
+func envBool(k string) bool {
+	v := strings.TrimSpace(os.Getenv(k))
+	if v == "" {
+		return false
+	}
+	b, err := strconv.ParseBool(v)
+	return err == nil && b
 }

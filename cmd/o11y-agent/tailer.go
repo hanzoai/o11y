@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -24,6 +25,12 @@ const (
 	maxLineBytes         = 64 * 1024
 	defaultInitialTail   = 4096 // seed recent lines on first discovery without flooding history
 	maxBatchRecords      = 256
+	maxBatchBytes        = 512 * 1024
+	maxBatchesPerPoll    = 4
+	maxPendingBytesCap   = 8 * 1024 * 1024 // strictly bounded below 192Mi pod limit
+	defaultRetryBase     = 500 * time.Millisecond
+	defaultRetryMax      = 30 * time.Second
+	defaultMaxRetries    = 10
 	tailPollInterval     = 1 * time.Second
 	tailDiscoverInterval = 10 * time.Second
 )
@@ -213,11 +220,28 @@ func normalizeLevel(raw string) (int, string) {
 	}
 }
 
+// pendingBatch holds one unacknowledged log batch awaiting retry delivery.
+// ackedOffset on the parent fileCursor MUST NOT advance to endOffset until
+// delivery succeeds.
+type pendingBatch struct {
+	inode     uint64
+	endOffset int64
+	records   []zaplogreceiver.LogRecord
+	bytes     int
+	attempts  int
+	nextRetry time.Time
+}
+
 type fileCursor struct {
-	meta    podMeta
-	inode   uint64
-	offset  int64
-	partial strings.Builder
+	meta               podMeta
+	inode              uint64
+	ackedOffset        int64 // durably acknowledged byte offset; persisted to checkpoint file
+	readOffset         int64 // in-flight file cursor (>= ackedOffset while on same inode)
+	skipFirstPartial   bool
+	partial            strings.Builder
+	partialStartOffset int64
+	pending            *pendingBatch
+	retryAfter         time.Time
 }
 
 type savedOffset struct {
@@ -226,6 +250,8 @@ type savedOffset struct {
 }
 
 // podLogTailer tails /var/log/pods/*/*/*.log and ships batches over ZAP :4318.
+// Offsets are checkpointed atomically (write temp + fsync + rename) ONLY AFTER
+// ZAP delivery succeeds, with bounded exponential backoff retries on failure.
 type podLogTailer struct {
 	root        string
 	nodeName    string
@@ -234,21 +260,45 @@ type podLogTailer struct {
 	sender      func(context.Context, *zaplogreceiver.LogBatch) error
 	logger      *slog.Logger
 
-	mu      sync.Mutex
-	cursors map[string]*fileCursor
-	saved   map[string]savedOffset
+	retryBase        time.Duration
+	retryMax         time.Duration
+	maxRetryAttempts int
+	maxPendingBytes  int
+	now              func() time.Time
+	jitter           func(time.Duration) time.Duration
+
+	mu           sync.Mutex
+	cursors      map[string]*fileCursor
+	saved        map[string]savedOffset
+	pendingBytes int
 }
 
 func newPodLogTailer(root, nodeName, statePath string, sender func(context.Context, *zaplogreceiver.LogBatch) error, logger *slog.Logger) *podLogTailer {
 	t := &podLogTailer{
-		root:        root,
-		nodeName:    nodeName,
-		statePath:   statePath,
-		initialTail: defaultInitialTail,
-		sender:      sender,
-		logger:      logger,
-		cursors:     make(map[string]*fileCursor),
-		saved:       make(map[string]savedOffset),
+		root:             root,
+		nodeName:         nodeName,
+		statePath:        statePath,
+		initialTail:      defaultInitialTail,
+		sender:           sender,
+		logger:           logger,
+		retryBase:        defaultRetryBase,
+		retryMax:         defaultRetryMax,
+		maxRetryAttempts: defaultMaxRetries,
+		maxPendingBytes:  maxPendingBytesCap,
+		now:              time.Now,
+		jitter: func(d time.Duration) time.Duration {
+			if d <= 0 {
+				return 0
+			}
+			// Uniform jitter in [0, d/4].
+			span := int64(d / 4)
+			if span <= 0 {
+				return 0
+			}
+			return time.Duration(rand.Int64N(span + 1))
+		},
+		cursors: make(map[string]*fileCursor),
+		saved:   make(map[string]savedOffset),
 	}
 	t.loadState()
 	return t
@@ -288,6 +338,8 @@ func (t *podLogTailer) loadState() {
 	_ = json.Unmarshal(raw, &t.saved)
 }
 
+// saveState persists acknowledged (inode, ackedOffset) checkpoints atomically
+// using create temp -> write -> fsync -> close -> rename -> dir fsync.
 func (t *podLogTailer) saveState() {
 	if t.statePath == "" {
 		return
@@ -295,18 +347,82 @@ func (t *podLogTailer) saveState() {
 	t.mu.Lock()
 	out := make(map[string]savedOffset, len(t.cursors))
 	for p, c := range t.cursors {
-		out[p] = savedOffset{Inode: c.inode, Offset: c.offset}
+		out[p] = savedOffset{Inode: c.inode, Offset: c.ackedOffset}
 	}
 	t.mu.Unlock()
+
 	raw, err := json.Marshal(out)
 	if err != nil {
+		t.logger.Warn("tailer: marshal checkpoint failed", "err", err)
 		return
 	}
-	_ = os.MkdirAll(filepath.Dir(t.statePath), 0o755)
-	tmp := t.statePath + ".tmp"
-	if os.WriteFile(tmp, raw, 0o644) == nil {
-		_ = os.Rename(tmp, t.statePath)
+	dir := filepath.Dir(t.statePath)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.logger.Warn("tailer: mkdir checkpoint dir failed", "dir", dir, "err", err)
+		return
 	}
+	tmp, err := os.CreateTemp(dir, ".offsets-*.tmp")
+	if err != nil {
+		t.logger.Warn("tailer: create checkpoint temp file failed", "dir", dir, "err", err)
+		return
+	}
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	if _, err := tmp.Write(raw); err != nil {
+		_ = tmp.Close()
+		t.logger.Warn("tailer: write checkpoint temp failed", "err", err)
+		return
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		t.logger.Warn("tailer: fsync checkpoint temp failed", "err", err)
+		return
+	}
+	if err := tmp.Close(); err != nil {
+		t.logger.Warn("tailer: close checkpoint temp failed", "err", err)
+		return
+	}
+	if err := os.Chmod(tmpPath, 0o644); err != nil {
+		t.logger.Warn("tailer: chmod checkpoint temp failed", "err", err)
+		return
+	}
+	if err := os.Rename(tmpPath, t.statePath); err != nil {
+		t.logger.Warn("tailer: rename checkpoint failed", "path", t.statePath, "err", err)
+		return
+	}
+	cleanup = false
+
+	if dirF, err := os.Open(dir); err == nil {
+		_ = dirF.Sync()
+		_ = dirF.Close()
+	}
+}
+
+func (t *podLogTailer) backoffDuration(attempt int) time.Duration {
+	if attempt < 1 {
+		attempt = 1
+	}
+	shift := attempt - 1
+	if shift > 16 {
+		shift = 16
+	}
+	d := t.retryBase << shift
+	if d <= 0 || d > t.retryMax {
+		d = t.retryMax
+	}
+	if t.jitter != nil {
+		d += t.jitter(d)
+	}
+	if d > t.retryMax {
+		d = t.retryMax
+	}
+	return d
 }
 
 func (t *podLogTailer) discover() {
@@ -333,28 +449,42 @@ func (t *podLogTailer) discover() {
 		inode := fileInode(info)
 		if cur, exists := t.cursors[p]; exists {
 			if cur.inode != inode {
-				// Rotated file: start at 0 for the new inode.
+				// Rotated file: start at 0 for the new inode while keeping any
+				// already-read pending batch from the old inode for retry delivery.
 				cur.inode = inode
-				cur.offset = 0
+				cur.ackedOffset = 0
+				cur.readOffset = 0
+				cur.skipFirstPartial = false
 				cur.partial.Reset()
+				cur.partialStartOffset = 0
 			}
 			continue
 		}
 		var startOffset int64
+		var skipPartial bool
 		if prev, ok := t.saved[p]; ok && prev.Inode == inode && prev.Offset <= info.Size() {
 			startOffset = prev.Offset
 		} else if info.Size() > t.initialTail {
 			startOffset = info.Size() - t.initialTail
+			skipPartial = true
 		}
 		t.cursors[p] = &fileCursor{
-			meta:   meta,
-			inode:  inode,
-			offset: startOffset,
+			meta:             meta,
+			inode:            inode,
+			ackedOffset:      startOffset,
+			readOffset:       startOffset,
+			skipFirstPartial: skipPartial,
 		}
 	}
 
-	for p := range t.cursors {
+	for p, cur := range t.cursors {
 		if _, ok := seen[p]; !ok {
+			if cur.pending != nil {
+				t.pendingBytes -= cur.pending.bytes
+				if t.pendingBytes < 0 {
+					t.pendingBytes = 0
+				}
+			}
 			delete(t.cursors, p)
 		}
 	}
@@ -367,6 +497,22 @@ func fileInode(info os.FileInfo) uint64 {
 	return 0
 }
 
+func (t *podLogTailer) buildBatch(meta podMeta, records []zaplogreceiver.LogRecord) *zaplogreceiver.LogBatch {
+	return &zaplogreceiver.LogBatch{
+		AppName: meta.Service,
+		Resource: map[string]string{
+			"service.name":           meta.Service,
+			"k8s.namespace.name":     meta.Namespace,
+			"k8s.pod.name":           meta.Pod,
+			"k8s.container.name":     meta.Container,
+			"k8s.node.name":          t.nodeName,
+			"host.name":              t.nodeName,
+			"deployment.environment": "production",
+		},
+		Records: records,
+	}
+}
+
 func (t *podLogTailer) pollOnce(ctx context.Context) {
 	t.mu.Lock()
 	paths := make([]string, 0, len(t.cursors))
@@ -375,9 +521,11 @@ func (t *podLogTailer) pollOnce(ctx context.Context) {
 	}
 	t.mu.Unlock()
 
+	ackedAny := false
+
 	for _, p := range paths {
 		if ctx.Err() != nil {
-			return
+			break
 		}
 		t.mu.Lock()
 		cur := t.cursors[p]
@@ -385,69 +533,187 @@ func (t *podLogTailer) pollOnce(ctx context.Context) {
 		if cur == nil {
 			continue
 		}
-		records := t.readFile(p, cur)
-		if len(records) == 0 {
+
+		// 1. Deliver any retained unacked batch first (strict FIFO per file).
+		if cur.pending != nil {
+			now := t.now()
+			if now.Before(cur.pending.nextRetry) {
+				continue
+			}
+			batch := t.buildBatch(cur.meta, cur.pending.records)
+			if err := t.sender(ctx, batch); err != nil {
+				cur.pending.attempts++
+				t.logger.Warn("tailer: zap log retry failed",
+					"service", cur.meta.Service,
+					"pod", cur.meta.Pod,
+					"attempt", cur.pending.attempts,
+					"err", err,
+				)
+				if cur.pending.attempts >= t.maxRetryAttempts {
+					// Evict in-memory buffer to keep memory strictly bounded
+					// under 192Mi WITHOUT EVER advancing ackedOffset.
+					t.mu.Lock()
+					t.pendingBytes -= cur.pending.bytes
+					if t.pendingBytes < 0 {
+						t.pendingBytes = 0
+					}
+					if cur.pending.inode == cur.inode {
+						cur.readOffset = cur.ackedOffset
+						cur.partial.Reset()
+						cur.partialStartOffset = 0
+					}
+					cur.pending = nil
+					cur.retryAfter = now.Add(t.retryMax)
+					t.mu.Unlock()
+				} else {
+					cur.pending.nextRetry = now.Add(t.backoffDuration(cur.pending.attempts))
+				}
+				continue
+			}
+			// Delivery ACKed: commit ackedOffset ONLY if still on same inode.
+			t.mu.Lock()
+			if cur.pending.inode == cur.inode && cur.pending.endOffset > cur.ackedOffset {
+				cur.ackedOffset = cur.pending.endOffset
+			}
+			t.pendingBytes -= cur.pending.bytes
+			if t.pendingBytes < 0 {
+				t.pendingBytes = 0
+			}
+			cur.pending = nil
+			t.mu.Unlock()
+			ackedAny = true
+		}
+
+		if t.now().Before(cur.retryAfter) {
 			continue
 		}
-		for i := 0; i < len(records); i += maxBatchRecords {
-			end := min(i+maxBatchRecords, len(records))
-			batch := &zaplogreceiver.LogBatch{
-				AppName: cur.meta.Service,
-				Resource: map[string]string{
-					"service.name":           cur.meta.Service,
-					"k8s.namespace.name":     cur.meta.Namespace,
-					"k8s.pod.name":           cur.meta.Pod,
-					"k8s.container.name":     cur.meta.Container,
-					"k8s.node.name":          t.nodeName,
-					"host.name":              t.nodeName,
-					"deployment.environment": "production",
-				},
-				Records: records[i:end],
+
+		// 2. Read and deliver up to maxBatchesPerPoll fresh batches.
+		for batches := 0; batches < maxBatchesPerPoll; batches++ {
+			if ctx.Err() != nil {
+				break
 			}
+			records, batchInode, safeEndOffset, batchBytes, more := t.readNextBatch(p, cur)
+			if len(records) == 0 {
+				// All consumed lines were filtered/dropped and no partial is open:
+				// safe to advance ackedOffset so filtered lines are not re-scanned.
+				t.mu.Lock()
+				if cur.inode == batchInode && cur.partial.Len() == 0 && safeEndOffset > cur.ackedOffset {
+					cur.ackedOffset = safeEndOffset
+					ackedAny = true
+				}
+				t.mu.Unlock()
+				break
+			}
+
+			batch := t.buildBatch(cur.meta, records)
 			if err := t.sender(ctx, batch); err != nil {
-				t.logger.Warn("tailer: zap log send failed", "service", cur.meta.Service, "pod", cur.meta.Pod, "err", err)
+				now := t.now()
+				delay := t.backoffDuration(1)
+				t.logger.Warn("tailer: zap log send failed",
+					"service", cur.meta.Service,
+					"pod", cur.meta.Pod,
+					"records", len(records),
+					"retry_in", delay.String(),
+					"err", err,
+				)
+				t.mu.Lock()
+				// Retain unacked batch if within global memory cap; otherwise
+				// rewind readOffset to ackedOffset so memory stays bounded and
+				// ackedOffset NEVER advances on error.
+				if t.pendingBytes+batchBytes <= t.maxPendingBytes {
+					cur.pending = &pendingBatch{
+						inode:     batchInode,
+						endOffset: safeEndOffset,
+						records:   records,
+						bytes:     batchBytes,
+						attempts:  1,
+						nextRetry: now.Add(delay),
+					}
+					t.pendingBytes += batchBytes
+				} else {
+					if cur.inode == batchInode {
+						cur.readOffset = cur.ackedOffset
+						cur.partial.Reset()
+						cur.partialStartOffset = 0
+					}
+					cur.retryAfter = now.Add(delay)
+				}
+				t.mu.Unlock()
+				break
+			}
+
+			// Delivery ACKed: advance ackedOffset ONLY AFTER SendLogBatch succeeded.
+			t.mu.Lock()
+			if cur.inode == batchInode && safeEndOffset > cur.ackedOffset {
+				cur.ackedOffset = safeEndOffset
+			}
+			t.mu.Unlock()
+			ackedAny = true
+
+			if !more {
+				break
 			}
 		}
 	}
+
+	if ackedAny {
+		t.saveState()
+	}
 }
 
-func (t *podLogTailer) readFile(path string, cur *fileCursor) []zaplogreceiver.LogRecord {
+func estimateRecordBytes(r zaplogreceiver.LogRecord) int {
+	// Conservative estimate covering Body + map/struct overhead.
+	return len(r.Body) + len(r.TraceID) + len(r.SpanID) + 256
+}
+
+// readNextBatch reads at most one batch (maxBatchRecords / maxBatchBytes) from
+// cur.readOffset. It NEVER advances cur.ackedOffset — callers commit
+// safeEndOffset only after delivery succeeds.
+func (t *podLogTailer) readNextBatch(path string, cur *fileCursor) (records []zaplogreceiver.LogRecord, inode uint64, safeEndOffset int64, batchBytes int, more bool) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return nil, cur.inode, cur.ackedOffset, 0, false
 	}
 	defer f.Close()
 
 	info, err := f.Stat()
 	if err != nil {
-		return nil
+		return nil, cur.inode, cur.ackedOffset, 0, false
 	}
-	inode := fileInode(info)
-	if inode != cur.inode || info.Size() < cur.offset {
+	inode = fileInode(info)
+
+	t.mu.Lock()
+	if inode != cur.inode || info.Size() < cur.readOffset {
 		cur.inode = inode
-		cur.offset = 0
+		cur.ackedOffset = 0
+		cur.readOffset = 0
+		cur.skipFirstPartial = false
 		cur.partial.Reset()
+		cur.partialStartOffset = 0
 	}
-	if info.Size() == cur.offset {
-		return nil
+	startPos := cur.readOffset
+	t.mu.Unlock()
+
+	if info.Size() == startPos {
+		return nil, inode, startPos, 0, false
 	}
-	skipFirstPartial := cur.offset > 0 && cur.partial.Len() == 0 && cur.offset == info.Size()-t.initialTail
-	if _, err := f.Seek(cur.offset, io.SeekStart); err != nil {
-		return nil
+	if _, err := f.Seek(startPos, io.SeekStart); err != nil {
+		return nil, inode, startPos, 0, false
 	}
 
 	r := bufio.NewReaderSize(f, 32*1024)
-	var out []zaplogreceiver.LogRecord
-	const maxReadsPerPoll = 1024
-	for len(out) < maxReadsPerPoll {
+	hitLimit := false
+	for len(records) < maxBatchRecords && batchBytes < maxBatchBytes {
+		lineStart := cur.readOffset
 		line, err := r.ReadString('\n')
 		if err != nil {
-			// Incomplete line at EOF: leave offset before it so next poll reads full line.
+			// Incomplete line at EOF: leave readOffset before it so next poll reads full line.
 			break
 		}
-		cur.offset += int64(len(line))
-		if skipFirstPartial {
-			skipFirstPartial = false
+		cur.readOffset += int64(len(line))
+		if cur.skipFirstPartial {
+			cur.skipFirstPartial = false
 			// If we seeked mid-line on initial tail, discard the broken prefix.
 			if _, ok := parseCRILine(strings.TrimRight(line, "\r\n")); !ok {
 				continue
@@ -459,6 +725,9 @@ func (t *podLogTailer) readFile(path string, cur *fileCursor) []zaplogreceiver.L
 			continue
 		}
 		if parsed.Partial {
+			if cur.partial.Len() == 0 {
+				cur.partialStartOffset = lineStart
+			}
 			if cur.partial.Len() < maxLineBytes {
 				cur.partial.WriteString(parsed.Body)
 			}
@@ -468,6 +737,7 @@ func (t *podLogTailer) readFile(path string, cur *fileCursor) []zaplogreceiver.L
 			cur.partial.WriteString(parsed.Body)
 			parsed.Body = cur.partial.String()
 			cur.partial.Reset()
+			cur.partialStartOffset = 0
 		}
 		if len(parsed.Body) > maxLineBytes {
 			parsed.Body = parsed.Body[:maxLineBytes]
@@ -476,7 +746,7 @@ func (t *podLogTailer) readFile(path string, cur *fileCursor) []zaplogreceiver.L
 		if shouldDropRecord(cur.meta, parsed) {
 			continue
 		}
-		out = append(out, zaplogreceiver.LogRecord{
+		rec := zaplogreceiver.LogRecord{
 			TimeUnixNs:         parsed.TimeNs,
 			ObservedTimeUnixNs: time.Now().UnixNano(),
 			Severity:           parsed.Severity,
@@ -491,9 +761,22 @@ func (t *podLogTailer) readFile(path string, cur *fileCursor) []zaplogreceiver.L
 				"k8s.container.name": cur.meta.Container,
 				"k8s.node.name":      t.nodeName,
 			},
-		})
+		}
+		records = append(records, rec)
+		batchBytes += estimateRecordBytes(rec)
+		if len(records) >= maxBatchRecords || batchBytes >= maxBatchBytes {
+			hitLimit = true
+			break
+		}
 	}
-	return out
+
+	safeEndOffset = cur.readOffset
+	if cur.partial.Len() > 0 {
+		// Never commit past the start of an incomplete CRI partial sequence.
+		safeEndOffset = cur.partialStartOffset
+	}
+	more = hitLimit && cur.readOffset < info.Size()
+	return records, inode, safeEndOffset, batchBytes, more
 }
 
 func (t *podLogTailer) Run(ctx context.Context) {
