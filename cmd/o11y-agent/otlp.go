@@ -465,18 +465,20 @@ func metricsToZAP(md pmetric.Metrics) []*zapmetricreceiver.MetricBatch {
 	return batches
 }
 
-func newHealthHandler(nodeName string, start time.Time, client *zapClient) http.Handler {
+func newHealthHandler(nodeName string, start time.Time, checkpointPath string, client *zapClient) http.Handler {
 	mux := http.NewServeMux()
 	h := func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"status":         "ok",
-			"node":           nodeName,
-			"uptime_seconds": int64(time.Since(start).Seconds()),
-			"logs_sent":      client.logs.sent.Load(),
-			"spans_sent":     client.spans.sent.Load(),
-			"metrics_sent":   client.metrics.sent.Load(),
-			"send_errors":    client.logs.errors.Load() + client.spans.errors.Load() + client.metrics.errors.Load(),
+			"status":          "ok",
+			"node":            nodeName,
+			"uptime_seconds":  int64(time.Since(start).Seconds()),
+			"logs_sent":       client.logs.sent.Load(),
+			"spans_sent":      client.spans.sent.Load(),
+			"metrics_sent":    client.metrics.sent.Load(),
+			"send_errors":     client.logs.errors.Load() + client.spans.errors.Load() + client.metrics.errors.Load(),
+			"pq_tls":          client.pqTLS,
+			"checkpoint_path": checkpointPath,
 		})
 	}
 	mux.HandleFunc("/", h)

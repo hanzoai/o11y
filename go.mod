@@ -91,7 +91,7 @@ require (
 	k8s.io/apimachinery v0.36.2
 	lux.network/log v1.6.5
 	lux.network/metric v1.11.5
-	lux.network/zap v1.2.13
+	lux.network/zap v1.2.14
 	zap-proto.io/fiber/v3 v3.4.2
 	zap-proto.io/zap2pb v0.2.1
 	zap-proto.io/zip v1.37.51

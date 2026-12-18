@@ -7,19 +7,31 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"hanzo.ai/o11y/pkg/zaplogreceiver"
 	"hanzo.ai/o11y/pkg/zapmetricreceiver"
+	"hanzo.ai/o11y/pkg/zappqtls"
 	"hanzo.ai/o11y/pkg/zapreceiver"
 )
 
@@ -262,5 +274,439 @@ func TestOTLPToZAPEndToEndRoundtrip(t *testing.T) {
 	}
 	if gotMetric.AppName != "pubsub" || len(gotMetric.Families) != 1 || gotMetric.Families[0].Name != "pubsub_messages_total" {
 		t.Fatalf("unexpected metric batch: %+v", gotMetric)
+	}
+}
+
+func TestTailerCheckpointsOnlyAfterAckAndRetriesOnFailure(t *testing.T) {
+	dir := t.TempDir()
+	podDir := filepath.Join(dir, "hanzo_hanzo-zen-6b4d9f78c-abc12_uid1", "zen")
+	if err := os.MkdirAll(podDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(podDir, "0.log")
+	line1 := "2026-12-18T19:00:01.000000000Z stdout F line-one\n"
+	line2 := "2026-12-18T19:00:02.000000000Z stdout F line-two\n"
+	initial := line1 + line2
+	if err := os.WriteFile(logPath, []byte(initial), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(logPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantInode := fileInode(info)
+
+	checkpointPath := filepath.Join(dir, "checkpoints", "offsets.json")
+
+	// Controlled clock so exponential backoff is deterministic and fast.
+	now := time.Date(2026, 12, 18, 19, 0, 10, 0, time.UTC)
+	var attempts atomic.Int32
+	var delivered []string
+	sender := func(_ context.Context, b *zaplogreceiver.LogBatch) error {
+		n := attempts.Add(1)
+		if n <= 2 {
+			return errors.New("transient zap disconnect")
+		}
+		for _, r := range b.Records {
+			delivered = append(delivered, r.Body)
+		}
+		return nil
+	}
+
+	tailer := newPodLogTailer(dir, "dgx", checkpointPath, sender, slog.Default())
+	tailer.now = func() time.Time { return now }
+	tailer.jitter = func(time.Duration) time.Duration { return 0 }
+	tailer.retryBase = 1 * time.Second
+	tailer.retryMax = 10 * time.Second
+
+	tailer.discover()
+
+	// Attempt 1 fails: ackedOffset MUST stay 0, checkpoint MUST NOT advance.
+	tailer.pollOnce(context.Background())
+	tailer.saveState()
+
+	if attempts.Load() != 1 {
+		t.Fatalf("expected 1 send attempt, got %d", attempts.Load())
+	}
+	if cur := tailer.cursors[logPath]; cur.ackedOffset != 0 {
+		t.Fatalf("ackedOffset advanced on failed send: got %d, want 0", cur.ackedOffset)
+	}
+	if cur := tailer.cursors[logPath]; cur.pending == nil {
+		t.Fatal("expected unacked batch to be retained in cur.pending")
+	}
+	assertCheckpointOffset(t, checkpointPath, logPath, wantInode, 0)
+
+	// Polling inside backoff window MUST NOT retry yet.
+	now = now.Add(500 * time.Millisecond)
+	tailer.pollOnce(context.Background())
+	if attempts.Load() != 1 {
+		t.Fatalf("expected backoff to defer retry, got %d attempts", attempts.Load())
+	}
+
+	// Advance past 1s backoff -> Attempt 2 fails; backoff doubles to 2s, ackedOffset STILL 0.
+	now = now.Add(600 * time.Millisecond)
+	tailer.pollOnce(context.Background())
+	tailer.saveState()
+	if attempts.Load() != 2 {
+		t.Fatalf("expected 2 send attempts, got %d", attempts.Load())
+	}
+	if cur := tailer.cursors[logPath]; cur.ackedOffset != 0 {
+		t.Fatalf("ackedOffset advanced on second failed send: got %d, want 0", cur.ackedOffset)
+	}
+	assertCheckpointOffset(t, checkpointPath, logPath, wantInode, 0)
+
+	// Inside 2s backoff window -> still deferred.
+	now = now.Add(1500 * time.Millisecond)
+	tailer.pollOnce(context.Background())
+	if attempts.Load() != 2 {
+		t.Fatalf("expected doubled backoff (2s) to defer attempt 3, got %d attempts", attempts.Load())
+	}
+
+	// Past 2s backoff -> Attempt 3 succeeds: ackedOffset commits atomically to len(initial).
+	now = now.Add(600 * time.Millisecond)
+	tailer.pollOnce(context.Background())
+	if attempts.Load() != 3 {
+		t.Fatalf("expected 3 send attempts, got %d", attempts.Load())
+	}
+	if len(delivered) != 2 || delivered[0] != "line-one" || delivered[1] != "line-two" {
+		t.Fatalf("unexpected delivered lines after retry: %v", delivered)
+	}
+	if cur := tailer.cursors[logPath]; cur.ackedOffset != int64(len(initial)) || cur.pending != nil {
+		t.Fatalf("post-ack cursor mismatch: acked=%d pending=%v want=%d", cur.ackedOffset, cur.pending, len(initial))
+	}
+	assertCheckpointOffset(t, checkpointPath, logPath, wantInode, int64(len(initial)))
+
+	// Simulate agent restart: append 2 new lines and construct a fresh podLogTailer
+	// reading the persisted checkpoint. Must deliver ONLY lines 3 & 4 (zero lost,
+	// zero skipped, zero duplicates).
+	line3 := "2026-12-18T19:00:03.000000000Z stdout F line-three\n"
+	line4 := "2026-12-18T19:00:04.000000000Z stdout F line-four\n"
+	f, err := os.OpenFile(logPath, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(line3 + line4); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	_ = f.Close()
+
+	var afterRestart []string
+	restarted := newPodLogTailer(dir, "dgx", checkpointPath, func(_ context.Context, b *zaplogreceiver.LogBatch) error {
+		for _, r := range b.Records {
+			afterRestart = append(afterRestart, r.Body)
+		}
+		return nil
+	}, slog.Default())
+	restarted.discover()
+	restarted.pollOnce(context.Background())
+
+	if len(afterRestart) != 2 || afterRestart[0] != "line-three" || afterRestart[1] != "line-four" {
+		t.Fatalf("unexpected lines after restart reload: got %v, want [line-three line-four]", afterRestart)
+	}
+	wantFinal := int64(len(initial) + len(line3) + len(line4))
+	assertCheckpointOffset(t, checkpointPath, logPath, wantInode, wantFinal)
+}
+
+func TestTailerBoundedMemoryAndMaxRetryRewindsWithoutAdvancingAck(t *testing.T) {
+	dir := t.TempDir()
+	podDir := filepath.Join(dir, "hanzo_hanzo-enso-6b4d9f78c-xyz99_uid2", "enso")
+	if err := os.MkdirAll(podDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(podDir, "0.log")
+	line := "2026-12-18T19:05:00.000000000Z stdout F must-never-drop\n"
+	if err := os.WriteFile(logPath, []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checkpointPath := filepath.Join(dir, "offsets.json")
+
+	now := time.Date(2026, 12, 18, 19, 5, 1, 0, time.UTC)
+	fail := true
+	var got []string
+	tailer := newPodLogTailer(dir, "dgx", checkpointPath, func(_ context.Context, b *zaplogreceiver.LogBatch) error {
+		if fail {
+			return errors.New("receiver unavailable")
+		}
+		for _, r := range b.Records {
+			got = append(got, r.Body)
+		}
+		return nil
+	}, slog.Default())
+	tailer.now = func() time.Time { return now }
+	tailer.jitter = func(time.Duration) time.Duration { return 0 }
+	tailer.retryBase = time.Second
+	tailer.retryMax = 4 * time.Second
+	tailer.maxRetryAttempts = 3
+
+	tailer.discover()
+
+	// Exhaust maxRetryAttempts (3 failures): pending buffer is evicted to keep
+	// memory bounded, readOffset rewinds to 0, and ackedOffset MUST stay 0.
+	for i := 0; i < 3; i++ {
+		tailer.pollOnce(context.Background())
+		now = now.Add(5 * time.Second)
+	}
+	cur := tailer.cursors[logPath]
+	if cur.ackedOffset != 0 {
+		t.Fatalf("ackedOffset advanced after max retry eviction: got %d, want 0", cur.ackedOffset)
+	}
+	if cur.readOffset != 0 {
+		t.Fatalf("readOffset did not rewind after eviction: got %d, want 0", cur.readOffset)
+	}
+	if cur.pending != nil || tailer.pendingBytes != 0 {
+		t.Fatalf("expected pending buffer evicted, got pending=%v pendingBytes=%d", cur.pending, tailer.pendingBytes)
+	}
+
+	// Receiver recovers: after cooldown, line is re-read from disk and delivered cleanly.
+	fail = false
+	tailer.pollOnce(context.Background())
+	if len(got) != 1 || got[0] != "must-never-drop" {
+		t.Fatalf("expected recovery delivery after rewind, got %v", got)
+	}
+	if cur.ackedOffset != int64(len(line)) {
+		t.Fatalf("ackedOffset after recovery = %d, want %d", cur.ackedOffset, len(line))
+	}
+}
+
+func assertCheckpointOffset(t *testing.T, checkpointPath, logPath string, wantInode uint64, wantOffset int64) {
+	t.Helper()
+	raw, err := os.ReadFile(checkpointPath)
+	if err != nil {
+		t.Fatalf("read checkpoint %s: %v", checkpointPath, err)
+	}
+	var saved map[string]savedOffset
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatalf("unmarshal checkpoint: %v", err)
+	}
+	got, ok := saved[logPath]
+	if !ok {
+		t.Fatalf("checkpoint missing entry for %s: %+v", logPath, saved)
+	}
+	if got.Inode != wantInode || got.Offset != wantOffset {
+		t.Fatalf("checkpoint[%s] = {inode:%d offset:%d}, want {inode:%d offset:%d}",
+			logPath, got.Inode, got.Offset, wantInode, wantOffset)
+	}
+}
+
+func generateTestMLDSA65PKI(t *testing.T) (caPath, certPath, keyPath string) {
+	t.Helper()
+	dir := t.TempDir()
+
+	caKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		t.Fatalf("generate ML-DSA-65 CA key: %v", err)
+	}
+	caTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "Hanzo Internal Pure-PQ ML-DSA-65 CA"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTmpl, caTmpl, caKey.Public(), caKey)
+	if err != nil {
+		t.Fatalf("create CA cert: %v", err)
+	}
+	caCert, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatalf("parse CA cert: %v", err)
+	}
+
+	leafKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		t.Fatalf("generate ML-DSA-65 leaf key: %v", err)
+	}
+	leafTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(2),
+		Subject:      pkix.Name{CommonName: "hanzo-pq-zap.internal"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		DNSNames:     []string{"localhost", "hanzo-pq-zap.internal", "*.hanzo.svc.cluster.local"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+	}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTmpl, caCert, leafKey.Public(), caKey)
+	if err != nil {
+		t.Fatalf("create leaf cert: %v", err)
+	}
+	keyDER, err := x509.MarshalPKCS8PrivateKey(leafKey)
+	if err != nil {
+		t.Fatalf("marshal leaf key: %v", err)
+	}
+
+	caPath = filepath.Join(dir, "ca.crt")
+	certPath = filepath.Join(dir, "tls.crt")
+	keyPath = filepath.Join(dir, "tls.key")
+	if err := os.WriteFile(caPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: leafDER}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return caPath, certPath, keyPath
+}
+
+func TestZAPClientFailClosedAndPurePQMTLS(t *testing.T) {
+	// 1. Fail-closed when CA/cert/key are omitted (ZERO silent plaintext fallback).
+	t.Setenv(zappqtls.EnvZAPTLSCA, "")
+	t.Setenv(zappqtls.EnvZAPTLSCert, "")
+	t.Setenv(zappqtls.EnvZAPTLSKey, "")
+	t.Setenv(zappqtls.EnvPQTLSDIR, "")
+	t.Setenv(zappqtls.EnvZAPRequirePQ, "")
+
+	if _, err := loadClientPQTLS(tlsClientOptions{
+		ServerName:  "o11y-ingest.hanzo.svc.cluster.local",
+		TargetAddrs: []string{"o11y-ingest.hanzo.svc.cluster.local:4318"},
+	}); err == nil {
+		t.Fatal("expected loadClientPQTLS to fail closed when TLS CA/cert/key are absent")
+	}
+
+	// 2. O11Y_ALLOW_PLAINTEXT_LOOPBACK refuses non-loopback targets and allows loopback.
+	if _, err := loadClientPQTLS(tlsClientOptions{
+		TargetAddrs:            []string{"o11y-ingest.hanzo.svc.cluster.local:4318"},
+		AllowPlaintextLoopback: true,
+	}); err == nil {
+		t.Fatal("expected AllowPlaintextLoopback to refuse non-loopback target")
+	}
+	if cfg, err := loadClientPQTLS(tlsClientOptions{
+		TargetAddrs:            []string{"127.0.0.1:4317", "localhost:4318", "[::1]:4319"},
+		AllowPlaintextLoopback: true,
+	}); err != nil || cfg != nil {
+		t.Fatalf("expected AllowPlaintextLoopback to succeed for loopback targets, got cfg=%v err=%v", cfg, err)
+	}
+
+	// 3. Full end-to-end Pure-PQ mTLS (MLKEM1024/X25519MLKEM768 + ML-DSA-65)
+	// across all 3 o11y ZAP receivers reading HANZO_ZAP_TLS_* from env.
+	caPath, certPath, keyPath := generateTestMLDSA65PKI(t)
+	t.Setenv(zappqtls.EnvZAPTLSCA, caPath)
+	t.Setenv(zappqtls.EnvZAPTLSCert, certPath)
+	t.Setenv(zappqtls.EnvZAPTLSKey, keyPath)
+
+	spanPort := freeTCPPort(t)
+	logPort := freeTCPPort(t)
+	metricPort := freeTCPPort(t)
+
+	gotSpan := make(chan struct{}, 1)
+	gotLog := make(chan struct{}, 1)
+	gotMetric := make(chan struct{}, 1)
+
+	spanRcv, err := zapreceiver.New(zapreceiver.Config{
+		Listen: fmt.Sprintf("127.0.0.1:%d", spanPort),
+		OnBatch: func(_ context.Context, _ *zapreceiver.SpanBatch) error {
+			select {
+			case gotSpan <- struct{}{}:
+			default:
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("zapreceiver PQ-mTLS start: %v", err)
+	}
+	defer spanRcv.Stop()
+
+	logRcv, err := zaplogreceiver.New(zaplogreceiver.Config{
+		Listen: fmt.Sprintf("127.0.0.1:%d", logPort),
+		OnBatch: func(_ context.Context, _ *zaplogreceiver.LogBatch) error {
+			select {
+			case gotLog <- struct{}{}:
+			default:
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("zaplogreceiver PQ-mTLS start: %v", err)
+	}
+	defer logRcv.Stop()
+
+	metricRcv, err := zapmetricreceiver.New(zapmetricreceiver.Config{
+		Listen: fmt.Sprintf("127.0.0.1:%d", metricPort),
+		OnBatch: func(_ context.Context, _ *zapmetricreceiver.MetricBatch) error {
+			select {
+			case gotMetric <- struct{}{}:
+			default:
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("zapmetricreceiver PQ-mTLS start: %v", err)
+	}
+	defer metricRcv.Stop()
+
+	cliTLS, err := loadClientPQTLS(tlsClientOptions{
+		ServerName:  "o11y-ingest.hanzo.svc.cluster.local",
+		TargetAddrs: []string{fmt.Sprintf("127.0.0.1:%d", logPort)},
+	})
+	if err != nil || cliTLS == nil {
+		t.Fatalf("loadClientPQTLS failed: cfg=%v err=%v", cliTLS, err)
+	}
+
+	cli := newZAPClient("pqnode",
+		fmt.Sprintf("127.0.0.1:%d", spanPort),
+		fmt.Sprintf("127.0.0.1:%d", logPort),
+		fmt.Sprintf("127.0.0.1:%d", metricPort),
+		cliTLS, slog.Default(),
+	)
+	defer cli.Close()
+
+	if err := cli.SendSpans(context.Background(), &zapreceiver.SpanBatch{
+		AppName: "pq-test",
+		Spans:   []zapreceiver.Span{{TraceID: "0102030405060708090a0b0c0d0e0f10", SpanID: "1112131415161718", Name: "pq.span"}},
+	}); err != nil {
+		t.Fatalf("SendSpans over PQ-mTLS: %v", err)
+	}
+	if err := cli.SendLogs(context.Background(), &zaplogreceiver.LogBatch{
+		AppName: "pq-test",
+		Records: []zaplogreceiver.LogRecord{{TimeUnixNs: time.Now().UnixNano(), Body: "pq-log"}},
+	}); err != nil {
+		t.Fatalf("SendLogs over PQ-mTLS: %v", err)
+	}
+	v := 1.0
+	if err := cli.SendMetrics(context.Background(), &zapmetricreceiver.MetricBatch{
+		AppName:     "pq-test",
+		TimestampNs: time.Now().UnixNano(),
+		Families:    []zapmetricreceiver.MetricFamily{{Name: "pq_ok", Type: "gauge", Metrics: []zapmetricreceiver.Metric{{Value: &v}}}},
+	}); err != nil {
+		t.Fatalf("SendMetrics over PQ-mTLS: %v", err)
+	}
+
+	for name, ch := range map[string]chan struct{}{"span": gotSpan, "log": gotLog, "metric": gotMetric} {
+		select {
+		case <-ch:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("timed out waiting for %s over Pure-PQ mTLS", name)
+		}
+	}
+
+	// 4. Classical P-256 client MUST be rejected by receiver with TLS alert 40 (handshake failure).
+	p256TLS := cliTLS.Clone()
+	p256TLS.CurvePreferences = []tls.CurveID{tls.CurveP256}
+	p256TLS.VerifyConnection = nil
+	p256Conn, err := tls.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", logPort), p256TLS)
+	if err == nil {
+		_ = p256Conn.Close()
+		t.Fatal("expected P-256 client dialing PQ-mTLS zaplogreceiver to be rejected")
+	}
+	if !strings.Contains(err.Error(), "handshake failure") {
+		t.Fatalf("expected TLS alert 40 handshake failure for P-256 client, got: %v", err)
+	}
+
+	// 5. Plaintext client dialing PQ-mTLS receiver MUST fail.
+	plainCli := newZAPClient("plainnode", "", fmt.Sprintf("127.0.0.1:%d", logPort), "", nil, slog.Default())
+	defer plainCli.Close()
+	if err := plainCli.SendLogs(context.Background(), &zaplogreceiver.LogBatch{
+		AppName: "plain-test",
+		Records: []zaplogreceiver.LogRecord{{TimeUnixNs: time.Now().UnixNano(), Body: "must-fail"}},
+	}); err == nil {
+		t.Fatal("expected plaintext ZAP client dialing PQ-mTLS receiver to fail")
 	}
 }
