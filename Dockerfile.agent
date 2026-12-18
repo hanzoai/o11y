@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+#
+# Hanzo O11y Agent — native BSD-3-Clause observability node agent.
+# Tails CRI pod logs (/var/log/pods), collects Linux host/filesystem/PSI metrics,
+# terminates OTLP/HTTP (:4318), and pushes all 3 signals over native ZAP to hanzo-o11y.
+# Zero third-party collectors (no Vector, Fluentd, Promtail, or AGPL otel-collector).
+
+FROM golang:1.27.1-alpine AS build
+WORKDIR /src
+ENV CGO_ENABLED=0 GOOS=linux
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
+COPY cmd/o11y-agent ./cmd/o11y-agent
+COPY pkg/zapreceiver ./pkg/zapreceiver
+COPY pkg/zaplogreceiver ./pkg/zaplogreceiver
+COPY pkg/zapmetricreceiver ./pkg/zapmetricreceiver
+ARG TARGETARCH
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    GOARCH=${TARGETARCH} go build -trimpath -tags timetzdata -ldflags "-s -w" -o /out/o11y-agent ./cmd/o11y-agent
+
+FROM oci.hanzo.ai/hanzoai/os:static@sha256:0d8f6776f97603a6679597fab8bfd9325283011a80f27304b2129d1b26b9b555
+COPY --from=build /out/o11y-agent /usr/local/bin/o11y-agent
+EXPOSE 4318 13133
+ENTRYPOINT ["/usr/local/bin/o11y-agent"]
