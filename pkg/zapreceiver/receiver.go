@@ -30,7 +30,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/luxfi/zap"
+	"lux.network/zap"
 )
 
 // MsgSpanBatch is the canonical ZAP MsgType for trace span batches.

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"hanzo.ai/o11y/pkg/zapreceiver"
-	"github.com/luxfi/zap"
+	"lux.network/zap"
 )
 
 // TestReceiverIngestsZAPSpanBatch sends a hand-built SpanBatch envelope

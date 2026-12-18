@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	luxlog "github.com/luxfi/log"
-	metric "github.com/luxfi/metric"
+	luxlog "lux.network/log"
+	metric "lux.network/metric"
 	"zap-proto.io/zip"
 )
 
