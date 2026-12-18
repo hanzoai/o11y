@@ -1,6 +1,6 @@
 package metrics
 
-import metric "github.com/luxfi/metric"
+import metric "lux.network/metric"
 
 // IngestBatch writes every sample in a luxfi/metric.MetricBatch into the store.
 // This is the exact wire type the ZAP MsgMetricBatch transport carries, so the

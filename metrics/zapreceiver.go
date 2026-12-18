@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 
-	luxlog "github.com/luxfi/log"
-	metric "github.com/luxfi/metric"
-	zap "github.com/luxfi/zap"
+	luxlog "lux.network/log"
+	metric "lux.network/metric"
+	zap "lux.network/zap"
 )
 
 // MsgMetricBatch is the canonical ZAP MsgType for metric batches — it matches

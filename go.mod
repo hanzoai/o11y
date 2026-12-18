@@ -9,6 +9,7 @@ require (
 	github.com/antlr4-go/antlr/v4 v4.13.1
 	github.com/bytedance/sonic v1.15.2
 	github.com/cespare/xxhash/v2 v2.3.0
+	github.com/cloudflare/circl v1.6.3
 	github.com/dgraph-io/ristretto/v2 v2.4.0
 	github.com/dustin/go-humanize v1.0.1
 	github.com/emersion/go-smtp v0.24.0
@@ -38,9 +39,6 @@ require (
 	github.com/knadh/koanf/providers/file v1.2.1
 	github.com/knadh/koanf/providers/rawbytes v1.0.0
 	github.com/knadh/koanf/v2 v2.3.5
-	github.com/luxfi/log v1.6.0
-	github.com/luxfi/metric v1.10.0
-	github.com/luxfi/zap v1.2.7
 	github.com/mailru/easyjson v0.9.0
 	github.com/oklog/ulid/v2 v2.1.1
 	github.com/open-feature/go-sdk v1.17.0
@@ -91,9 +89,12 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 	hanzo.ai/sqlite v0.5.12
 	k8s.io/apimachinery v0.36.2
+	lux.network/log v1.6.5
+	lux.network/metric v1.11.5
+	lux.network/zap v1.2.13
 	zap-proto.io/fiber/v3 v3.4.2
 	zap-proto.io/zap2pb v0.2.1
-	zap-proto.io/zip v1.37.50
+	zap-proto.io/zip v1.37.51
 )
 
 require (
@@ -128,7 +129,6 @@ require (
 	github.com/cenkalti/backoff v2.2.1+incompatible // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
-	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/cloudwego/base64x v0.1.6 // indirect
 	github.com/coder/quartz v0.3.0 // indirect
 	github.com/coreos/go-systemd/v22 v22.7.0 // indirect
@@ -221,9 +221,6 @@ require (
 	github.com/leodido/go-syslog/v4 v4.3.0 // indirect
 	github.com/leodido/go-urn v1.4.0 // indirect
 	github.com/leodido/ragel-machinery v0.0.0-20190525184631-5f46317e436b // indirect
-	github.com/luxfi/accel v1.2.4 // indirect
-	github.com/luxfi/crypto v1.20.2 // indirect
-	github.com/luxfi/mdns v0.1.1 // indirect
 	github.com/magefile/mage v1.17.1 // indirect
 	github.com/mattn/go-colorable v0.1.15 // indirect
 	github.com/mattn/go-isatty v0.0.22 // indirect
@@ -341,6 +338,9 @@ require (
 	k8s.io/klog/v2 v2.140.0 // indirect
 	k8s.io/kube-openapi v0.0.0-20260330154417-16be699c7b31 // indirect
 	k8s.io/utils v0.0.0-20260319190234-28399d86e0b5 // indirect
+	lux.network/accel v1.3.4 // indirect
+	lux.network/crypto v1.20.17 // indirect
+	lux.network/mdns v0.2.2 // indirect
 	modernc.org/libc v1.72.3 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect
@@ -355,7 +355,3 @@ require (
 )
 
 replace github.com/expr-lang/expr => github.com/hanzoai/expr v1.17.8
-
-exclude github.com/luxfi/consensus v1.36.2
-
-exclude github.com/luxfi/vm v1.3.1

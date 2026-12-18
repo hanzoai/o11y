@@ -35,7 +35,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/luxfi/zap"
+	"lux.network/zap"
 )
 
 // MsgLogBatch is the canonical ZAP MsgType for log batches.

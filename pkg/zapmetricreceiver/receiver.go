@@ -36,7 +36,7 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/luxfi/zap"
+	"lux.network/zap"
 )
 
 // MsgMetricBatch is the canonical ZAP MsgType for metric batches.
