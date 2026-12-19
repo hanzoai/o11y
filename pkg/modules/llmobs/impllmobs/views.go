@@ -302,8 +302,14 @@ func buildSessionsQuery(q *llmobstypes.ViewQuery) *qbtypes.QueryRangeRequest {
 			groupBy(attrStr(llmobstypes.UserID)),
 		},
 		Aggregations: aggs,
-		Order:        []qbtypes.OrderBy{{Key: qbtypes.OrderByKey{TelemetryFieldKey: telemetrytypes.TelemetryFieldKey{Name: "observations"}}, Direction: qbtypes.OrderDirectionDesc}},
-		Limit:        clampLimit(q.Limit),
+		// The grouped identity is a stable tie-break when observations match.
+		Order: []qbtypes.OrderBy{
+			{Key: qbtypes.OrderByKey{TelemetryFieldKey: telemetrytypes.TelemetryFieldKey{Name: "observations"}}, Direction: qbtypes.OrderDirectionDesc},
+			{Key: qbtypes.OrderByKey{TelemetryFieldKey: attrStr(llmobstypes.SessionID)}, Direction: qbtypes.OrderDirectionAsc},
+			{Key: qbtypes.OrderByKey{TelemetryFieldKey: attrStr(llmobstypes.UserID)}, Direction: qbtypes.OrderDirectionAsc},
+		},
+		Limit:  clampLimit(q.Limit),
+		Offset: clampOffset(q.Offset),
 	}
 
 	return newRequest(start, end, qbtypes.RequestTypeScalar, vars, spec)

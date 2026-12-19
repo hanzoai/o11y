@@ -61,6 +61,28 @@ func TestSpanReadsAreScopedToTheTenant(t *testing.T) {
 	}
 }
 
+func TestScalarSpanReadAppliesOffset(t *testing.T) {
+	fl := flaggertest.New(t)
+	store := telemetrytypestest.NewMockMetadataStore()
+	store.KeysMap = buildCompleteFieldKeyMap(time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC))
+	fm := NewFieldMapper()
+	cb := NewConditionBuilder(fm)
+	rewriter := querybuilder.NewAggExprRewriter(instrumentationtest.New().ToProviderSettings(), nil, fm, cb, nil, fl)
+	b := NewTraceQueryStatementBuilder(instrumentationtest.New().ToProviderSettings(), store, fm, cb, rewriter, nil, fl, false, 100000)
+
+	query := qbtypes.QueryBuilderQuery[qbtypes.TraceAggregation]{
+		Signal:       telemetrytypes.SignalTraces,
+		Aggregations: []qbtypes.TraceAggregation{{Expression: "count()"}},
+		Limit:        10,
+		Offset:       20,
+	}
+	stmt, err := b.Build(tenantCtx(), 1747947419000, 1747983448000, qbtypes.RequestTypeScalar, query, nil)
+	require.NoError(t, err)
+	require.Contains(t, stmt.Query, "LIMIT ? OFFSET ?")
+	require.Equal(t, []any{10, 20}, stmt.Args[len(stmt.Args)-2:])
+	require.GreaterOrEqual(t, countOf(stmt.Args, testTenant), 1)
+}
+
 func countOf(args []any, v any) int {
 	n := 0
 	for _, a := range args {
