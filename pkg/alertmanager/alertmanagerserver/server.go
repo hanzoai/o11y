@@ -70,6 +70,7 @@ type Server struct {
 	wg                  sync.WaitGroup
 	stopc               chan struct{}
 	notificationManager nfmanager.NotificationManager
+	nfsave              sync.Mutex
 }
 
 func New(
@@ -182,21 +183,7 @@ func New(
 				// Don't return without saving the current state.
 			}
 
-			storableNFLog, err := server.stateStore.Get(ctx, server.orgID)
-			if err != nil && !errors.Ast(err, errors.TypeNotFound) {
-				return 0, err
-			}
-
-			if storableNFLog == nil {
-				storableNFLog = alertmanagertypes.NewStoreableState(server.orgID)
-			}
-
-			c, err := storableNFLog.Set(alertmanagertypes.NFLogStateName, server.nflog)
-			if err != nil {
-				return 0, err
-			}
-
-			return c, server.stateStore.Set(ctx, storableNFLog)
+			return server.storeNFLog(ctx)
 		})
 	}()
 
@@ -312,6 +299,12 @@ func (server *Server) SetConfig(ctx context.Context, alertmanagerConfig *alertma
 	server.silencer = silence.NewSilencer(server.silences, server.marker, server.logger)
 
 	var pipelinePeer notify.Peer
+	var nfl notify.NotificationLog = server.nflog
+	var first notify.Stage
+	if server.srvConfig.Gate != nil {
+		nfl = saving{NotificationLog: server.nflog, srv: server}
+		first = &sender{gate: server.srvConfig.Gate, srv: server}
+	}
 	pipeline := server.pipelineBuilder.New(
 		receivers,
 		func() time.Duration { return 0 },
@@ -320,8 +313,9 @@ func (server *Server) SetConfig(ctx context.Context, alertmanagerConfig *alertma
 		intervener,
 		server.marker,
 		server.muter,
-		server.nflog,
+		nfl,
 		pipelinePeer,
+		first,
 	)
 
 	timeoutFunc := func(d time.Duration) time.Duration {
@@ -488,4 +482,46 @@ func (server *Server) Stop(ctx context.Context) error {
 	server.wg.Wait()
 
 	return nil
+}
+
+// storeNFLog writes the notification log into the shared state and answers its size.
+func (server *Server) storeNFLog(ctx context.Context) (int64, error) {
+	server.nfsave.Lock()
+	defer server.nfsave.Unlock()
+	state, err := server.stateStore.Get(ctx, server.orgID)
+	if err != nil && !errors.Ast(err, errors.TypeNotFound) {
+		return 0, err
+	}
+	if state == nil {
+		state = alertmanagertypes.NewStoreableState(server.orgID)
+	}
+	c, err := state.Set(alertmanagertypes.NFLogStateName, server.nflog)
+	if err != nil {
+		return 0, err
+	}
+	return c, server.stateStore.Set(ctx, state)
+}
+
+func (server *Server) saveNFLog(ctx context.Context) error {
+	_, err := server.storeNFLog(ctx)
+	return err
+}
+
+// loadNFLog merges what the previous sender saved into this replica's log.
+func (server *Server) loadNFLog(ctx context.Context) error {
+	state, err := server.stateStore.Get(ctx, server.orgID)
+	if err != nil {
+		if errors.Ast(err, errors.TypeNotFound) {
+			return nil
+		}
+		return err
+	}
+	snap, err := state.Get(alertmanagertypes.NFLogStateName)
+	if err != nil {
+		if errors.Ast(err, errors.TypeNotFound) {
+			return nil
+		}
+		return err
+	}
+	return server.nflog.Merge([]byte(snap))
 }
