@@ -186,6 +186,40 @@ func TestBuildScalarQueries(t *testing.T) {
 	}
 }
 
+func TestSessionPagesUseStableGroupedIdentity(t *testing.T) {
+	first := &llmobstypes.ViewQuery{OrgSlug: "acme", UserID: "alice", Limit: 1}
+	next := *first
+	next.Offset = 1
+	firstSpec := buildSessionsQuery(first).CompositeQuery.Queries[0].Spec.(qbtypes.QueryBuilderQuery[qbtypes.TraceAggregation])
+	nextReq := buildSessionsQuery(&next)
+	nextSpec := nextReq.CompositeQuery.Queries[0].Spec.(qbtypes.QueryBuilderQuery[qbtypes.TraceAggregation])
+	if firstSpec.Limit != 1 || firstSpec.Offset != 0 || nextSpec.Limit != 1 || nextSpec.Offset != 1 {
+		t.Fatalf("first / next limit and offset = %d/%d, %d/%d", firstSpec.Limit, firstSpec.Offset, nextSpec.Limit, nextSpec.Offset)
+	}
+	if len(nextSpec.GroupBy) != 2 || nextSpec.GroupBy[0].Name != llmobstypes.SessionID || nextSpec.GroupBy[1].Name != llmobstypes.UserID {
+		t.Fatalf("session identity must not depend on the device: %+v", nextSpec.GroupBy)
+	}
+	wantOrder := []string{"observations", llmobstypes.SessionID, llmobstypes.UserID}
+	if len(nextSpec.Order) != len(wantOrder) {
+		t.Fatalf("expected stable page ordering, got %+v", nextSpec.Order)
+	}
+	for idx, name := range wantOrder {
+		dir := qbtypes.OrderDirectionAsc
+		if idx == 0 {
+			dir = qbtypes.OrderDirectionDesc
+		}
+		if nextSpec.Order[idx].Key.Name != name || nextSpec.Order[idx].Direction != dir {
+			t.Fatalf("order[%d] = %+v, want %s %v", idx, nextSpec.Order[idx], name, dir)
+		}
+	}
+	if got := nextReq.Variables["1"].Value; got != "acme" {
+		t.Fatalf("org predicate = %v, want acme", got)
+	}
+	if got := nextReq.Variables["2"].Value; got != "alice" {
+		t.Fatalf("user predicate = %v, want alice", got)
+	}
+}
+
 func TestMapObservations(t *testing.T) {
 	ts := time.Unix(1700000000, 0)
 	resp := rawResp(&qbtypes.RawRow{Timestamp: ts, Data: map[string]any{

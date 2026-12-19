@@ -547,7 +547,10 @@ func (b *traceQueryStatementBuilder) buildTimeSeriesQuery(
 	if query.Limit > 0 && len(query.GroupBy) > 0 {
 		// build the scalar “top/bottom-N” query in its own builder.
 		cteSB := sqlbuilder.NewSelectBuilder()
-		cteStmt, err := b.buildScalarQuery(ctx, cteSB, query, start, end, keys, variables, true, true)
+		// The scalar offset pages the scalar result, not the time-series top-N CTE.
+		cteQuery := query
+		cteQuery.Offset = 0
+		cteStmt, err := b.buildScalarQuery(ctx, cteSB, cteQuery, start, end, keys, variables, true, true)
 		if err != nil {
 			return nil, err
 		}
@@ -727,6 +730,9 @@ func (b *traceQueryStatementBuilder) buildScalarQuery(
 	// Add limit and offset
 	if query.Limit > 0 {
 		sb.Limit(query.Limit)
+		if query.Offset > 0 {
+			sb.Offset(query.Offset)
+		}
 	}
 
 	combinedArgs := append(allGroupByArgs, allAggChArgs...)
