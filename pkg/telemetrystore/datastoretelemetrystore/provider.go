@@ -109,7 +109,7 @@ func NewFactory(hookFactories ...factory.ProviderFactory[telemetrystore.Telemetr
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config telemetrystore.Config, hookFactories ...factory.ProviderFactory[telemetrystore.TelemetryStoreHook, telemetrystore.Config]) (telemetrystore.TelemetryStore, error) {
 	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/telemetrystore/datastoretelemetrystore")
 
-	options, err := datastore.ParseDSN(config.Datastore.DSN)
+	options, err := parseDSNWithZT(config.Datastore.DSN)
 	if err != nil {
 		return nil, err
 	}
