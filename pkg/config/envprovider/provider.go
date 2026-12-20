@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"hanzo.ai/o11y/pkg/config"
 	koanfenv "github.com/knadh/koanf/providers/env"
+	"hanzo.ai/o11y/pkg/config"
 )
 
 const (

@@ -5,10 +5,10 @@ import (
 	"fmt"
 
 	"github.com/hanzo-ds/sqlbuilder"
+	schema "hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schema "hanzo.ai/o11y/pkg/otelschema"
 )
 
 type conditionBuilder struct {

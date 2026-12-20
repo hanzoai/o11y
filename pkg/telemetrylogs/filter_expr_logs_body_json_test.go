@@ -8,11 +8,11 @@ import (
 
 	"hanzo.ai/o11y/pkg/datastoresql"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/flagger/flaggertest"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/stretchr/testify/require"
 )
 
 // TestFilterExprLogsBodyJSON tests a comprehensive set of query patterns for body JSON search.

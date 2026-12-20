@@ -6,10 +6,10 @@ import (
 	"sync"
 
 	"github.com/expr-lang/expr"
+	"github.com/prometheus/common/model"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-	"github.com/prometheus/common/model"
 
 	"hanzo.ai/o11y/pkg/factory"
 )

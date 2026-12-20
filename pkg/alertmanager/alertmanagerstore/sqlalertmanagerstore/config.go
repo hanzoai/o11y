@@ -4,12 +4,12 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/tidwall/gjson"
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/tidwall/gjson"
-	"github.com/uptrace/bun"
 )
 
 type config struct {

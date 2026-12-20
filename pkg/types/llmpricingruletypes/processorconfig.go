@@ -3,8 +3,8 @@ package llmpricingruletypes
 import (
 	"bytes"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"gopkg.in/yaml.v3"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 const ProcessorName = "o11yllmpricing"

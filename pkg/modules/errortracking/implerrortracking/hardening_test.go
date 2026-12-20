@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // --- HIGH-1: ingest amplification is bounded ---

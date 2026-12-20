@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
 )
 
 const (

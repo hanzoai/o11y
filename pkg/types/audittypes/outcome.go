@@ -1,8 +1,8 @@
 package audittypes
 
 import (
-	"hanzo.ai/o11y/pkg/valuer"
 	"go.opentelemetry.io/collector/pdata/plog"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // Outcome represents the result of an audited operation.

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"golang.org/x/exp/slices"
 	"hanzo.ai/o11y/pkg/query-service/app/metrics/v4/helpers"
 	"hanzo.ai/o11y/pkg/query-service/common"
 	"hanzo.ai/o11y/pkg/query-service/constants"
@@ -17,7 +18,6 @@ import (
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
 	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"golang.org/x/exp/slices"
 )
 
 var (

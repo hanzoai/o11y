@@ -4,13 +4,13 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/migrate"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/sqlschema"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/types/authtypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/migrate"
 )
 
 type addManagedRoles struct {

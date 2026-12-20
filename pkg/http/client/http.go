@@ -7,10 +7,10 @@ import (
 
 	"github.com/gojek/heimdall/v7"
 	"github.com/gojek/heimdall/v7/httpclient"
-	"hanzo.ai/o11y/pkg/http/client/plugin"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
+	"hanzo.ai/o11y/pkg/http/client/plugin"
 )
 
 type Client struct {

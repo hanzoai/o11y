@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 
 	"github.com/prometheus/alertmanager/notify"
 	"github.com/prometheus/alertmanager/template"

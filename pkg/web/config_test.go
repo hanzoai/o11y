@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/config"
 	"hanzo.ai/o11y/pkg/config/envprovider"
 	"hanzo.ai/o11y/pkg/factory"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestNewWithEnvProvider(t *testing.T) {

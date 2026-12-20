@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/prometheus/common/model"
+	"github.com/stretchr/testify/require"
 	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
-	"github.com/prometheus/common/model"
-	"github.com/stretchr/testify/require"
 
 	"github.com/prometheus/alertmanager/notify"
 	"github.com/prometheus/alertmanager/types"

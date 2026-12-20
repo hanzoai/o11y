@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/flagger"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/querier"
@@ -15,7 +16,6 @@ import (
 	"hanzo.ai/o11y/pkg/telemetrytraces"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes/telemetrytypestest"
-	"github.com/stretchr/testify/require"
 
 	"hanzo.ai/o11y/pkg/flagger/flaggertest"
 )

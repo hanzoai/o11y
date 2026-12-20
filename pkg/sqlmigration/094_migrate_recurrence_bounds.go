@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"log/slog"
 
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/migrate"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/sqlstore"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/migrate"
 )
 
 type migrateRecurrenceBounds struct {

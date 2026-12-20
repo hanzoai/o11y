@@ -7,10 +7,10 @@ import (
 
 	"github.com/hanzo-ds/sqlbuilder"
 	"hanzo.ai/o11y/pkg/errors"
+	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
 )
 
 var (

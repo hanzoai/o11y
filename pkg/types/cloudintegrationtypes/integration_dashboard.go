@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type IntegrationDashboardProviderType struct{ valuer.String }

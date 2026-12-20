@@ -6,13 +6,13 @@ import (
 	"sync"
 	"time"
 
-	"hanzo.ai/o11y/pkg/errors"
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/types/audittypes"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/trace"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/types/audittypes"
 )
 
 var _ factory.ServiceWithHealthy = (*Server)(nil)

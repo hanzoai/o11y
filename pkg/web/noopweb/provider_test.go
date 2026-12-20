@@ -7,10 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/factory/factorytest"
-	"hanzo.ai/o11y/pkg/web"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/factory/factorytest"
+	"hanzo.ai/o11y/pkg/web"
 )
 
 // The null console is MOUNTED like any other now, so "no console here" has to be

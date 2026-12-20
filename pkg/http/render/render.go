@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"hanzo.ai/o11y/pkg/errors"
 	jsoniter "github.com/json-iterator/go"
 	"github.com/tidwall/gjson"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 const (

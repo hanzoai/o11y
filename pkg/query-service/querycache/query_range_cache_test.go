@@ -4,13 +4,13 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/cache"
 	"hanzo.ai/o11y/pkg/cache/cachetest"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"hanzo.ai/o11y/pkg/query-service/querycache"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestFindMissingTimeRanges(t *testing.T) {

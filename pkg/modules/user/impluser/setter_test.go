@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/analytics/analyticstest"
 	"hanzo.ai/o11y/pkg/authz"
 	"hanzo.ai/o11y/pkg/factory/factorytest"
@@ -15,8 +17,6 @@ import (
 	"hanzo.ai/o11y/pkg/types/authtypes"
 	"hanzo.ai/o11y/pkg/types/coretypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // grantRecorder is the authz the setter moves grants through. Only Grant and

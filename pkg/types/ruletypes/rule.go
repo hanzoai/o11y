@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
 )
 
 type StorableRule struct {

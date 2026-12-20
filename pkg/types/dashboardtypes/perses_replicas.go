@@ -6,13 +6,13 @@ import (
 	"slices"
 	"strconv"
 
-	"hanzo.ai/o11y/pkg/errors"
-	qb "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/perses/spec/go/common"
 	"github.com/perses/spec/go/dashboard"
 	"github.com/perses/spec/go/dashboard/variable"
 	"github.com/swaggest/jsonschema-go"
+	"hanzo.ai/o11y/pkg/errors"
+	qb "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type Display struct {

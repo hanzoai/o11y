@@ -3,8 +3,8 @@ package postgressqlstore
 import (
 	"strings"
 
-	"hanzo.ai/o11y/pkg/sqlstore"
 	"github.com/uptrace/bun/schema"
+	"hanzo.ai/o11y/pkg/sqlstore"
 )
 
 // The control plane stores JSON documents in TEXT columns, as it does on sqlite,

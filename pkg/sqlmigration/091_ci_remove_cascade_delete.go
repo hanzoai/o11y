@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/sqlschema"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/migrate"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlschema"
 )
 
 type cloudIntegrationRemoveCascadeDelete struct {

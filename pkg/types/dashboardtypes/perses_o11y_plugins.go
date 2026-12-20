@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"strconv"
 
+	"github.com/swaggest/jsonschema-go"
 	"hanzo.ai/o11y/pkg/errors"
 	qb "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/swaggest/jsonschema-go"
 )
 
 // ══════════════════════════════════════════════

@@ -7,11 +7,11 @@ import (
 	"hanzo.ai/o11y/pkg/datastoresql"
 
 	"github.com/hanzo-ds/sqlbuilder"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSpanScopeFilterExpression(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/alertmanager"
 	alertmanagermock "hanzo.ai/o11y/pkg/alertmanager/alertmanagertest"
 	"hanzo.ai/o11y/pkg/cache"
@@ -20,7 +21,6 @@ import (
 	"hanzo.ai/o11y/pkg/sqlstore/sqlstoretest"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
-	"github.com/stretchr/testify/require"
 )
 
 type queryMatcherAny struct {

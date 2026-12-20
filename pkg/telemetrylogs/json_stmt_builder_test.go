@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/flagger/flaggertest"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
+	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes/telemetrytypestest"
-	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
-	"github.com/stretchr/testify/require"
 )
 
 const (

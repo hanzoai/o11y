@@ -4,11 +4,11 @@ import (
 	"context"
 	"log/slog"
 
+	segment "github.com/segmentio/analytics-go/v3"
 	"hanzo.ai/o11y/pkg/analytics"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/types/analyticstypes"
-	segment "github.com/segmentio/analytics-go/v3"
 )
 
 type provider struct {

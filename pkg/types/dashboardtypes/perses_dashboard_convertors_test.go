@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/types/coretypes"
 	qb "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/tagtypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func newTestDashboardV2(t *testing.T, orgID valuer.UUID, source Source) *DashboardV2 {

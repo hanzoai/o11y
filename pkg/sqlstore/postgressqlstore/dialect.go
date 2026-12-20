@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 const (

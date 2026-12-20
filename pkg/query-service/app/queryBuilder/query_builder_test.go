@@ -4,12 +4,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	logsV3 "hanzo.ai/o11y/pkg/query-service/app/logs/v3"
 	logsV4 "hanzo.ai/o11y/pkg/query-service/app/logs/v4"
 	metricsv3 "hanzo.ai/o11y/pkg/query-service/app/metrics/v3"
 	"hanzo.ai/o11y/pkg/query-service/constants"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
-	"github.com/stretchr/testify/require"
 )
 
 func TestBuildQueryWithMultipleQueriesAndFormula(t *testing.T) {

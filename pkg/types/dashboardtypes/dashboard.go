@@ -6,12 +6,12 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/transition"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
 )
 
 var (

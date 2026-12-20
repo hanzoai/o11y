@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/http/routing"
-	"hanzo.ai/o11y/pkg/query-service/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/http/routing"
+	"hanzo.ai/o11y/pkg/query-service/model"
 )
 
 // The pipeline version is a PATH segment of /v1/o11y/logs/pipelines/{version}.

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/go-openapi/runtime/middleware"
-	"hanzo.ai/o11y/pkg/errors"
 	v2 "github.com/prometheus/alertmanager/api/v2"
 	"github.com/prometheus/alertmanager/api/v2/models"
 	"github.com/prometheus/alertmanager/api/v2/restapi/operations/alert"
@@ -19,6 +18,7 @@ import (
 	"github.com/prometheus/alertmanager/provider"
 	"github.com/prometheus/alertmanager/types"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 type (

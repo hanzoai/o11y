@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/stretchr/testify/assert"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 func TestTimeSeriesValue_MarshalJSON(t *testing.T) {

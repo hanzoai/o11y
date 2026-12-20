@@ -7,13 +7,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/open-telemetry/opamp-go/protobufs"
+	"github.com/open-telemetry/opamp-go/server/types"
+	"github.com/pkg/errors"
 	"hanzo.ai/o11y/pkg/modules/organization"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/types/opamptypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/open-telemetry/opamp-go/protobufs"
-	"github.com/open-telemetry/opamp-go/server/types"
-	"github.com/pkg/errors"
 )
 
 var AllAgents = Agents{

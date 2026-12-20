@@ -6,13 +6,13 @@ import (
 	"net"
 
 	"github.com/google/uuid"
-	"hanzo.ai/o11y/pkg/types/opamptypes"
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/rawbytes"
 	"github.com/knadh/koanf/v2"
 	"github.com/open-telemetry/opamp-go/protobufs"
 	"github.com/pkg/errors"
+	"hanzo.ai/o11y/pkg/types/opamptypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type MockOpAmpConnection struct {

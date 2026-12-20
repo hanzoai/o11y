@@ -1,8 +1,8 @@
 package alertmanagertemplate
 
 import (
-	"hanzo.ai/o11y/pkg/types/ruletypes"
 	"github.com/prometheus/alertmanager/types"
+	"hanzo.ai/o11y/pkg/types/ruletypes"
 )
 
 // ExtractTemplatesFromAnnotations pulls the user-authored title and body

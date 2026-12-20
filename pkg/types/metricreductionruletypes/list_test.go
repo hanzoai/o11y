@@ -3,10 +3,10 @@ package metricreductionruletypes_test
 import (
 	"testing"
 
-	"hanzo.ai/o11y/pkg/http/binding"
-	"hanzo.ai/o11y/pkg/types/metricreductionruletypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/http/binding"
+	"hanzo.ai/o11y/pkg/types/metricreductionruletypes"
 )
 
 func TestListReductionRulesParamsSortDefaults(t *testing.T) {

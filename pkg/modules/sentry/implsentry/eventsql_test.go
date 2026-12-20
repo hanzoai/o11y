@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/types/sentrytypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/types/sentrytypes"
 )
 
 func testWindow() sentrytypes.Window {

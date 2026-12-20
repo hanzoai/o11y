@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/types/audittypes"
 	"hanzo.ai/o11y/pkg/types/coretypes"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func newTestSettings() factory.ScopedProviderSettings {

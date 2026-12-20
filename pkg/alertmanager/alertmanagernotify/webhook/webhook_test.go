@@ -21,11 +21,11 @@ import (
 	"github.com/prometheus/common/promslog"
 	"github.com/stretchr/testify/require"
 
-	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/alertmanager/notify"
 	"github.com/prometheus/alertmanager/notify/test"
 	"github.com/prometheus/alertmanager/types"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 )
 
 func TestWebhookRetry(t *testing.T) {

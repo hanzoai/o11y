@@ -10,7 +10,6 @@ import (
 	"github.com/prometheus/alertmanager/types"
 	"golang.org/x/sync/errgroup"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/prometheus/alertmanager/dispatch"
 	"github.com/prometheus/alertmanager/featurecontrol"
 	"github.com/prometheus/alertmanager/inhibit"
@@ -22,6 +21,7 @@ import (
 	"github.com/prometheus/alertmanager/timeinterval"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/errors"
 
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"

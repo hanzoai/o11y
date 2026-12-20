@@ -3,9 +3,9 @@ package inframonitoringtypes
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/require"
 )
 
 func TestPostableChecks_Validate(t *testing.T) {

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	"hanzo.ai/o11y/pkg/types/pipelinetypes"
-	"go.opentelemetry.io/collector/pdata/pcommon"
-	"go.opentelemetry.io/collector/pdata/plog"
 )
 
 func SimulatePipelinesProcessing(ctx context.Context, pipelines []pipelinetypes.GettablePipeline, logs []model.O11yLog) (

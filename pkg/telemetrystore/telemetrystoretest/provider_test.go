@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"hanzo.ai/o11y/pkg/telemetrystore"
 	"github.com/stretchr/testify/assert"
+	"hanzo.ai/o11y/pkg/telemetrystore"
 )
 
 func TestNew(t *testing.T) {

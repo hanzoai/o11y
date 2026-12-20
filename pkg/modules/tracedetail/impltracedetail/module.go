@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/modules/tracedetail"
 	"hanzo.ai/o11y/pkg/types/spantypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"go.opentelemetry.io/otel/metric"
 )
 
 type module struct {

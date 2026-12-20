@@ -3,8 +3,8 @@ package savedviewtypes
 import (
 	"strings"
 
-	"hanzo.ai/o11y/pkg/types"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/types"
 )
 
 type SavedView struct {

@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/alertmanager"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
 	alertmanagermock "hanzo.ai/o11y/pkg/alertmanager/alertmanagertest"
@@ -19,9 +22,6 @@ import (
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/metrictypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
-	"github.com/stretchr/testify/require"
 
 	dsmock "github.com/hanzo-ds/mock"
 )

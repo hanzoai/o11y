@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/types/coretypes"
 	"hanzo.ai/o11y/pkg/types/tagtypes"
 	"hanzo.ai/o11y/pkg/types/tagtypes/tagtypestest"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 var testKind = coretypes.KindDashboard

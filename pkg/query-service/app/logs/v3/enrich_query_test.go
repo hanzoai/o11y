@@ -5,8 +5,8 @@ import (
 	"sort"
 	"testing"
 
-	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	. "github.com/smartystreets/goconvey/convey"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 var testEnrichmentRequiredData = []struct {

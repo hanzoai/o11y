@@ -5,10 +5,10 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/flagger"
 	"hanzo.ai/o11y/pkg/flagger/configflagger"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
-	"github.com/stretchr/testify/require"
 )
 
 // New returns a Flagger with all flags at their registry defaults (all disabled).

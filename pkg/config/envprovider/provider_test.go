@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/config"
 )
 
 // clearEnv unsets all existing O11Y_* env vars for the duration of the test.

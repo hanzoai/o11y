@@ -7,11 +7,11 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/dialect/sqlitedialect"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/sqlstore"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/dialect/sqlitedialect"
 
 	// hanzoai/sqlite names a facade, not an engine. Importing it registers the
 	// "sqlite" database/sql driver exactly once — SQLCipher/csqlite under cgo,

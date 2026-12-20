@@ -4,9 +4,9 @@ import (
 	"context"
 	"sync"
 
-	"hanzo.ai/o11y/pkg/prometheus"
 	"github.com/prometheus/prometheus/prompb"
 	"github.com/prometheus/prometheus/storage"
+	"hanzo.ai/o11y/pkg/prometheus"
 )
 
 // statementRecorder collects the statements a PromQL evaluation would run.

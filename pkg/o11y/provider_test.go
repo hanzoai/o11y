@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerstore/sqlalertmanagerstore"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager/nfmanagertest"
 	"hanzo.ai/o11y/pkg/analytics"
@@ -22,8 +24,6 @@ import (
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
 	"hanzo.ai/o11y/pkg/version"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // This is a test to ensure that provider factories can be created without panicking since

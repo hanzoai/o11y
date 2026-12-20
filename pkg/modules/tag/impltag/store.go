@@ -3,11 +3,11 @@ package impltag
 import (
 	"context"
 
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/types/coretypes"
 	"hanzo.ai/o11y/pkg/types/tagtypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
 )
 
 type store struct {

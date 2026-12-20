@@ -13,12 +13,12 @@ import (
 	"github.com/hanzo-ds/go/lib/col"
 	"github.com/hanzo-ds/sqlbuilder"
 	"hanzo.ai/o11y/pkg/errors"
+	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/telemetrylogs"
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
 	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
 )
 
 var (

@@ -12,13 +12,6 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-openapi/strfmt"
-	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerstore/sqlalertmanagerstore"
-	"hanzo.ai/o11y/pkg/alertmanager/nfmanager/nfmanagertest"
-	"hanzo.ai/o11y/pkg/factory/factorytest"
-	"hanzo.ai/o11y/pkg/sqlstore"
-	"hanzo.ai/o11y/pkg/sqlstore/sqlstoretest"
-	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-	"hanzo.ai/o11y/pkg/types/alertmanagertypes/alertmanagertypestest"
 	"github.com/prometheus/alertmanager/api/v2/models"
 	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/client_golang/prometheus"
@@ -26,6 +19,13 @@ import (
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerstore/sqlalertmanagerstore"
+	"hanzo.ai/o11y/pkg/alertmanager/nfmanager/nfmanagertest"
+	"hanzo.ai/o11y/pkg/factory/factorytest"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/sqlstore/sqlstoretest"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes/alertmanagertypestest"
 )
 
 func newTestMaintenanceStore() alertmanagertypes.MaintenanceStore {

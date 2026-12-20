@@ -1,8 +1,8 @@
 package datastoretelemetrystore
 
 import (
-	"hanzo.ai/o11y/pkg/errors"
 	"go.opentelemetry.io/otel/metric"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 type metrics struct {

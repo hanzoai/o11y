@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/stretchr/testify/assert"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 func createBuckets_TimeSeries(numBuckets int) []*CachedBucket {

@@ -4,9 +4,9 @@ import (
 	"database/sql/driver"
 	"slices"
 
+	"github.com/swaggest/jsonschema-go"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/swaggest/jsonschema-go"
 )
 
 type Source struct {

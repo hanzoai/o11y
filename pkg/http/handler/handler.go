@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"slices"
 
-	"hanzo.ai/o11y/pkg/errors"
-	"hanzo.ai/o11y/pkg/http/render"
 	"github.com/swaggest/openapi-go"
 	"github.com/swaggest/openapi-go/openapi3"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/http/render"
 )
 
 type ServeOpenAPIFunc func(openapi.OperationContext)

@@ -7,15 +7,15 @@ import (
 	"time"
 
 	"github.com/dgraph-io/ristretto/v2"
+	semconv "go.opentelemetry.io/collector/semconv/v1.6.1"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 	"hanzo.ai/o11y/pkg/cache"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/types/cachetypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	semconv "go.opentelemetry.io/collector/semconv/v1.6.1"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/metric"
-	"go.opentelemetry.io/otel/trace"
 )
 
 type provider struct {

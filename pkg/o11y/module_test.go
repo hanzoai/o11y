@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/alertmanager"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerstore/sqlalertmanagerstore"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager/nfmanagertest"
@@ -28,8 +30,6 @@ import (
 	"hanzo.ai/o11y/pkg/sharder/noopsharder"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/sqlstore/sqlstoretest"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // This is a test to ensure that all fields of the modules are initialized.

@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"hanzo.ai/o11y/pkg/query-service/utils"
 	"hanzo.ai/o11y/pkg/types/pipelinetypes"
-	"github.com/stretchr/testify/require"
 )
 
 // Tests for pipeline processors other than the ones

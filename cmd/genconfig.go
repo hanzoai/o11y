@@ -6,10 +6,10 @@ import (
 	"reflect"
 	"strings"
 
-	"hanzo.ai/o11y/pkg/types/authtypes"
-	"hanzo.ai/o11y/pkg/web"
 	"github.com/spf13/cobra"
 	"github.com/swaggest/jsonschema-go"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/web"
 )
 
 const webSettingsSchemaPath = "frontend/src/schemas/generated/webSettings.schema.json"

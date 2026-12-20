@@ -4,11 +4,11 @@ import (
 	"context"
 	"strings"
 
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/types/dashboardtypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
 )
 
 type store struct {

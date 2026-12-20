@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/factory/factorytest"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/sqlstore/sqlitesqlstore"
 	"hanzo.ai/o11y/pkg/types/coretypes"
 	"hanzo.ai/o11y/pkg/types/tagtypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
-	"github.com/uptrace/bun"
 )
 
 func newTestStore(t *testing.T) sqlstore.SQLStore {

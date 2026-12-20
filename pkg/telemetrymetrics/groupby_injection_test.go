@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/flagger"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/types/metrictypes"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes/telemetrytypestest"
-	"github.com/stretchr/testify/require"
 )
 
 // A group-by key name is caller text: it arrives as JSON on /v1/o11y/query_range

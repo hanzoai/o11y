@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/config"
-	"hanzo.ai/o11y/pkg/config/envprovider"
-	"hanzo.ai/o11y/pkg/factory"
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/config"
+	"hanzo.ai/o11y/pkg/config/envprovider"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 const prefix = "O11Y_"

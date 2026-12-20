@@ -3,9 +3,9 @@ package v3
 import (
 	"testing"
 
+	. "github.com/smartystreets/goconvey/convey"
 	"hanzo.ai/o11y/pkg/query-service/constants"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
-	. "github.com/smartystreets/goconvey/convey"
 )
 
 var testGetDatastoreColumnNameData = []struct {

@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/types/coretypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
 )
 
 var (

@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"slices"
 
-	"hanzo.ai/o11y/pkg/errors"
-	qb "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"github.com/perses/spec/go/common"
 	"github.com/perses/spec/go/dashboard"
+	"hanzo.ai/o11y/pkg/errors"
+	qb "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 // DashboardSpec is the O11y dashboard v2 spec shape. It mirrors

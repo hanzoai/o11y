@@ -5,10 +5,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/types/authtypes"
-	"hanzo.ai/o11y/pkg/types/coretypes"
 	"github.com/stretchr/testify/assert"
 	oteltrace "go.opentelemetry.io/otel/trace"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/coretypes"
 )
 
 var (

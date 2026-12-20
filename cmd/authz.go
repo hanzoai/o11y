@@ -8,8 +8,8 @@ import (
 	"strings"
 	"text/template"
 
-	"hanzo.ai/o11y/pkg/types/coretypes"
 	"github.com/spf13/cobra"
+	"hanzo.ai/o11y/pkg/types/coretypes"
 )
 
 const permissionsTypePath = "frontend/src/hooks/useAuthZ/permissions.type.ts"

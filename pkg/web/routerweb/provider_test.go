@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/factory/factorytest"
 	"hanzo.ai/o11y/pkg/global"
 	"hanzo.ai/o11y/pkg/web"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func expectedHTML(baseHref string, settings web.Settings) string {

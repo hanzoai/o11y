@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/factory/factorytest"
 	"hanzo.ai/o11y/pkg/modules/errortracking"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/sqlstore/sqlitesqlstore"
 	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // newTestStore builds a real sqlite store with the o11y_issues table and its

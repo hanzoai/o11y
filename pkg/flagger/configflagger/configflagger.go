@@ -4,11 +4,11 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/open-feature/go-sdk/openfeature"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/flagger"
 	"hanzo.ai/o11y/pkg/types/featuretypes"
-	"github.com/open-feature/go-sdk/openfeature"
 )
 
 type provider struct {

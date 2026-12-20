@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/antlr4-go/antlr/v4"
-	parser "hanzo.ai/o11y/pkg/parser/filterquery/grammar"
 	"golang.org/x/exp/maps"
+	parser "hanzo.ai/o11y/pkg/parser/filterquery/grammar"
 
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )

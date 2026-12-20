@@ -6,9 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/http/routing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/http/routing"
 
 	"hanzo.ai/o11y/pkg/modules/dashboard"
 	"hanzo.ai/o11y/pkg/types"

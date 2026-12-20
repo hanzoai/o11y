@@ -3,11 +3,11 @@ package sqlmigration
 import (
 	"context"
 
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/migrate"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/migrate"
 )
 
 type addVirtualFields struct{}

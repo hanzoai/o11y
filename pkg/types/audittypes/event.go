@@ -4,12 +4,12 @@ import (
 	"net/http"
 	"time"
 
-	"hanzo.ai/o11y/pkg/types/authtypes"
-	"hanzo.ai/o11y/pkg/types/coretypes"
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 	oteltrace "go.opentelemetry.io/otel/trace"
+	"hanzo.ai/o11y/pkg/types/authtypes"
+	"hanzo.ai/o11y/pkg/types/coretypes"
 )
 
 type AuditEvent struct {

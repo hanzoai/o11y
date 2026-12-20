@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"hanzo.ai/o11y/pkg/http/routing"
 	"hanzo.ai/o11y/pkg/types/authtypes"
 	"hanzo.ai/o11y/pkg/types/gatewaytypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
 )
 
 const orgID = "0198c4e2-4f6a-7c1a-8a2b-000000000001"

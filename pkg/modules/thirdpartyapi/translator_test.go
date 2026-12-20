@@ -5,9 +5,9 @@ import (
 
 	"hanzo.ai/o11y/pkg/types/thirdpartyapitypes"
 
+	"github.com/stretchr/testify/assert"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestFilterResponse(t *testing.T) {

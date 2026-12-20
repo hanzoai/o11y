@@ -3,10 +3,10 @@ package llmobstypes
 import (
 	"time"
 
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
 )
 
 // Annotation is a human note (optionally part of a review queue) attached to a

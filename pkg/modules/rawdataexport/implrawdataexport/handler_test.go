@@ -4,10 +4,10 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"hanzo.ai/o11y/pkg/http/binding"
 	"hanzo.ai/o11y/pkg/types/exporttypes"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestExportRawDataFormatQueryParam_BindingDefaults(t *testing.T) {

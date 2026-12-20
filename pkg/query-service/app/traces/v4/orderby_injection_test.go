@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"github.com/stretchr/testify/require"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 // The v3/v4 builders are the LIVE path for the older query API — querier.go

@@ -13,9 +13,9 @@ import (
 	"os"
 	"strings"
 
+	commoncfg "github.com/prometheus/common/config"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-	commoncfg "github.com/prometheus/common/config"
 
 	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/alertmanager/notify"

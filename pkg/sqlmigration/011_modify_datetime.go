@@ -3,9 +3,9 @@ package sqlmigration
 import (
 	"context"
 
-	"hanzo.ai/o11y/pkg/factory"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/migrate"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 type modifyDatetime struct{}

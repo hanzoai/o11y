@@ -74,7 +74,7 @@ func (f *fakeAuthorizer) CreateManagedRoles(_ context.Context, _ valuer.UUID, _ 
 // for the real setter, which performs the Hanzo IAM grant AND the local user_role
 // rows in the one call — so what this records IS the founding grant.
 type fakeUserStore struct {
-	mu    sync.Mutex
+	mu     sync.Mutex
 	users  map[string]*types.User // by "<orgID>/<userID>", the key GET /users/me reads
 	seats  []seatCall
 	rekeys int

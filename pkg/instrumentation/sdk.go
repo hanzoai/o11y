@@ -4,9 +4,6 @@ import (
 	"context"
 	"log/slog"
 
-	"hanzo.ai/o11y/pkg/errors"
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/version"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	contribsdkconfig "go.opentelemetry.io/contrib/config"
@@ -16,6 +13,9 @@ import (
 	sdkresource "go.opentelemetry.io/otel/sdk/resource"
 	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
 	sdktrace "go.opentelemetry.io/otel/trace"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/version"
 )
 
 var _ factory.Service = (*SDK)(nil)

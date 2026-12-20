@@ -3,11 +3,11 @@ package o11yapiserver
 import (
 	"net/http"
 
+	openapi "github.com/swaggest/openapi-go"
 	"hanzo.ai/o11y/pkg/factory"
 	pkghandler "hanzo.ai/o11y/pkg/http/handler"
 	"hanzo.ai/o11y/pkg/http/render"
 	"hanzo.ai/o11y/pkg/http/routing"
-	openapi "github.com/swaggest/openapi-go"
 )
 
 type healthOpenAPIHandler struct {

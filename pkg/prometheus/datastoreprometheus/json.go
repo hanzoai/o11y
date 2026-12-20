@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"hanzo.ai/o11y/pkg/prometheus"
 	"github.com/prometheus/prometheus/prompb"
+	"hanzo.ai/o11y/pkg/prometheus"
 )
 
 // Unmarshals JSON into Prometheus labels. It does not preserve order.

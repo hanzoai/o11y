@@ -6,12 +6,12 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/sqlstore/sqlstoretest"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/require"
 )
 
 // A rule's alerts are addressed to the rule's own org, whichever org the

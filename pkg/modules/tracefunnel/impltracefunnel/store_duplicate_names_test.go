@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"hanzo.ai/o11y/pkg/errors"
 	traceFunnels "hanzo.ai/o11y/pkg/types/tracefunneltypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
 )
 
 // Test that Create method properly validates duplicate names.

@@ -213,9 +213,9 @@ func (a AlterTableAddIndex) ToSQL() string {
 }
 
 var (
-	simpleIdentRe      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	indexNameSanitize  = regexp.MustCompile(`[^A-Za-z0-9_]+`)
-	dynamicElementRe   = regexp.MustCompile(`^dynamicElement\((.+),\s*'([^']+)'\)$`)
+	simpleIdentRe     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	indexNameSanitize = regexp.MustCompile(`[^A-Za-z0-9_]+`)
+	dynamicElementRe  = regexp.MustCompile(`^dynamicElement\((.+),\s*'([^']+)'\)$`)
 )
 
 func formatJSONPath(baseColumn, path string) string {

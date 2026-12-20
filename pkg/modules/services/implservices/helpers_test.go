@@ -3,9 +3,9 @@ package implservices
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/servicetypes/servicetypesv1"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestToFloat(t *testing.T) {

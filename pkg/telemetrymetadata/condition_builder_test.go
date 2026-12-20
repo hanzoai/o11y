@@ -7,10 +7,10 @@ import (
 	"hanzo.ai/o11y/pkg/datastoresql"
 
 	"github.com/hanzo-ds/sqlbuilder"
-	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 func TestConditionFor(t *testing.T) {

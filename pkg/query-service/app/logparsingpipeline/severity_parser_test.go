@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"hanzo.ai/o11y/pkg/types/pipelinetypes"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSeverityParsingProcessor(t *testing.T) {

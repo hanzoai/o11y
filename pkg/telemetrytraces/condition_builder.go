@@ -9,12 +9,12 @@ import (
 	"time"
 
 	"github.com/hanzo-ds/sqlbuilder"
+	"golang.org/x/exp/maps"
 	"hanzo.ai/o11y/pkg/errors"
+	schema "hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schema "hanzo.ai/o11y/pkg/otelschema"
-	"golang.org/x/exp/maps"
 )
 
 type conditionBuilder struct {

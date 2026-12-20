@@ -4,12 +4,12 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/migrate"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/migrate"
 )
 
 type updateDashboard struct {

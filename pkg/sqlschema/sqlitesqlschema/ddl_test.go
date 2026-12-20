@@ -3,9 +3,9 @@ package sqlitesqlschema
 import (
 	"testing"
 
-	"hanzo.ai/o11y/pkg/sqlschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
+	"hanzo.ai/o11y/pkg/sqlschema"
 )
 
 func TestParseCreateTable(t *testing.T) {

@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/queryparser/queryfilterextractor"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/stretchr/testify/require"
 )
 
 func TestBaseRule_ExtractMetricAndGroupBys(t *testing.T) {

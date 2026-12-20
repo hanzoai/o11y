@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/identn/iamidentn"
 	"hanzo.ai/o11y/pkg/modules/errortracking"
 	"hanzo.ai/o11y/pkg/modules/errortracking/implerrortracking"
@@ -13,8 +15,6 @@ import (
 	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
 	"hanzo.ai/o11y/pkg/types/sentrytypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // fakeEvents is an in-memory EventStore standing in for the error facts of the event

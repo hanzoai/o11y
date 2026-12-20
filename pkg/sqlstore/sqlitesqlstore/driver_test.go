@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/factory/factorytest"
 	"hanzo.ai/o11y/pkg/sqlstore"
-	"github.com/stretchr/testify/require"
 )
 
 // TestDriverRegisteredOnce opens the provider and drives the "sqlite" driver name

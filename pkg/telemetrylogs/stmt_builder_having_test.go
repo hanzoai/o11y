@@ -3,10 +3,10 @@ package telemetrylogs
 import (
 	"testing"
 
-	"hanzo.ai/o11y/pkg/querybuilder"
-	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/querybuilder"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 func TestHavingExpressionRewriter_LogQueries(t *testing.T) {

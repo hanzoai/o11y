@@ -10,11 +10,11 @@ import (
 	"github.com/expr-lang/expr/ast"
 	"github.com/expr-lang/expr/parser"
 	"github.com/google/uuid"
+	o11ystanzahelper "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/operator/helper"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/query-service/constants"
 	"hanzo.ai/o11y/pkg/query-service/queryBuilderToExpr"
 	"hanzo.ai/o11y/pkg/types/pipelinetypes"
-	o11ystanzahelper "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/operator/helper"
 )
 
 const (

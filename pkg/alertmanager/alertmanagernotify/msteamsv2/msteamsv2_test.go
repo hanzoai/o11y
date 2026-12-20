@@ -16,19 +16,19 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
-	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-	"hanzo.ai/o11y/pkg/types/ruletypes"
 	commoncfg "github.com/prometheus/common/config"
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/common/promslog"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
+	"hanzo.ai/o11y/pkg/types/ruletypes"
 
-	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
 	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/alertmanager/notify"
 	"github.com/prometheus/alertmanager/template"
 	"github.com/prometheus/alertmanager/types"
+	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
 )
 
 func newTestTemplater(tmpl *template.Template) alertmanagertypes.Templater {

@@ -3,8 +3,8 @@ package sqlstoretest
 import (
 	"strings"
 
-	"hanzo.ai/o11y/pkg/sqlstore"
 	"github.com/uptrace/bun/schema"
+	"hanzo.ai/o11y/pkg/sqlstore"
 )
 
 type formatter struct {

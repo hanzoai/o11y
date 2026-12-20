@@ -25,12 +25,12 @@ import (
 
 	htmltemplate "html/template"
 
+	commoncfg "github.com/prometheus/common/config"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/templating/markdownrenderer"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
-	commoncfg "github.com/prometheus/common/config"
 
 	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/alertmanager/notify"

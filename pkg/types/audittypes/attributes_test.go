@@ -3,10 +3,10 @@ package audittypes
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"hanzo.ai/o11y/pkg/types/authtypes"
 	"hanzo.ai/o11y/pkg/types/coretypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestNewAuditAttributesFromHTTP_OutcomeBoundary(t *testing.T) {

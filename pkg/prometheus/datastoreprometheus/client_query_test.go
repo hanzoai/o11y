@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	dsmock "github.com/hanzo-ds/mock"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/telemetrystore/datastoremock"
 	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
-	"github.com/stretchr/testify/require"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"hanzo.ai/o11y/pkg/telemetrystore"
 	"github.com/prometheus/prometheus/prompb"
 	"github.com/stretchr/testify/assert"
+	"hanzo.ai/o11y/pkg/telemetrystore"
 )
 
 // Test for querySamples method.

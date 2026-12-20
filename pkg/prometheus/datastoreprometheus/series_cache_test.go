@@ -10,6 +10,9 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	dsmock "github.com/hanzo-ds/mock"
+	"github.com/prometheus/prometheus/prompb"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/telemetrymetrics"
@@ -17,9 +20,6 @@ import (
 	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
 	"hanzo.ai/o11y/pkg/types/authtypes"
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
-	"github.com/prometheus/prometheus/prompb"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSeriesCache_HitAndNoDuplicateLoad(t *testing.T) {
@@ -255,15 +255,15 @@ func TestSeriesCache_TenantIsolation(t *testing.T) {
 	ctxSplit := authtypes.NewContextWithClaims(authtypes.NewContextWithTenant(ctxNone, "a"), authtypes.Claims{OrgID: "b"})
 
 	keys := map[string]string{
-		"none":      keyFor(ctxNone),
-		"tenantA":   keyFor(ctxTenantA),
-		"tenantB":   keyFor(ctxTenantB),
-		"claimsA":   keyFor(ctxClaimsA),
-		"claimsB":   keyFor(ctxClaimsB),
-		"ruleOrgA":  keyFor(ctxRuleOrgA),
-		"ruleOrgB":  keyFor(ctxRuleOrgB),
-		"crafted":   keyFor(ctxCrafted),
-		"split":     keyFor(ctxSplit),
+		"none":     keyFor(ctxNone),
+		"tenantA":  keyFor(ctxTenantA),
+		"tenantB":  keyFor(ctxTenantB),
+		"claimsA":  keyFor(ctxClaimsA),
+		"claimsB":  keyFor(ctxClaimsB),
+		"ruleOrgA": keyFor(ctxRuleOrgA),
+		"ruleOrgB": keyFor(ctxRuleOrgB),
+		"crafted":  keyFor(ctxCrafted),
+		"split":    keyFor(ctxSplit),
 	}
 
 	seen := make(map[string]string, len(keys))

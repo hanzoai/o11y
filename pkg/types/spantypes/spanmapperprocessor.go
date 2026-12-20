@@ -3,9 +3,9 @@ package spantypes
 import (
 	"sort"
 
+	"gopkg.in/yaml.v3"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/query-service/agentConf"
-	"gopkg.in/yaml.v3"
 )
 
 const (

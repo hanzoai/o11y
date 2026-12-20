@@ -9,10 +9,10 @@ import (
 
 	"github.com/prometheus/common/model"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/prometheus/alertmanager/notify"
 	"github.com/prometheus/alertmanager/template"
 	"gopkg.in/yaml.v2"
+	"hanzo.ai/o11y/pkg/errors"
 
 	"github.com/prometheus/alertmanager/config"
 )

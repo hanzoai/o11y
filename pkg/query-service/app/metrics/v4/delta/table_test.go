@@ -3,8 +3,8 @@ package delta
 import (
 	"testing"
 
-	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"github.com/stretchr/testify/assert"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 )
 
 func TestPrepareTableQuery(t *testing.T) {

@@ -4,10 +4,10 @@ import (
 	"testing"
 
 	"github.com/expr-lang/expr/vm"
-	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
-	o11ystanzahelper "hanzo.ai/o11y/pkg/stanzaexpr"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/entry"
 	"github.com/stretchr/testify/assert"
+	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	o11ystanzahelper "hanzo.ai/o11y/pkg/stanzaexpr"
 )
 
 func TestParseExpression(t *testing.T) {

@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+	constants "hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/telemetrylogs"
-	constants "hanzo.ai/o11y/pkg/otelschema"
-	"github.com/stretchr/testify/require"
 )
 
 func TestBuildListLogsJSONIndexesQuery(t *testing.T) {

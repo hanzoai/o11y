@@ -7,8 +7,8 @@ import (
 	tmplhtml "html/template"
 	tmpltext "text/template"
 
-	"hanzo.ai/o11y/pkg/errors"
 	alertmanagertemplate "github.com/prometheus/alertmanager/template"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 func AdditionalFuncMap() tmpltext.FuncMap {

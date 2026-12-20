@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	datastore "github.com/hanzo-ds/go"
-	"hanzo.ai/o11y/pkg/query-service/model"
 	"golang.org/x/exp/maps"
+	"hanzo.ai/o11y/pkg/query-service/model"
 )
 
 // tracks progress and manages subscriptions for all queries

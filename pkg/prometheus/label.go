@@ -1,9 +1,9 @@
 package prometheus
 
 import (
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 const FingerprintAsPromLabelName string = "fingerprint"

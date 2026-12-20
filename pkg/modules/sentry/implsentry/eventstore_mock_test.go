@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	dsmock "github.com/hanzo-ds/mock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
 	"hanzo.ai/o11y/pkg/types/sentrytypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // anyMatcher lets the mock match on expectation type + args, not exact SQL text —

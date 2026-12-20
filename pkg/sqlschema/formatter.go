@@ -3,8 +3,8 @@ package sqlschema
 import (
 	"strings"
 
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/uptrace/bun/schema"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var _ SQLFormatter = (*Formatter)(nil)

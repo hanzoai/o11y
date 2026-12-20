@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
+	"github.com/prometheus/common/model"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-	"github.com/prometheus/common/model"
 )
 
 // MockNotificationManager is a simple mock implementation of NotificationManager.

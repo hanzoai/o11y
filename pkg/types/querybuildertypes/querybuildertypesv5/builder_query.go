@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/swaggest/jsonschema-go"
 	"hanzo.ai/o11y/pkg/http/binding"
 	"hanzo.ai/o11y/pkg/types/metrictypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/swaggest/jsonschema-go"
 )
 
 type QueryBuilderQuery[T any] struct {

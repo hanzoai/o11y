@@ -8,11 +8,11 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/prometheus/alertmanager/config"
+	mock "github.com/stretchr/testify/mock"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/prometheus/alertmanager/config"
-	mock "github.com/stretchr/testify/mock"
 )
 
 // NewMockAlertmanager creates a new instance of MockAlertmanager. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.

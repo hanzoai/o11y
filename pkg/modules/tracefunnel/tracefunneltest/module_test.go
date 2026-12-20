@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"hanzo.ai/o11y/pkg/modules/tracefunnel/impltracefunnel"
 	"hanzo.ai/o11y/pkg/types"
 	traceFunnels "hanzo.ai/o11y/pkg/types/tracefunneltypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
 )
 
 type MockStore struct {

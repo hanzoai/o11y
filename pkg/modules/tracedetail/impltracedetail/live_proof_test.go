@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/telemetrystore/datastoretelemetrystore"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/stretchr/testify/require"
 )
 
 func TestLiveProofSpanLookup(t *testing.T) {

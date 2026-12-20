@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/flagger/flaggertest"
-	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schema "hanzo.ai/o11y/pkg/otelschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/flagger/flaggertest"
+	schema "hanzo.ai/o11y/pkg/otelschema"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 func TestGetColumn(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/types"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/types"
 )
 
 func TestBuildRetentionPolicySegmentsFromRows(t *testing.T) {

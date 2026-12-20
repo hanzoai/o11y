@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	"hanzo.ai/o11y/pkg/errors"
-	"hanzo.ai/o11y/pkg/types"
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/prometheus/alertmanager/config"
 	"github.com/swaggest/jsonschema-go"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 var (

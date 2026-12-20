@@ -3,9 +3,9 @@ package inframonitoringtypes
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/stretchr/testify/assert"
 )
 
 func gbKey(name string) qbtypes.GroupByKey {

@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/http/routing"
 	"hanzo.ai/o11y/pkg/query-service/common"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // The trace id is a PATH segment of /v1/o11y/traces/{traceId}; the span id is a

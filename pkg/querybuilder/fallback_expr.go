@@ -13,10 +13,10 @@ import (
 	"hanzo.ai/o11y/pkg/datastoresql"
 
 	"github.com/hanzo-ds/sqlbuilder"
+	"golang.org/x/exp/maps"
 	"hanzo.ai/o11y/pkg/errors"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"golang.org/x/exp/maps"
 )
 
 func CollisionHandledFinalExpr(

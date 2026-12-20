@@ -9,13 +9,13 @@ import (
 	"hanzo.ai/o11y/pkg/datastoresql"
 
 	"github.com/hanzo-ds/sqlbuilder"
+	"golang.org/x/exp/slices"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/flagger"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/types/metrictypes"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"golang.org/x/exp/slices"
 )
 
 const (

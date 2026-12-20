@@ -185,14 +185,14 @@ func (c *zapClient) Close() {
 }
 
 type tlsClientOptions struct {
-	CAPath                  string
-	CertPath                string
-	KeyPath                 string
-	ServerName              string
-	TargetAddrs             []string
-	AllowPlaintextLoopback  bool
-	InsecurePlaintext       bool
-	Logger                  *slog.Logger
+	CAPath                 string
+	CertPath               string
+	KeyPath                string
+	ServerName             string
+	TargetAddrs            []string
+	AllowPlaintextLoopback bool
+	InsecurePlaintext      bool
+	Logger                 *slog.Logger
 }
 
 // loadClientPQTLS enforces fail-closed Pure-PQ TLS 1.3 mTLS (MLKEM1024 /

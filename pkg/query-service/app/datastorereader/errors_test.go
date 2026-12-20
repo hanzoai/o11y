@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"hanzo.ai/o11y/pkg/query-service/constants"
 	"hanzo.ai/o11y/pkg/query-service/model"
-	"github.com/stretchr/testify/assert"
 )
 
 // Exceptions read the event fact table, scoped to the caller's org, and never

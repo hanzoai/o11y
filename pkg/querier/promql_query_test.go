@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/prometheus"
 	qbv5 "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestRemoveAllVarMatchers(t *testing.T) {

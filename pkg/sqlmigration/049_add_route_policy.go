@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/migrate"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/sqlschema"
@@ -15,8 +17,6 @@ import (
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/migrate"
 )
 
 // Shared types for migration

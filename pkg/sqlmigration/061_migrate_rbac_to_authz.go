@@ -5,14 +5,14 @@ import (
 	"database/sql"
 	"time"
 
-	"hanzo.ai/o11y/pkg/errors"
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/sqlstore"
-	"hanzo.ai/o11y/pkg/types/coretypes"
 	"github.com/oklog/ulid/v2"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect"
 	"github.com/uptrace/bun/migrate"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/coretypes"
 )
 
 type migrateRbacToAuthz struct {

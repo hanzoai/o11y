@@ -3,9 +3,9 @@ package fileprovider
 import (
 	"context"
 
-	"hanzo.ai/o11y/pkg/config"
 	koanfyaml "github.com/knadh/koanf/parsers/yaml"
 	koanffile "github.com/knadh/koanf/providers/file"
+	"hanzo.ai/o11y/pkg/config"
 )
 
 const (

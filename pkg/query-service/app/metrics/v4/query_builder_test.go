@@ -3,10 +3,10 @@ package v4
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	metricsV3 "hanzo.ai/o11y/pkg/query-service/app/metrics/v3"
 	"hanzo.ai/o11y/pkg/query-service/app/metrics/v4/helpers"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestPrepareTimeseriesFilterQuery(t *testing.T) {

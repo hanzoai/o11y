@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/types/metrictypes"
-	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/types/metrictypes"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 func TestQueryRangeRequest_UnmarshalJSON(t *testing.T) {

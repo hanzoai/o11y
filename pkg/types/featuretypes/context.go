@@ -1,8 +1,8 @@
 package featuretypes
 
 import (
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/open-feature/go-sdk/openfeature"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 // A concrete wrapper around the openfeature.EvaluationContext.

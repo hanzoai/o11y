@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/entry"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"hanzo.ai/o11y/pkg/types/pipelinetypes"
-	"github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/entry"
-	"github.com/stretchr/testify/require"
 )
 
 func TestPipelinePreview(t *testing.T) {

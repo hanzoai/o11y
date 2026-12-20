@@ -3,8 +3,8 @@ package implinframonitoring
 import (
 	"testing"
 
-	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
 )
 
 // Component used across splitBucket cases — it's a processor so the test

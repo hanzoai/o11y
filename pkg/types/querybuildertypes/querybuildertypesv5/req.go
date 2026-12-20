@@ -6,13 +6,13 @@ import (
 	"strings"
 
 	"github.com/hanzoai/govaluate"
+	"github.com/swaggest/jsonschema-go"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/http/binding"
 	o11yjsonschema "hanzo.ai/o11y/pkg/jsonschema"
 	"hanzo.ai/o11y/pkg/types/metrictypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/swaggest/jsonschema-go"
 )
 
 type QueryEnvelope struct {

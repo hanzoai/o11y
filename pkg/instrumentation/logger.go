@@ -4,8 +4,8 @@ import (
 	"log/slog"
 	"os"
 
-	"hanzo.ai/o11y/pkg/instrumentation/loghandler"
 	"go.uber.org/zap" //nolint:depguard
+	"hanzo.ai/o11y/pkg/instrumentation/loghandler"
 )
 
 type zapToSlogConverter struct{}

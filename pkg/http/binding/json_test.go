@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/stretchr/testify/assert"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 type s struct {

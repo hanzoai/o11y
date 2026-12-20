@@ -3,10 +3,10 @@ package sqlmigrationtest
 import (
 	"context"
 
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/sqlmigration"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/migrate"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlmigration"
 )
 
 type noopMigration struct{}

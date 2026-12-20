@@ -9,12 +9,12 @@ import (
 
 	"hanzo.ai/o11y/pkg/datastoresql"
 
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/flagger/flaggertest"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/stretchr/testify/require"
 )
 
 // detailContains reports whether any additional detail on err (its message or one

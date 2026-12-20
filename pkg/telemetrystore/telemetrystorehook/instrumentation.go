@@ -3,14 +3,14 @@ package telemetrystorehook
 import (
 	"context"
 
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/telemetrystore"
-	"hanzo.ai/o11y/pkg/types/ctxtypes"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
 	semconv "go.opentelemetry.io/otel/semconv/v1.12.0"
 	"go.opentelemetry.io/otel/trace"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/types/ctxtypes"
 )
 
 type instrumentation struct {

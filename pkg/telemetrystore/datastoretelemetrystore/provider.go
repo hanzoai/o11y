@@ -5,11 +5,11 @@ import (
 
 	datastore "github.com/hanzo-ds/go"
 	"github.com/hanzo-ds/go/lib/driver"
+	"go.opentelemetry.io/otel/metric"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/types/telemetrystoretypes"
-	"go.opentelemetry.io/otel/metric"
 )
 
 var (

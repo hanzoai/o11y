@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 
 	jsonpatch "github.com/evanphx/json-patch/v5"
+	"github.com/swaggest/jsonschema-go"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/swaggest/jsonschema-go"
 )
 
 // PatchableDashboardV2 is an RFC 6902 patch request.

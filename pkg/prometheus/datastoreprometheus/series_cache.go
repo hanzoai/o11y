@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/prometheus/prometheus/prompb"
+	"golang.org/x/sync/singleflight"
 	"hanzo.ai/o11y/pkg/telemetrymetrics"
 	"hanzo.ai/o11y/pkg/types/authtypes"
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
-	"github.com/prometheus/prometheus/prompb"
-	"golang.org/x/sync/singleflight"
 )
 
 const (

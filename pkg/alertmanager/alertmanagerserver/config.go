@@ -4,9 +4,9 @@ import (
 	"net/url"
 	"time"
 
-	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 )
 
 type Config struct {

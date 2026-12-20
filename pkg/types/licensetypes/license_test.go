@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 func TestNewLicenseV3(t *testing.T) {

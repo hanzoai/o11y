@@ -4,11 +4,11 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/swaggest/openapi-go/openapi3"
 	"hanzo.ai/o11y/pkg/http/handler"
 	"hanzo.ai/o11y/pkg/http/middleware"
 	"hanzo.ai/o11y/pkg/http/routing"
 	"hanzo.ai/o11y/pkg/modules/llmobs"
-	"github.com/swaggest/openapi-go/openapi3"
 	"zap-proto.io/zip"
 )
 

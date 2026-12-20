@@ -43,27 +43,27 @@ service:
 `
 
 type compiledRoute struct {
-	prog          *vm.Program
-	hasBodyField  bool
-	output        string
+	prog         *vm.Program
+	hasBodyField bool
+	output       string
 }
 
 type compiledOperator struct {
-	op              pipelinetypes.PipelineOperator
-	ifProg          *vm.Program
-	ifHasBodyField  bool
-	routes          []compiledRoute
-	regex           *regexp.Regexp
-	grok            *compiledGrok
-	timeParser      *stanzahelper.TimeParser
-	severityParser  *stanzahelper.SeverityParser
-	traceParser     *stanzahelper.TraceParser
-	parseFromField  *entry.Field
-	parseToField    *entry.Field
-	fromField       *entry.Field
-	toField         *entry.Field
-	targetField     *entry.Field
-	retainFields    []entry.Field
+	op             pipelinetypes.PipelineOperator
+	ifProg         *vm.Program
+	ifHasBodyField bool
+	routes         []compiledRoute
+	regex          *regexp.Regexp
+	grok           *compiledGrok
+	timeParser     *stanzahelper.TimeParser
+	severityParser *stanzahelper.SeverityParser
+	traceParser    *stanzahelper.TraceParser
+	parseFromField *entry.Field
+	parseToField   *entry.Field
+	fromField      *entry.Field
+	toField        *entry.Field
+	targetField    *entry.Field
+	retainFields   []entry.Field
 }
 
 type compiledProcessor struct {

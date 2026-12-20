@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
+	kvmock "github.com/hanzokv/mock/v9"
+	"github.com/stretchr/testify/assert"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/types/cachetypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	kvmock "github.com/hanzokv/mock/v9"
-	"github.com/stretchr/testify/assert"
 )
 
 type CacheableA struct {

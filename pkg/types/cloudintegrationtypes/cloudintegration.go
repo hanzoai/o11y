@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/errors"
 
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/valuer"

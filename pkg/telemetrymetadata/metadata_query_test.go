@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	dsmock "github.com/hanzo-ds/mock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/flagger/flaggertest"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
@@ -17,8 +19,6 @@ import (
 	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
 	"hanzo.ai/o11y/pkg/telemetrytraces"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 type regexMatcher struct {

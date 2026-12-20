@@ -13,10 +13,10 @@ import (
 	"io/fs"
 	"path"
 
-	"hanzo.ai/o11y/pkg/query-service/model"
 	koanfJson "github.com/knadh/koanf/parsers/json"
 	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"
+	"hanzo.ai/o11y/pkg/query-service/model"
 )
 
 type BuiltInIntegrations struct{}

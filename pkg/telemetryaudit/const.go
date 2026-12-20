@@ -1,9 +1,9 @@
 package telemetryaudit
 
 import (
+	schema "hanzo.ai/o11y/pkg/otelschema"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schema "hanzo.ai/o11y/pkg/otelschema"
 )
 
 const (

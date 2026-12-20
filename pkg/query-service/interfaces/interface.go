@@ -4,13 +4,13 @@ import (
 	"context"
 	"time"
 
+	"github.com/prometheus/prometheus/promql"
+	"github.com/prometheus/prometheus/util/stats"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"hanzo.ai/o11y/pkg/query-service/querycache"
 	"hanzo.ai/o11y/pkg/types/retentiontypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/prometheus/prometheus/promql"
-	"github.com/prometheus/prometheus/util/stats"
 )
 
 type Reader interface {

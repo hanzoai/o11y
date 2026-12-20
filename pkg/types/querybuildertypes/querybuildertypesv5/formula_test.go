@@ -3,9 +3,9 @@ package querybuildertypesv5
 import (
 	"testing"
 
-	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 func createFormulaTestTimeSeriesData(queryName string, series []*TimeSeries) *TimeSeriesData {

@@ -7,15 +7,15 @@ import (
 	"strconv"
 	"time"
 
-	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/sqlstore"
-	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"github.com/prometheus/alertmanager/config"
 	"github.com/tidwall/gjson"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/migrate"
 	"gopkg.in/yaml.v2"
+	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 )
 
 type addAlertmanager struct {

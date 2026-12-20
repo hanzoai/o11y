@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/types/alertmanagertypes/alertmanagertypestest"
 	"github.com/prometheus/alertmanager/dispatch"
+	"hanzo.ai/o11y/pkg/types/alertmanagertypes/alertmanagertypestest"
 
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager/nfroutingstore/nfroutingstoretest"

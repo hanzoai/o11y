@@ -8,6 +8,10 @@ import (
 	"strings"
 	"sync"
 
+	promValue "github.com/prometheus/prometheus/model/value"
+	"github.com/prometheus/prometheus/prompb"
+	"github.com/prometheus/prometheus/storage"
+	"github.com/prometheus/prometheus/storage/remote"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/query-service/constants"
@@ -15,10 +19,6 @@ import (
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
 	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	promValue "github.com/prometheus/prometheus/model/value"
-	"github.com/prometheus/prometheus/prompb"
-	"github.com/prometheus/prometheus/storage"
-	"github.com/prometheus/prometheus/storage/remote"
 )
 
 type client struct {

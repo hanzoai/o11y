@@ -20,11 +20,11 @@ import (
 
 	"log/slog"
 
+	"go.uber.org/multierr"
 	"hanzo.ai/o11y/pkg/cache"
 	"hanzo.ai/o11y/pkg/query-service/interfaces"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
-	"go.uber.org/multierr"
 )
 
 type channelResult struct {

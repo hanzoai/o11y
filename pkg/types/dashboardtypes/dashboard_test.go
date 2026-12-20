@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/stretchr/testify/assert"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 func makeTestWidgets(ids ...string) []interface{} {

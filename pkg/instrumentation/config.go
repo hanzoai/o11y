@@ -3,8 +3,8 @@ package instrumentation
 import (
 	"log/slog"
 
-	"hanzo.ai/o11y/pkg/factory"
 	contribsdkconfig "go.opentelemetry.io/contrib/config"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 // Config holds the configuration for all instrumentation components.

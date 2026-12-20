@@ -9,13 +9,13 @@ import (
 	"time"
 
 	"dario.cat/mergo"
-	"hanzo.ai/o11y/pkg/errors"
-	"hanzo.ai/o11y/pkg/types"
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/prometheus/alertmanager/config"
 	commoncfg "github.com/prometheus/common/config"
 	"github.com/prometheus/common/model"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/types"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 const (

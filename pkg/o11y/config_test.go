@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/config/configtest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/config/configtest"
 )
 
 // This is a test to ensure that all fields of config implement the factory.Config interface and are valid with

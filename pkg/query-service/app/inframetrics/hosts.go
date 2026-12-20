@@ -20,10 +20,10 @@ import (
 	"hanzo.ai/o11y/pkg/query-service/postprocess"
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
 
-	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
-	"hanzo.ai/o11y/pkg/valuer"
 	"golang.org/x/exp/maps"
 	"golang.org/x/exp/slices"
+	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type HostsRepo struct {

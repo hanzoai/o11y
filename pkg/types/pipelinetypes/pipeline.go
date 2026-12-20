@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/errors"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"hanzo.ai/o11y/pkg/query-service/queryBuilderToExpr"
 	"hanzo.ai/o11y/pkg/types"
-	"github.com/uptrace/bun"
 )
 
 type JSONMappingType = string

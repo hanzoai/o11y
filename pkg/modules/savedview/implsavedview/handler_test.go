@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/http/routing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/http/routing"
 
 	"hanzo.ai/o11y/pkg/modules/savedview"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"

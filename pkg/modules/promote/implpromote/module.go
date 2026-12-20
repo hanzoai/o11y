@@ -8,13 +8,13 @@ import (
 
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/modules/promote"
+	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/telemetrylogs"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
 	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
 	"hanzo.ai/o11y/pkg/types/promotetypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	schemamigrator "hanzo.ai/o11y/pkg/otelschema"
 )
 
 var (

@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"strings"
 
-	"hanzo.ai/o11y/pkg/types/templatingtypes"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	extensionast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/util"
+	"hanzo.ai/o11y/pkg/types/templatingtypes"
 )
 
 // Extender is a goldmark.Extender that registers the Block Kit node renderer

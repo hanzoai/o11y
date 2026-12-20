@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 func TestShouldSkipMaintenance(t *testing.T) {

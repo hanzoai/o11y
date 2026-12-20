@@ -3,8 +3,8 @@ package segmentanalytics
 import (
 	"context"
 
-	"hanzo.ai/o11y/pkg/factory"
 	segment "github.com/segmentio/analytics-go/v3"
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 type logger struct {

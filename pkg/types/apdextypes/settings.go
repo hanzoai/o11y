@@ -1,8 +1,8 @@
 package apdextypes
 
 import (
-	"hanzo.ai/o11y/pkg/types"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/types"
 )
 
 type Settings struct {

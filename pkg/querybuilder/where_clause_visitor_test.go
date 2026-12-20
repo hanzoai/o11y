@@ -9,10 +9,10 @@ import (
 
 	"github.com/antlr4-go/antlr/v4"
 	sqlbuilder "github.com/hanzo-ds/sqlbuilder"
+	"github.com/stretchr/testify/assert"
 	grammar "hanzo.ai/o11y/pkg/parser/filterquery/grammar"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/stretchr/testify/assert"
 )
 
 // TestPrepareWhereClause_EmptyVariableList ensures PrepareWhereClause errors when a variable has an empty list value.

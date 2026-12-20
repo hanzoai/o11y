@@ -1,8 +1,8 @@
 package featuretypes
 
 import (
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/open-feature/go-sdk/openfeature"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 var (

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	otelconstants "hanzo.ai/o11y/pkg/otelschema"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+	otelconstants "hanzo.ai/o11y/pkg/otelschema"
 )
 
 const (

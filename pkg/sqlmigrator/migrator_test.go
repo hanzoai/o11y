@@ -7,13 +7,13 @@ import (
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/sqlmigration"
 	"hanzo.ai/o11y/pkg/sqlmigration/sqlmigrationtest"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/sqlstore/sqlstoretest"
-	"github.com/stretchr/testify/require"
 )
 
 func TestMigratorWithSqliteAndNoopMigration(t *testing.T) {

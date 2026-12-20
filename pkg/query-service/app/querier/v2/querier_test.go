@@ -11,6 +11,8 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	dsmock "github.com/hanzo-ds/mock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/cache"
 	"hanzo.ai/o11y/pkg/cache/cachetest"
 	"hanzo.ai/o11y/pkg/flagger/flaggertest"
@@ -28,8 +30,6 @@ import (
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func minTimestamp(series []*v3.Series) int64 {

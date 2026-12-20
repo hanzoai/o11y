@@ -3,11 +3,11 @@ package sqlmigration
 import (
 	"context"
 
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/migrate"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/sqlschema"
 	"hanzo.ai/o11y/pkg/sqlstore"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/migrate"
 )
 
 // addLLMObs creates the two net-new tables backing the native LLM-observability

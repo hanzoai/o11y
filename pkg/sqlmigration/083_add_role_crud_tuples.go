@@ -4,13 +4,13 @@ import (
 	"context"
 	"time"
 
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/sqlstore"
-	"hanzo.ai/o11y/pkg/types/authtypes"
 	"github.com/oklog/ulid/v2"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect"
 	"github.com/uptrace/bun/migrate"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/sqlstore"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 )
 
 type addRoleCRUDTuples struct {

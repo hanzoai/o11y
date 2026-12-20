@@ -3,11 +3,11 @@ package sqlmigration
 import (
 	"context"
 
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/migrate"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/sqlschema"
 	"hanzo.ai/o11y/pkg/sqlstore"
-	"github.com/uptrace/bun"
-	"github.com/uptrace/bun/migrate"
 )
 
 // addErrorTracking creates the one net-new table backing error/crash tracking:

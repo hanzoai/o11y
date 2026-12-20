@@ -3,11 +3,11 @@ package opamptypes
 import (
 	"time"
 
+	"github.com/open-telemetry/opamp-go/protobufs"
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/open-telemetry/opamp-go/protobufs"
-	"github.com/uptrace/bun"
 )
 
 type AgentStatus int

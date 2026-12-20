@@ -4,8 +4,8 @@ import (
 	"log/slog"
 	"regexp"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/swaggest/jsonschema-go"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 var _ slog.LogValuer = (Name{})

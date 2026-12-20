@@ -3,11 +3,11 @@ package queryfilterextractor
 import (
 	"sort"
 
-	"hanzo.ai/o11y/pkg/errors"
-	"hanzo.ai/o11y/pkg/prometheus"
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql/parser"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/prometheus"
 )
 
 // PromQLFilterExtractor extracts metric names and grouping keys from PromQL queries.

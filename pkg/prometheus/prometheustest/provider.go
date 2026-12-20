@@ -3,14 +3,14 @@ package prometheustest
 import (
 	"context"
 
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/prometheus"
-	"hanzo.ai/o11y/pkg/prometheus/datastoreprometheus"
-	"hanzo.ai/o11y/pkg/telemetrystore"
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/storage"
 	"github.com/prometheus/prometheus/storage/remote"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/prometheus"
+	"hanzo.ai/o11y/pkg/prometheus/datastoreprometheus"
+	"hanzo.ai/o11y/pkg/telemetrystore"
 )
 
 var _ prometheus.Prometheus = (*Provider)(nil)

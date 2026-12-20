@@ -3,13 +3,13 @@ package instrumentationtest
 import (
 	"log/slog"
 
-	"hanzo.ai/o11y/pkg/factory"
-	"hanzo.ai/o11y/pkg/instrumentation"
 	"github.com/prometheus/client_golang/prometheus"
 	sdkmetric "go.opentelemetry.io/otel/metric"
 	noopmetric "go.opentelemetry.io/otel/metric/noop"
 	sdktrace "go.opentelemetry.io/otel/trace"
 	nooptrace "go.opentelemetry.io/otel/trace/noop"
+	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/instrumentation"
 )
 
 type noopInstrumentation struct {

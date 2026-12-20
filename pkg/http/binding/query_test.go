@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/stretchr/testify/assert"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 func TestQueryBinding_BindQuery(t *testing.T) {

@@ -3,8 +3,8 @@ package querier
 import (
 	"testing"
 
-	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"github.com/stretchr/testify/assert"
+	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 )
 
 // TestAdjustTimeRangeForShift tests the time range adjustment logic.

@@ -3,12 +3,12 @@ package instrumentation
 import (
 	"log/slog"
 
-	"hanzo.ai/o11y/pkg/factory"
 	"github.com/prometheus/client_golang/prometheus"
 	sdkmetric "go.opentelemetry.io/otel/metric"
 	sdkresource "go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap" //nolint:depguard
+	"hanzo.ai/o11y/pkg/factory"
 )
 
 // Instrumentation provides the core components for application instrumentation.

@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/swaggest/jsonschema-go"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/swaggest/jsonschema-go"
 )
 
 type EvaluationKind struct {

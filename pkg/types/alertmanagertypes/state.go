@@ -5,11 +5,11 @@ import (
 	"encoding/base64"
 	"time"
 
+	"github.com/prometheus/alertmanager/cluster"
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/prometheus/alertmanager/cluster"
-	"github.com/uptrace/bun"
 )
 
 // State is the type alias for the State type from the alertmanager package.

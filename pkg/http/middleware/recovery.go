@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"runtime"
 
+	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/http/render"
-	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 )
 
 const (

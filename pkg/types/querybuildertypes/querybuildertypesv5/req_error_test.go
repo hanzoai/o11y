@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 func TestQueryRangeRequest_UnmarshalJSON_ErrorMessages(t *testing.T) {

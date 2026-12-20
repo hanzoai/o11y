@@ -3,10 +3,10 @@ package sqlschematest
 import (
 	"context"
 
-	"hanzo.ai/o11y/pkg/errors"
-	"hanzo.ai/o11y/pkg/sqlschema"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/schema"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/sqlschema"
 )
 
 var _ sqlschema.SQLSchema = (*Provider)(nil)

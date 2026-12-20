@@ -3,9 +3,9 @@ package dashboardtypes
 import (
 	"testing"
 
-	"hanzo.ai/o11y/pkg/valuer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/valuer"
 )
 
 func TestSourceEnum(t *testing.T) {

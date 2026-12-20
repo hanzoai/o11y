@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/sqlstore"
-	"github.com/uptrace/bun"
 )
 
 type logging struct {

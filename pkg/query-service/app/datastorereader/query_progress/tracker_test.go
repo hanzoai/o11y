@@ -6,8 +6,8 @@ import (
 	"time"
 
 	datastore "github.com/hanzo-ds/go"
-	"hanzo.ai/o11y/pkg/query-service/model"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/query-service/model"
 )
 
 func TestQueryProgressTracking(t *testing.T) {

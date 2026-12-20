@@ -7,9 +7,9 @@ package alertmanagertypestest
 import (
 	"context"
 
+	mock "github.com/stretchr/testify/mock"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	mock "github.com/stretchr/testify/mock"
 )
 
 // NewMockMaintenanceStore creates a new instance of MockMaintenanceStore. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.

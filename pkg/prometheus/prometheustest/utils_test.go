@@ -3,9 +3,9 @@ package prometheustest
 import (
 	"testing"
 
-	"hanzo.ai/o11y/pkg/prometheus"
 	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/promql"
+	"hanzo.ai/o11y/pkg/prometheus"
 )
 
 func TestRemoveExtraLabels(t *testing.T) {

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 // createBenchmarkTimeSeriesData creates test data for benchmarking.

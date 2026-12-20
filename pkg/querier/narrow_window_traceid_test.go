@@ -8,12 +8,12 @@ import (
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
 	dsmock "github.com/hanzo-ds/mock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // realTraceID is the live trace 9aa37a283590028516f27b45e3a4406a whose single

@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"testing"
 
+	. "github.com/smartystreets/goconvey/convey"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 	"hanzo.ai/o11y/pkg/query-service/constants"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
 	"hanzo.ai/o11y/pkg/types/pipelinetypes"
-	. "github.com/smartystreets/goconvey/convey"
-	"github.com/stretchr/testify/require"
-	"gopkg.in/yaml.v3"
 )
 
 var buildProcessorTestData = []struct {

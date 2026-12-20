@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"hanzo.ai/o11y/pkg/telemetrymetrics"
-	"hanzo.ai/o11y/pkg/telemetryplane"
 	"github.com/prometheus/prometheus/prompb"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/telemetryplane"
 )
 
 // PromQL addresses the event plane. It once addressed o11y_metrics, a database

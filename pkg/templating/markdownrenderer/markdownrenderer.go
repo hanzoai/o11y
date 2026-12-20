@@ -4,11 +4,11 @@ import (
 	"bytes"
 	"sync"
 
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/templating/markdownrenderer/blockkit"
 	"hanzo.ai/o11y/pkg/templating/markdownrenderer/mrkdwn"
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/extension"
 )
 
 // htmlRenderer is built once and shared. Goldmark's built-in HTML path and

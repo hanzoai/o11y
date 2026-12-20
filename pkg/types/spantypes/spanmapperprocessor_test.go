@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 func TestGenerateCollectorConfigWithSpanMapperProcessor(t *testing.T) {

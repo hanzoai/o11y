@@ -4,6 +4,10 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/prometheus/alertmanager/config/receiver"
+	"github.com/prometheus/alertmanager/notify"
+	"github.com/prometheus/alertmanager/template"
+	"github.com/prometheus/alertmanager/types"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/email"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/msteamsv2"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/opsgenie"
@@ -11,10 +15,6 @@ import (
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/slack"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/webhook"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-	"github.com/prometheus/alertmanager/config/receiver"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
 var customNotifierIntegrations = []string{

@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 type SQLStoreTxOptions = sql.TxOptions

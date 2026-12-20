@@ -8,12 +8,12 @@ import (
 	"github.com/hanzo-ds/sqlbuilder"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/flagger"
+	schema "hanzo.ai/o11y/pkg/otelschema"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/types/featuretypes"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"hanzo.ai/o11y/pkg/valuer"
-	schema "hanzo.ai/o11y/pkg/otelschema"
 
 	"golang.org/x/exp/maps"
 )

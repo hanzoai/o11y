@@ -7,9 +7,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	"hanzo.ai/o11y/pkg/errors"
 	"gonum.org/v1/gonum/graph/simple"
 	"gonum.org/v1/gonum/graph/topo"
+	"hanzo.ai/o11y/pkg/errors"
 )
 
 var (

@@ -7,6 +7,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	dsmock "github.com/hanzo-ds/mock"
+	"github.com/stretchr/testify/assert"
 	"hanzo.ai/o11y/pkg/cache"
 	"hanzo.ai/o11y/pkg/cache/cachetest"
 	"hanzo.ai/o11y/pkg/errors"
@@ -23,7 +24,6 @@ import (
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes/telemetrytypestest"
 	"hanzo.ai/o11y/pkg/valuer"
-	"github.com/stretchr/testify/assert"
 )
 
 const (

@@ -5,11 +5,11 @@ import (
 	"database/sql"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"hanzo.ai/o11y/pkg/errors"
-	"hanzo.ai/o11y/pkg/sqlstore"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/pgdialect"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
+	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/sqlstore"
 )
 
 var _ sqlstore.SQLStore = (*Provider)(nil)

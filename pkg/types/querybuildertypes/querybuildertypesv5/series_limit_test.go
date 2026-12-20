@@ -3,8 +3,8 @@ package querybuildertypesv5
 import (
 	"testing"
 
-	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 	"github.com/stretchr/testify/assert"
+	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
 
 func TestApplySeriesLimit(t *testing.T) {
