@@ -63,6 +63,7 @@ func (pb *pipelineBuilder) New(
 	muter *MaintenanceMuter,
 	notificationLog notify.NotificationLog,
 	peer notify.Peer,
+	first notify.Stage,
 ) notify.RoutingStage {
 	rs := make(notify.RoutingStage, len(receivers))
 
@@ -75,6 +76,9 @@ func (pb *pipelineBuilder) New(
 
 	for name := range receivers {
 		stages := notify.MultiStage{ms, is, tas, tms, ss, mms}
+		if first != nil {
+			stages = append(notify.MultiStage{first}, stages...)
+		}
 		stages = append(stages, createReceiverStage(name, receivers[name], wait, notificationLog, pb.metrics))
 		rs[name] = stages
 	}
