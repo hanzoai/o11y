@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"hanzo.ai/backoff"
 	"hanzo.ai/o11y/pkg/zaplogreceiver"
 )
 
@@ -408,14 +409,11 @@ func (t *podLogTailer) backoffDuration(attempt int) time.Duration {
 	if attempt < 1 {
 		attempt = 1
 	}
-	shift := attempt - 1
-	if shift > 16 {
-		shift = 16
-	}
-	d := t.retryBase << shift
-	if d <= 0 || d > t.retryMax {
-		d = t.retryMax
-	}
+	d := (backoff.Policy{
+		Initial: t.retryBase,
+		Max:     t.retryMax,
+		Factor:  2,
+	}).Delay(attempt - 1)
 	if t.jitter != nil {
 		d += t.jitter(d)
 	}

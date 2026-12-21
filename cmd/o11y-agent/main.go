@@ -34,9 +34,9 @@ func main() {
 
 	hostname, _ := os.Hostname()
 	nodeName := envOr("K8S_NODE_NAME", hostname)
-	spansAddr := envOr("O11Y_ZAP_SPANS_ADDR", "o11y-ingest.hanzo.svc.cluster.local:4317")
-	logsAddr := envOr("O11Y_ZAP_LOGS_ADDR", "o11y-ingest.hanzo.svc.cluster.local:4318")
-	metricsAddr := envOr("O11Y_ZAP_METRICS_ADDR", "o11y-ingest.hanzo.svc.cluster.local:4319")
+	spansAddr := envOr("O11Y_ZAP_SPANS_ADDR", "o11y-ingest:4317")
+	logsAddr := envOr("O11Y_ZAP_LOGS_ADDR", "o11y-ingest:4318")
+	metricsAddr := envOr("O11Y_ZAP_METRICS_ADDR", "o11y-ingest:4319")
 	otlpListen := envOr("O11Y_OTLP_HTTP_LISTEN", ":4318")
 	healthListen := envOr("O11Y_HEALTH_LISTEN", ":13133")
 	podLogsDir := envOr("O11Y_POD_LOGS_DIR", "/var/log/pods")
@@ -56,7 +56,7 @@ func main() {
 
 	serverName := os.Getenv("O11Y_TLS_SERVER_NAME")
 	if serverName == "" {
-		serverName = envOr("HANZO_ZAP_TLS_SERVER_NAME", "o11y-ingest.hanzo.svc.cluster.local")
+		serverName = envOr("HANZO_ZAP_TLS_SERVER_NAME", "o11y-ingest")
 	}
 
 	tlsCfg, err := loadClientPQTLS(tlsClientOptions{

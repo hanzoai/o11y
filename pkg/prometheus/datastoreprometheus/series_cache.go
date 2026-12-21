@@ -14,6 +14,7 @@ import (
 	"hanzo.ai/o11y/pkg/telemetrymetrics"
 	"hanzo.ai/o11y/pkg/types/authtypes"
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
+	"hanzo.ai/ttl"
 )
 
 const (
@@ -42,28 +43,36 @@ type seriesCacheEntry struct {
 // Returned maps and their label slices are shared read-only across callers
 // within the same tenant scope and must not be mutated.
 type seriesCache struct {
+	shared     *ttl.Cache[string, map[uint64][]prompb.Label]
 	mu         sync.Mutex
 	entries    map[string]*list.Element
-	order      *list.List // front = MRU, back = LRU
+	order      *list.List // front = MRU, back = LRU (used only when custom clock is injected in tests)
 	sf         singleflight.Group
 	maxEntries int
 	ttl        time.Duration
 	now        func() time.Time
 }
 
-func newSeriesCache(maxEntries int, ttl time.Duration) *seriesCache {
-	return newSeriesCacheWithClock(maxEntries, ttl, time.Now)
+func newSeriesCache(maxEntries int, cacheTTL time.Duration) *seriesCache {
+	if maxEntries <= 0 || cacheTTL <= 0 {
+		return &seriesCache{maxEntries: maxEntries, ttl: cacheTTL}
+	}
+	return &seriesCache{
+		shared:     ttl.New[string, map[uint64][]prompb.Label](maxEntries, cacheTTL),
+		maxEntries: maxEntries,
+		ttl:        cacheTTL,
+	}
 }
 
-func newSeriesCacheWithClock(maxEntries int, ttl time.Duration, now func() time.Time) *seriesCache {
+func newSeriesCacheWithClock(maxEntries int, cacheTTL time.Duration, now func() time.Time) *seriesCache {
 	if now == nil {
-		now = time.Now
+		return newSeriesCache(maxEntries, cacheTTL)
 	}
 	return &seriesCache{
 		entries:    make(map[string]*list.Element),
 		order:      list.New(),
 		maxEntries: maxEntries,
-		ttl:        ttl,
+		ttl:        cacheTTL,
 		now:        now,
 	}
 }
@@ -71,6 +80,9 @@ func newSeriesCacheWithClock(maxEntries int, ttl time.Duration, now func() time.
 func (c *seriesCache) get(key string) (map[uint64][]prompb.Label, bool) {
 	if c == nil || c.maxEntries <= 0 || c.ttl <= 0 {
 		return nil, false
+	}
+	if c.shared != nil {
+		return c.shared.Get(key)
 	}
 
 	c.mu.Lock()
@@ -94,6 +106,10 @@ func (c *seriesCache) get(key string) (map[uint64][]prompb.Label, bool) {
 
 func (c *seriesCache) set(key string, fingerprints map[uint64][]prompb.Label) {
 	if c == nil || c.maxEntries <= 0 || c.ttl <= 0 {
+		return
+	}
+	if c.shared != nil {
+		c.shared.Set(key, fingerprints)
 		return
 	}
 
@@ -130,6 +146,9 @@ func (c *seriesCache) set(key string, fingerprints map[uint64][]prompb.Label) {
 func (c *seriesCache) len() int {
 	if c == nil {
 		return 0
+	}
+	if c.shared != nil {
+		return c.shared.Len()
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
