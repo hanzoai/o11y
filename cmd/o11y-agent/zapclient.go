@@ -9,7 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"hanzo.ai/fabric"
 	"hanzo.ai/o11y/pkg/zaplogreceiver"
 	"hanzo.ai/o11y/pkg/zapmetricreceiver"
 	"hanzo.ai/o11y/pkg/zappqtls"
@@ -36,9 +39,93 @@ type zapSender struct {
 	mu     sync.Mutex
 	node   *zap.Node
 	peerID string
+	tunnel *ztTunnel
 
 	sent   atomic.Uint64
 	errors atomic.Uint64
+}
+
+// ztTunnel bridges a single lux.network/zap TCP socket over a hanzo.ai/fabric
+// zero-trust stream so *.zt and zt:// o11y-ingest targets dial via OpenZiti
+// with zero CoreDNS lookup while keeping Pure-PQ mTLS 1.3 end-to-end.
+type ztTunnel struct {
+	addr   string
+	ln     net.Listener
+	remote net.Conn
+	local  net.Conn
+	mu     sync.Mutex
+	done   chan struct{}
+	once   sync.Once
+}
+
+func openZTTunnel(ctx context.Context, service string) (*ztTunnel, error) {
+	dialCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	remote, err := fabric.DialContext(dialCtx, service)
+	if err != nil {
+		return nil, fmt.Errorf("fabric dial %q: %w", service, err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		_ = remote.Close()
+		return nil, fmt.Errorf("fabric loopback listen: %w", err)
+	}
+	t := &ztTunnel{
+		addr:   ln.Addr().String(),
+		ln:     ln,
+		remote: remote,
+		done:   make(chan struct{}),
+	}
+	go t.serve()
+	return t, nil
+}
+
+func (t *ztTunnel) serve() {
+	defer close(t.done)
+	defer func() { _ = t.ln.Close() }()
+	defer func() { _ = t.remote.Close() }()
+
+	local, err := t.ln.Accept()
+	if err != nil {
+		return
+	}
+	_ = t.ln.Close()
+
+	t.mu.Lock()
+	t.local = local
+	t.mu.Unlock()
+	defer func() { _ = local.Close() }()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		_, _ = io.Copy(t.remote, local)
+		_ = t.remote.Close()
+	}()
+	go func() {
+		defer wg.Done()
+		_, _ = io.Copy(local, t.remote)
+		_ = local.Close()
+	}()
+	wg.Wait()
+}
+
+func (t *ztTunnel) Close() {
+	if t == nil {
+		return
+	}
+	t.once.Do(func() {
+		_ = t.ln.Close()
+		_ = t.remote.Close()
+		t.mu.Lock()
+		local := t.local
+		t.mu.Unlock()
+		if local != nil {
+			_ = local.Close()
+		}
+		<-t.done
+	})
 }
 
 func newZAPSender(addr string, msgType uint16, nodeID string, tlsCfg *tls.Config, logger *slog.Logger) *zapSender {
@@ -57,24 +144,55 @@ func (s *zapSender) connectLocked() error {
 		s.node = nil
 		s.peerID = ""
 	}
+	if s.tunnel != nil {
+		s.tunnel.Close()
+		s.tunnel = nil
+	}
+
+	dialAddr := s.addr
+	tlsCfg := s.tlsCfg
+	var tun *ztTunnel
+	if svc, ok := fabric.ServiceName(s.addr); ok {
+		var err error
+		tun, err = openZTTunnel(context.Background(), svc)
+		if err != nil {
+			return fmt.Errorf("zap connect %s: %w", s.addr, err)
+		}
+		dialAddr = tun.addr
+		if tlsCfg != nil {
+			cloned := tlsCfg.Clone()
+			if (cloned.ServerName == "" || fabric.IsHost(cloned.ServerName)) && len(cloned.Certificates) > 0 {
+				host := cloned.ServerName
+				if host == "" {
+					host = svc + ".zt"
+				}
+				cloned.ServerName = fabric.MeshServerName(host, cloned.Certificates[0])
+			}
+			tlsCfg = cloned
+		}
+	}
+
 	node := zap.NewNode(zap.NodeConfig{
 		NodeID:      s.nodeID,
 		ServiceType: "_o11y._tcp",
 		Port:        0,
 		NoDiscovery: true,
-		TLS:         s.tlsCfg,
+		TLS:         tlsCfg,
 		Logger:      s.logger,
 	})
 	if err := node.Start(); err != nil {
+		tun.Close()
 		return fmt.Errorf("zap start: %w", err)
 	}
-	peerID, err := node.ConnectDirectID(s.addr)
+	peerID, err := node.ConnectDirectID(dialAddr)
 	if err != nil {
 		node.Stop()
+		tun.Close()
 		return fmt.Errorf("zap connect %s: %w", s.addr, err)
 	}
 	s.node = node
 	s.peerID = peerID
+	s.tunnel = tun
 	return nil
 }
 
@@ -134,6 +252,10 @@ func (s *zapSender) Close() {
 		s.node.Stop()
 		s.node = nil
 		s.peerID = ""
+	}
+	if s.tunnel != nil {
+		s.tunnel.Close()
+		s.tunnel = nil
 	}
 }
 
