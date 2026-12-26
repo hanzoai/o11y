@@ -220,7 +220,7 @@ func IngestHandler(sink Sink, network string, allowedNodes, approvedModels map[s
 				return
 			}
 			if row.Verified {
-				if err := VerifyV2(&row.Receipt, network, time.Now().Unix(), 7*24*3600, allowedNodes, approvedModels); err != nil {
+				if err := Verify(&row.Receipt, network, time.Now().Unix(), 7*24*3600, allowedNodes, approvedModels); err != nil {
 					http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 					return
 				}

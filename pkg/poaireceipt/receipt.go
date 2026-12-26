@@ -35,10 +35,10 @@ const (
 )
 
 const (
-	ReceiptVersionV2      uint32 = 2
-	SigAlgMLDSA65                = "ml-dsa-65"
-	domainReceiptV2Prefix        = "hanzo-receipt-v2:"
-	maxFutureSkewSec             = 60
+	ReceiptVersion      uint32 = 1
+	SigAlgMLDSA65              = "ml-dsa-65"
+	domainReceiptPrefix        = "hanzo-receipt-v1:"
+	maxFutureSkewSec           = 60
 )
 
 var (
@@ -53,7 +53,7 @@ var (
 	ErrFutureReceipt     = errors.New("poaireceipt: future receipt")
 )
 
-// ComputeReceipt is the canonical protocol-versioned v2 ML-DSA-65 compute
+// ComputeReceipt is the canonical protocol-versioned v1 ML-DSA-65 compute
 // receipt wire format shared with hanzoai/node attestor.
 type ComputeReceipt struct {
 	Version       uint32 `json:"version"`
@@ -127,9 +127,9 @@ type SettlementRow struct {
 	Block    uint64 `json:"block"`
 }
 
-func (r *ComputeReceipt) preimageV2() string {
+func (r *ComputeReceipt) preimage() string {
 	return strings.Join([]string{
-		"hanzo-receipt-v2",
+		"hanzo-receipt-v1",
 		r.SigAlg,
 		r.NodeID,
 		r.Network,
@@ -150,9 +150,9 @@ func deriveNodeID(pub []byte) string {
 	return "node-" + hex.EncodeToString(d[:8])
 }
 
-// SignV2 signs a ComputeReceipt with FIPS 204 ML-DSA-65, populating Version,
+// Sign signs a ComputeReceipt with FIPS 204 ML-DSA-65, populating Version,
 // SigAlg, NodeID, PublicKeyB64, PayloadSHA256, ReceiptID, and SignatureB64.
-func SignV2(sk *mldsa65.PrivateKey, pk *mldsa65.PublicKey, r *ComputeReceipt) error {
+func Sign(sk *mldsa65.PrivateKey, pk *mldsa65.PublicKey, r *ComputeReceipt) error {
 	if sk == nil || pk == nil || r == nil {
 		return fmt.Errorf("%w: nil key or receipt", ErrBadSchema)
 	}
@@ -164,7 +164,7 @@ func SignV2(sk *mldsa65.PrivateKey, pk *mldsa65.PublicKey, r *ComputeReceipt) er
 	if err != nil {
 		return fmt.Errorf("%w: model_hash: %v", ErrBadSchema, err)
 	}
-	r.Version = ReceiptVersionV2
+	r.Version = ReceiptVersion
 	r.SigAlg = SigAlgMLDSA65
 	r.ModelHash = hashClean
 	r.PublicKeyB64 = base64.StdEncoding.EncodeToString(pub)
@@ -172,22 +172,22 @@ func SignV2(sk *mldsa65.PrivateKey, pk *mldsa65.PublicKey, r *ComputeReceipt) er
 	if err := validateSchema(r); err != nil {
 		return err
 	}
-	sum := sha256.Sum256([]byte(r.preimageV2()))
+	sum := sha256.Sum256([]byte(r.preimage()))
 	r.PayloadSHA256 = hex.EncodeToString(sum[:])
 	r.ReceiptID = "rcpt-" + r.PayloadSHA256[:16]
 	sig := make([]byte, mldsa65.SignatureSize)
-	if err := mldsa65.SignTo(sk, []byte(domainReceiptV2Prefix+r.PayloadSHA256), nil, false, sig); err != nil {
+	if err := mldsa65.SignTo(sk, []byte(domainReceiptPrefix+r.PayloadSHA256), nil, false, sig); err != nil {
 		return err
 	}
 	r.SignatureB64 = base64.StdEncoding.EncodeToString(sig)
 	return nil
 }
 
-// VerifyV2 independently verifies a v2 ML-DSA-65 compute receipt before O11y
+// Verify independently verifies a canonical v1 ML-DSA-65 compute receipt before O11y
 // marks it verified. allowedNodes maps node_id -> base64 ML-DSA-65 public key
 // (when non-nil, fail-closed); approvedModels maps model -> 64-hex digest (when
 // non-nil, fail-closed).
-func VerifyV2(
+func Verify(
 	r *ComputeReceipt,
 	network string,
 	nowUnix int64,
@@ -198,8 +198,8 @@ func VerifyV2(
 	if r == nil {
 		return ErrBadSchema
 	}
-	if r.Version != ReceiptVersionV2 || r.SigAlg != SigAlgMLDSA65 {
-		return fmt.Errorf("%w: require version=2 sig_alg=%q", ErrBadSchema, SigAlgMLDSA65)
+	if r.Version != ReceiptVersion || r.SigAlg != SigAlgMLDSA65 {
+		return fmt.Errorf("%w: require version=%d sig_alg=%q", ErrBadSchema, ReceiptVersion, SigAlgMLDSA65)
 	}
 	if network != "" && r.Network != network {
 		return ErrWrongNetwork
@@ -231,7 +231,7 @@ func VerifyV2(
 			return ErrModelHashMismatch
 		}
 	}
-	sum := sha256.Sum256([]byte(r.preimageV2()))
+	sum := sha256.Sum256([]byte(r.preimage()))
 	if hex.EncodeToString(sum[:]) != r.PayloadSHA256 || "rcpt-"+r.PayloadSHA256[:16] != r.ReceiptID {
 		return ErrTampered
 	}
@@ -243,7 +243,7 @@ func VerifyV2(
 	if err := pk.UnmarshalBinary(pub); err != nil {
 		return ErrBadSchema
 	}
-	if !mldsa65.Verify(&pk, []byte(domainReceiptV2Prefix+r.PayloadSHA256), nil, sig) {
+	if !mldsa65.Verify(&pk, []byte(domainReceiptPrefix+r.PayloadSHA256), nil, sig) {
 		return ErrInvalidSignature
 	}
 	if nowUnix > 0 {

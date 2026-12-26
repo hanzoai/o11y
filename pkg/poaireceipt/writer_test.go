@@ -79,37 +79,47 @@ func TestSignVerifyAndIngestHandler(t *testing.T) {
 		IssuedAtUnix: now,
 		Nonce:        "n-o11y-1",
 	}
-	if err := SignV2(sk, pk, &rcpt); err != nil {
-		t.Fatalf("SignV2: %v", err)
+	if err := Sign(sk, pk, &rcpt); err != nil {
+		t.Fatalf("Sign: %v", err)
 	}
-	if err := VerifyV2(&rcpt, "devnet", now+5, 3600, nodes, models); err != nil {
-		t.Fatalf("VerifyV2 valid receipt failed: %v", err)
+	if rcpt.Version != ReceiptVersion {
+		t.Fatalf("Version=%d want %d", rcpt.Version, ReceiptVersion)
+	}
+	if err := Verify(&rcpt, "devnet", now+5, 3600, nodes, models); err != nil {
+		t.Fatalf("Verify valid receipt failed: %v", err)
+	}
+
+	// Negative: non-v1 version rejected.
+	badVer := rcpt
+	badVer.Version = 2
+	if err := Verify(&badVer, "devnet", now+5, 3600, nodes, models); !errors.Is(err, ErrBadSchema) {
+		t.Fatalf("bad version: got %v want ErrBadSchema", err)
 	}
 
 	// Negative: tampered receipt rejected.
 	tampered := rcpt
 	tampered.OutputTokens++
-	if err := VerifyV2(&tampered, "devnet", now+5, 3600, nodes, models); !errors.Is(err, ErrTampered) {
+	if err := Verify(&tampered, "devnet", now+5, 3600, nodes, models); !errors.Is(err, ErrTampered) {
 		t.Fatalf("tampered: got %v want ErrTampered", err)
 	}
 
 	// Negative: unauthorized node rejected.
 	unkPK, unkSK, _ := mldsa65.GenerateKey(rand.Reader)
 	unkRcpt := rcpt
-	if err := SignV2(unkSK, unkPK, &unkRcpt); err != nil {
+	if err := Sign(unkSK, unkPK, &unkRcpt); err != nil {
 		t.Fatal(err)
 	}
-	if err := VerifyV2(&unkRcpt, "devnet", now+5, 3600, nodes, models); !errors.Is(err, ErrUnknownNode) {
+	if err := Verify(&unkRcpt, "devnet", now+5, 3600, nodes, models); !errors.Is(err, ErrUnknownNode) {
 		t.Fatalf("unknown node: got %v want ErrUnknownNode", err)
 	}
 
 	// Negative: unapproved model rejected.
 	badModel := rcpt
 	badModel.Model = "rogue-model"
-	if err := SignV2(sk, pk, &badModel); err != nil {
+	if err := Sign(sk, pk, &badModel); err != nil {
 		t.Fatal(err)
 	}
-	if err := VerifyV2(&badModel, "devnet", now+5, 3600, nodes, models); !errors.Is(err, ErrUnapprovedModel) {
+	if err := Verify(&badModel, "devnet", now+5, 3600, nodes, models); !errors.Is(err, ErrUnapprovedModel) {
 		t.Fatalf("unapproved model: got %v want ErrUnapprovedModel", err)
 	}
 
