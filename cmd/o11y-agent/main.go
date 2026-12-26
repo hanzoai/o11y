@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -98,10 +99,20 @@ func main() {
 		collector.Run(ctx)
 	}()
 
-	otlpSrv := &http.Server{
-		Addr:              otlpListen,
-		Handler:           newOTLPHandler(client, logger),
-		ReadHeaderTimeout: 10 * time.Second,
+	var otlpSrv *http.Server
+	if !isDisabled(otlpListen) {
+		otlpSrv = &http.Server{
+			Addr:              otlpListen,
+			Handler:           newOTLPHandler(client, logger),
+			ReadHeaderTimeout: 10 * time.Second,
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := otlpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+				logger.Error("otlp http listener error", "addr", otlpListen, "err", err)
+			}
+		}()
 	}
 	healthSrv := &http.Server{
 		Addr:              healthListen,
@@ -109,13 +120,7 @@ func main() {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		if err := otlpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			logger.Error("otlp http listener error", "addr", otlpListen, "err", err)
-		}
-	}()
+	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		if err := healthSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -139,7 +144,18 @@ func main() {
 	logger.Info("hanzo o11y-agent shutting down")
 	shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_ = otlpSrv.Shutdown(shutCtx)
+	if otlpSrv != nil {
+		_ = otlpSrv.Shutdown(shutCtx)
+	}
 	_ = healthSrv.Shutdown(shutCtx)
 	wg.Wait()
+}
+
+func isDisabled(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "disabled", "off", "none", "false":
+		return true
+	default:
+		return false
+	}
 }

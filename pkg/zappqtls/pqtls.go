@@ -105,6 +105,13 @@ func loadMLDSAKeyPair(certPath, keyPath string) (tls.Certificate, error) {
 	if err != nil {
 		return tls.Certificate{}, fmt.Errorf("zappqtls: load keypair (%s, %s): %w", certPath, keyPath, err)
 	}
+	if cert.Leaf == nil && len(cert.Certificate) > 0 {
+		leaf, err := x509.ParseCertificate(cert.Certificate[0])
+		if err != nil {
+			return tls.Certificate{}, fmt.Errorf("zappqtls: parse leaf certificate: %w", err)
+		}
+		cert.Leaf = leaf
+	}
 	if err := ValidateMLDSACertificate(cert); err != nil {
 		return tls.Certificate{}, err
 	}

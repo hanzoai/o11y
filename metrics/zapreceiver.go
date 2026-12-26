@@ -3,7 +3,9 @@ package metrics
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
+	"hanzo.ai/o11y/pkg/zappqtls"
 	luxlog "lux.network/log"
 	metric "lux.network/metric"
 	zap "lux.network/zap"
@@ -24,11 +26,24 @@ type zapReceiver struct{ node *zap.Node }
 // Resource["org"], else the deployment brand. port<=0 disables it (HTTP
 // /v1/metrics/batch stays the ingest). The ZAP transport avoids the HTTP hop and
 // is the push path for in-cluster luxfi/metric exporters.
+//
+// When HANZO_ZAP_TLS_*, HANZO_PQ_TLS_DIR, or HANZO_ZAP_REQUIRE_PQ is configured,
+// Pure-PQ TLS 1.3 mTLS (MLKEM1024/X25519MLKEM768 + ML-DSA-65) is enforced
+// fail-closed.
 func startZAPReceiver(port int, nodeID string, log luxlog.Logger) (*zapReceiver, error) {
 	if port <= 0 {
 		return nil, nil
 	}
-	node := zap.NewNode(zap.NodeConfig{NodeID: nodeID, Port: port, NoDiscovery: true})
+	tlsCfg, err := zappqtls.ServerConfigFromEnv()
+	if err != nil {
+		return nil, fmt.Errorf("metrics zapreceiver: pq-mtls config: %w", err)
+	}
+	node := zap.NewNode(zap.NodeConfig{
+		NodeID:      nodeID,
+		Port:        port,
+		TLS:         tlsCfg,
+		NoDiscovery: true,
+	})
 	node.Handle(MsgMetricBatch, func(ctx context.Context, peerID string, msg *zap.Message) (*zap.Message, error) {
 		var b metric.MetricBatch
 		if err := json.Unmarshal(msg.Root().Bytes(0), &b); err != nil {
@@ -45,6 +60,6 @@ func startZAPReceiver(port int, nodeID string, log luxlog.Logger) (*zapReceiver,
 	if err := node.Start(); err != nil {
 		return nil, err
 	}
-	log.Info("zap metric receiver listening", "port", port, "nodeID", nodeID, "msgType", MsgMetricBatch)
+	log.Info("zap metric receiver listening", "port", port, "nodeID", nodeID, "msgType", MsgMetricBatch, "pq_mtls", tlsCfg != nil)
 	return &zapReceiver{node: node}, nil
 }

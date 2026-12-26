@@ -5,13 +5,24 @@ package zapmetricreceiver
 
 import (
 	"context"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
+	"math/big"
 	"net"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"hanzo.ai/o11y/pkg/zappqtls"
 	"lux.network/zap"
 )
 
@@ -200,5 +211,166 @@ func TestReceiver_DecodeError(t *testing.T) {
 func TestReceiver_MsgTypeStable(t *testing.T) {
 	if MsgMetricBatch != 2 {
 		t.Fatalf("MsgMetricBatch drift: got %d want 2", MsgMetricBatch)
+	}
+	if p, err := portOf(""); err != nil || p != 4319 {
+		t.Fatalf("portOf(\"\") = (%d, %v), want (4319, nil)", p, err)
+	}
+}
+
+func generateMetricMLDSAPKI(t *testing.T) (caPath, certPath, keyPath string) {
+	t.Helper()
+	dir := t.TempDir()
+	caKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		t.Fatal(err)
+	}
+	caTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "Hanzo Metric Receiver Pure-PQ CA"},
+		NotBefore:             time.Now().Add(-time.Hour),
+		NotAfter:              time.Now().Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTmpl, caTmpl, caKey.Public(), caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caCert, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(2),
+		Subject:      pkix.Name{CommonName: "hanzo-pq-zap.internal"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		DNSNames:     []string{"localhost", "*.hanzo.svc.cluster.local"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+	}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTmpl, caCert, leafKey.Public(), caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyDER, err := x509.MarshalPKCS8PrivateKey(leafKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	caPath = filepath.Join(dir, "ca.crt")
+	certPath = filepath.Join(dir, "tls.crt")
+	keyPath = filepath.Join(dir, "tls.key")
+	if err := os.WriteFile(caPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: leafDER}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return caPath, certPath, keyPath
+}
+
+func TestReceiverPurePQMTLSAndRejectsP256(t *testing.T) {
+	caPath, certPath, keyPath := generateMetricMLDSAPKI(t)
+	t.Setenv(zappqtls.EnvZAPTLSCA, caPath)
+	t.Setenv(zappqtls.EnvZAPTLSCert, certPath)
+	t.Setenv(zappqtls.EnvZAPTLSKey, keyPath)
+
+	var (
+		mu   sync.Mutex
+		got  *MetricBatch
+		done = make(chan struct{}, 1)
+	)
+	port := freePort(t)
+	rcv, err := New(Config{
+		Listen: fmt.Sprintf("127.0.0.1:%d", port),
+		OnBatch: func(_ context.Context, b *MetricBatch) error {
+			mu.Lock()
+			got = b
+			mu.Unlock()
+			select {
+			case done <- struct{}{}:
+			default:
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	defer rcv.Stop()
+
+	cliTLS, err := zappqtls.LoadClientConfig(caPath, certPath, keyPath, "o11y-ingest.hanzo.svc.cluster.local")
+	if err != nil {
+		t.Fatalf("LoadClientConfig: %v", err)
+	}
+	cli := zap.NewNode(zap.NodeConfig{
+		NodeID:      "pq-metric-cli",
+		ServiceType: "_o11y._tcp",
+		Port:        0,
+		NoDiscovery: true,
+		TLS:         cliTLS,
+	})
+	if err := cli.Start(); err != nil {
+		t.Fatalf("cli.Start: %v", err)
+	}
+	defer cli.Stop()
+
+	peerID, err := cli.ConnectDirectID(fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatalf("ConnectDirectID PQ-mTLS: %v", err)
+	}
+	v := 42.0
+	payload, _ := json.Marshal(MetricBatch{
+		AppName:     "hanzo-cloud",
+		TimestampNs: time.Now().UnixNano(),
+		Families: []MetricFamily{{
+			Name:    "pq_metric_up",
+			Type:    "gauge",
+			Metrics: []Metric{{Value: &v}},
+		}},
+	})
+	b := zap.NewBuilder(128 + len(payload))
+	root := b.StartObject(16)
+	root.SetBytes(0, payload)
+	root.FinishAsRoot()
+	msg, err := zap.Parse(b.FinishWithFlags(MsgMetricBatch << 8))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cli.Send(context.Background(), peerID, msg); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for metric batch over PQ-mTLS")
+	}
+	mu.Lock()
+	if got == nil || len(got.Families) != 1 || got.Families[0].Name != "pq_metric_up" {
+		mu.Unlock()
+		t.Fatalf("unexpected batch: %+v", got)
+	}
+	mu.Unlock()
+
+	p256TLS := cliTLS.Clone()
+	p256TLS.CurvePreferences = []tls.CurveID{tls.CurveP256}
+	p256TLS.VerifyConnection = nil
+	conn, err := tls.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port), p256TLS)
+	if err == nil {
+		_ = conn.Close()
+		t.Fatal("expected P-256 client to be rejected")
+	}
+	if !strings.Contains(err.Error(), "handshake failure") {
+		t.Fatalf("expected handshake failure (alert 40), got: %v", err)
 	}
 }

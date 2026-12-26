@@ -114,7 +114,7 @@ func New(cfg Config) (*Receiver, error) {
 		return nil, errors.New("zaplogreceiver: Config.OnBatch is required")
 	}
 	if cfg.Listen == "" {
-		cfg.Listen = ":4317"
+		cfg.Listen = ":4318"
 	}
 	if cfg.NodeID == "" {
 		cfg.NodeID = "o11y-zaplogreceiver"

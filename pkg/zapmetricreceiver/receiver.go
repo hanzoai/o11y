@@ -137,7 +137,7 @@ func New(cfg Config) (*Receiver, error) {
 		return nil, errors.New("zapmetricreceiver: OnBatch handler is required")
 	}
 	if cfg.Listen == "" {
-		cfg.Listen = ":4317"
+		cfg.Listen = ":4319"
 	}
 	if cfg.NodeID == "" {
 		cfg.NodeID = "o11y-zapmetricreceiver"
@@ -235,7 +235,7 @@ func (r *Receiver) handle(ctx context.Context, peerID string, msg *zap.Message) 
 func portOf(listen string) (int, error) {
 	listen = strings.TrimSpace(listen)
 	if listen == "" {
-		return 4317, nil
+		return 4319, nil
 	}
 	// Accept ":4317", "0.0.0.0:4317", "[::]:4317"
 	idx := strings.LastIndex(listen, ":")

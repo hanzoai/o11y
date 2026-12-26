@@ -42,7 +42,8 @@ func registeredZTDialer() ZTDialFunc {
 }
 
 func parseDSNWithZT(raw string) (*datastore.Options, error) {
-	norm, svc, isZT := normalizeZTDSN(raw)
+	cleaned, defPort, forceTLS, tlsParams := extractDSNTLSParams(raw)
+	norm, svc, isZT := normalizeZTDSN(cleaned, defPort)
 	opts, err := datastore.ParseDSN(norm)
 	if err != nil {
 		return nil, err
@@ -64,10 +65,13 @@ func parseDSNWithZT(raw string) (*datastore.Options, error) {
 			return fn(ctx, target)
 		}
 	}
+	if err := configurePurePQTLS(raw, opts, forceTLS, tlsParams); err != nil {
+		return nil, err
+	}
 	return opts, nil
 }
 
-func normalizeZTDSN(raw string) (normalized, service string, isZT bool) {
+func normalizeZTDSN(raw, defaultPort string) (normalized, service string, isZT bool) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" || !strings.Contains(trimmed, "://") {
 		return raw, "", false
@@ -115,10 +119,14 @@ func normalizeZTDSN(raw string) (normalized, service string, isZT bool) {
 	}
 	port := u.Port()
 	if port == "" {
-		if u.Scheme == "http" || u.Scheme == "https" {
-			port = "8123"
+		if defaultPort != "" {
+			port = defaultPort
+		} else if u.Scheme == "https" {
+			port = portHTTPS
+		} else if u.Scheme == "http" {
+			port = portHTTP
 		} else {
-			port = "9010"
+			port = portNativePlain
 		}
 	}
 	u.Host = net.JoinHostPort(svc+".zt", port)
