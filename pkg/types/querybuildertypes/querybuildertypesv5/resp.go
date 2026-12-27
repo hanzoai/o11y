@@ -196,47 +196,117 @@ func (Label) PrepareJSONSchema(s *jsonschema.Schema) error {
 	return nil
 }
 
+type labelIdx struct {
+	name string
+	idx  int
+}
+
+func formatLabelValue(v any) string {
+	switch s := v.(type) {
+	case string:
+		return s
+	case int:
+		return strconv.Itoa(s)
+	case int64:
+		return strconv.FormatInt(s, 10)
+	case uint64:
+		return strconv.FormatUint(s, 10)
+	case float64:
+		return strconv.FormatFloat(s, 'g', -1, 64)
+	case bool:
+		return strconv.FormatBool(s)
+	default:
+		return fmt.Sprintf("%v", v)
+	}
+}
+
 func GetUniqueSeriesKey(labels []*Label) string {
-	// Fast path for common cases
-	if len(labels) == 0 {
+	n := len(labels)
+	if n == 0 {
 		return ""
 	}
-	if len(labels) == 1 {
-		return fmt.Sprintf("%s=%v,", labels[0].Key.Name, labels[0].Value)
+	if n == 1 {
+		val := formatLabelValue(labels[0].Value)
+		var key strings.Builder
+		key.Grow(len(labels[0].Key.Name) + len(val) + 2)
+		key.WriteString(labels[0].Key.Name)
+		key.WriteByte('=')
+		key.WriteString(val)
+		key.WriteByte(',')
+		return key.String()
 	}
 
-	// Use a map to collect labels for consistent ordering without copying
-	labelMap := make(map[string]string, len(labels))
-	keys := make([]string, 0, len(labels))
+	var stack [16]labelIdx
+	var items []labelIdx
+	if n <= len(stack) {
+		items = stack[:0]
+	} else {
+		items = make([]labelIdx, 0, n)
+	}
 
-	// Estimate total size for string builder
+	sorted := true
+	for i, label := range labels {
+		name := label.Key.Name
+		if i > 0 && name < labels[i-1].Key.Name {
+			sorted = false
+		}
+		items = append(items, labelIdx{name: name, idx: i})
+	}
+
+	if !sorted {
+		// Sort by name (and original index so duplicate keys keep the last value,
+		// matching map overwrite semantics).
+		if n <= 20 {
+			for i := 1; i < n; i++ {
+				cur := items[i]
+				j := i - 1
+				for j >= 0 && (items[j].name > cur.name || (items[j].name == cur.name && items[j].idx > cur.idx)) {
+					items[j+1] = items[j]
+					j--
+				}
+				items[j+1] = cur
+			}
+		} else {
+			slices.SortFunc(items, func(a, b labelIdx) int {
+				if a.name < b.name {
+					return -1
+				}
+				if a.name > b.name {
+					return 1
+				}
+				if a.idx < b.idx {
+					return -1
+				}
+				if a.idx > b.idx {
+					return 1
+				}
+				return 0
+			})
+		}
+	}
+
 	estimatedSize := 0
-	for _, label := range labels {
-		if _, exists := labelMap[label.Key.Name]; !exists {
-			keys = append(keys, label.Key.Name)
-			estimatedSize += len(label.Key.Name) + 2 // key + '=' + ','
+	for i := 0; i < n; i++ {
+		if i+1 < n && items[i].name == items[i+1].name {
+			continue
 		}
-		// get the value as string
-		value, ok := label.Value.(string)
-		if !ok {
-			value = fmt.Sprintf("%v", label.Value)
+		estimatedSize += len(items[i].name) + 2
+		if s, ok := labels[items[i].idx].Value.(string); ok {
+			estimatedSize += len(s)
+		} else {
+			estimatedSize += 8
 		}
-		estimatedSize += len(value)
-
-		labelMap[label.Key.Name] = value
 	}
 
-	// Sort just the keys
-	slices.Sort(keys)
-
-	// Build the key using sorted keys with better size estimation
 	var key strings.Builder
 	key.Grow(estimatedSize)
-
-	for _, k := range keys {
-		key.WriteString(k)
+	for i := 0; i < n; i++ {
+		if i+1 < n && items[i].name == items[i+1].name {
+			continue
+		}
+		key.WriteString(items[i].name)
 		key.WriteByte('=')
-		key.WriteString(labelMap[k])
+		key.WriteString(formatLabelValue(labels[items[i].idx].Value))
 		key.WriteByte(',')
 	}
 
@@ -325,30 +395,53 @@ func roundToNonZeroDecimals(val float64, n int) float64 {
 
 	// For numbers >= 1, we want to round to n decimal places total
 	if absVal >= 1 {
-		// Round to n decimal places
-		multiplier := math.Pow(10, float64(n))
-		rounded := math.Round(val*multiplier) / multiplier
-
-		// If the result is a whole number, return it as such
-		if rounded == math.Trunc(rounded) {
-			return rounded
+		// Exact integers (within safe float64 range) need no rounding.
+		if val == math.Trunc(val) {
+			return val
 		}
-
-		// Remove trailing zeros by converting to string and back
-		str := strconv.FormatFloat(rounded, 'f', -1, 64)
-		result, _ := strconv.ParseFloat(str, 64)
-		return result
+		var multiplier float64
+		if n == 3 {
+			multiplier = 1000
+		} else {
+			multiplier = math.Pow(10, float64(n))
+		}
+		return math.Round(val*multiplier) / multiplier
 	}
 
 	// For numbers < 1, count n significant figures after first non-zero digit
 	order := math.Floor(math.Log10(absVal))
 	scale := math.Pow(10, -order+float64(n)-1)
-	rounded := math.Round(val*scale) / scale
+	return math.Round(val*scale) / scale
+}
 
-	// Clean up floating point precision
-	str := strconv.FormatFloat(rounded, 'f', -1, 64)
-	result, _ := strconv.ParseFloat(str, 64)
-	return result
+func appendJSONFloat64(b []byte, f float64) []byte {
+	abs := math.Abs(f)
+	fmtByte := byte('f')
+	if abs != 0 && (abs < 1e-6 || abs >= 1e21) {
+		fmtByte = 'e'
+	}
+	b = strconv.AppendFloat(b, f, fmtByte, -1, 64)
+	if fmtByte == 'e' {
+		n := len(b)
+		if n >= 4 && b[n-4] == 'e' && (b[n-3] == '-' || b[n-3] == '+') && b[n-2] == '0' {
+			b[n-2] = b[n-1]
+			b = b[:n-1]
+		}
+	}
+	return b
+}
+
+func appendSanitizedFloat64(b []byte, f float64) []byte {
+	if math.IsNaN(f) {
+		return append(b, `"NaN"`...)
+	}
+	if math.IsInf(f, 1) {
+		return append(b, `"Inf"`...)
+	}
+	if math.IsInf(f, -1) {
+		return append(b, `"-Inf"`...)
+	}
+	return appendJSONFloat64(b, roundToNonZeroDecimals(f, 3))
 }
 
 func sanitizeValue(v any) any {
@@ -460,26 +553,38 @@ func (r RawRow) MarshalJSON() ([]byte, error) {
 }
 
 func (t TimeSeriesValue) MarshalJSON() ([]byte, error) {
-	type Alias TimeSeriesValue
-
-	var sanitizedValues any
-	if t.Values != nil {
-		sanitizedValues = sanitizeValue(t.Values)
-		// If original was empty slice, ensure we return empty slice not nil
-		if len(t.Values) == 0 {
-			sanitizedValues = []any{}
-		}
+	est := 48
+	if len(t.Values) > 0 {
+		est += len(t.Values)*12 + 16
 	}
-
-	return json.Marshal(&struct {
-		*Alias
-		Value  any `json:"value"`
-		Values any `json:"values,omitempty"`
-	}{
-		Alias:  (*Alias)(&t),
-		Value:  sanitizeValue(t.Value),
-		Values: sanitizedValues,
-	})
+	if t.Bucket != nil {
+		est += 32
+	}
+	b := make([]byte, 0, est)
+	b = append(b, `{"timestamp":`...)
+	b = strconv.AppendInt(b, t.Timestamp, 10)
+	b = append(b, `,"value":`...)
+	b = appendSanitizedFloat64(b, t.Value)
+	if t.Partial {
+		b = append(b, `,"partial":true`...)
+	}
+	if len(t.Values) > 0 {
+		b = append(b, `,"values":[`...)
+		for i, v := range t.Values {
+			if i > 0 {
+				b = append(b, ',')
+			}
+			b = appendSanitizedFloat64(b, v)
+		}
+		b = append(b, ']')
+	}
+	if t.Bucket != nil {
+		b = append(b, `,"bucket":{"step":`...)
+		b = appendJSONFloat64(b, t.Bucket.Step)
+		b = append(b, '}')
+	}
+	b = append(b, '}')
+	return b, nil
 }
 
 func (r RawData) MarshalJSON() ([]byte, error) {

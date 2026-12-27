@@ -62,7 +62,7 @@ const DefaultSize = 20000
 // two are ever held. Cost is a map swap instead of per-entry bookkeeping, and
 // the failure mode of forgetting early is a redundant write, not a lost row.
 type Set[K comparable] struct {
-	mu   sync.Mutex
+	mu   sync.RWMutex
 	max  int
 	cur  map[K]struct{}
 	prev map[K]struct{}
@@ -105,21 +105,44 @@ func Write[T any, K comparable](s *Set[K], rows []T, key func(T) K, send func([]
 	if len(rows) == 0 {
 		return nil
 	}
-	novel := make([]T, 0, len(rows))
-	keys := make([]K, 0, len(rows))
+
+	// Steady-state fast path: ~99.7% of dimension batches contain only keys
+	// already in the live generation. Check under RLock with zero allocations
+	// and zero write-lock contention across concurrent receiver handlers.
+	s.mu.RLock()
+	allSeen := true
+	for i := range rows {
+		if _, ok := s.cur[key(rows[i])]; !ok {
+			allSeen = false
+			break
+		}
+	}
+	s.mu.RUnlock()
+	if allSeen {
+		return nil
+	}
+
+	var (
+		novel []T
+		keys  []K
+		batch map[K]struct{}
+	)
 
 	s.mu.Lock()
-	batch := make(map[K]struct{}, len(rows))
-	for _, r := range rows {
-		k := key(r)
-		if _, dup := batch[k]; dup {
-			continue
-		}
-		batch[k] = struct{}{}
+	for i := range rows {
+		k := key(rows[i])
 		if s.seen(k) {
 			continue
 		}
-		novel = append(novel, r)
+		if batch == nil {
+			batch = make(map[K]struct{}, len(rows)-i)
+			novel = make([]T, 0, len(rows)-i)
+			keys = make([]K, 0, len(rows)-i)
+		} else if _, dup := batch[k]; dup {
+			continue
+		}
+		batch[k] = struct{}{}
+		novel = append(novel, rows[i])
 		keys = append(keys, k)
 	}
 	s.mu.Unlock()

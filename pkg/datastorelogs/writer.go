@@ -39,12 +39,15 @@
 package datastorelogs
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
-	"hash/fnv"
+	"math"
+	"slices"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	datastore "github.com/hanzo-ds/go"
 	"github.com/hanzo-ds/go/lib/driver"
@@ -154,6 +157,12 @@ type Writer struct {
 	org  string
 	now  func() time.Time
 
+	logSQL         string
+	attributeSQL   string
+	keySQL         string
+	resourceKeySQL string
+	resourceSQL    string
+
 	// One sighting Set per DIMENSION table. Not one per row TYPE: log_key and
 	// log_resource_key are both keyRow, and a shared Set would let a key seen
 	// in one table suppress the same key in the other.
@@ -205,6 +214,11 @@ func NewWriter(conn datastore.Conn, opts ...Option) *Writer {
 	for _, o := range opts {
 		o(w)
 	}
+	w.logSQL = fmt.Sprintf(logSQLTmpl, w.db, telemetrylogs.LogTableName)
+	w.attributeSQL = fmt.Sprintf(attributeSQLTmpl, w.db, telemetrylogs.LogAttributeTableName)
+	w.keySQL = fmt.Sprintf(keySQLTmpl, w.db, telemetrylogs.LogKeyTableName)
+	w.resourceKeySQL = fmt.Sprintf(resourceKeySQLTmpl, w.db, telemetrylogs.LogResourceKeyTableName)
+	w.resourceSQL = fmt.Sprintf(resourceSQLTmpl, w.db, telemetrylogs.LogResourceTableName)
 	return w
 }
 
@@ -218,7 +232,7 @@ func (w *Writer) WriteLogs(ctx context.Context, batch *zaplogreceiver.LogBatch) 
 	r := buildRows(batch, orgOf(batch, w.org), now)
 	nowMilli := now.UnixMilli()
 
-	if err := send(ctx, w.conn, fmt.Sprintf(logSQLTmpl, w.db, telemetrylogs.LogTableName), r.logs,
+	if err := send(ctx, w.conn, w.logSQL, r.logs,
 		func(b driver.Batch, l logRow) error {
 			return b.Append(l.org, l.time, now, l.id, l.name, l.product, l.sessionID, l.distinctID,
 				l.url, l.path, l.attrs, l.service, l.severityText, l.severityNumber, l.body,
@@ -234,7 +248,7 @@ func (w *Writer) WriteLogs(ctx context.Context, batch *zaplogreceiver.LogBatch) 
 	if err := sightings.Write(w.seenAttrs, r.attrs,
 		func(a attrRow) bucketed[attrRow] { return bucketed[attrRow]{bucket, a} },
 		func(novel []attrRow) error {
-			return send(ctx, w.conn, fmt.Sprintf(attributeSQLTmpl, w.db, telemetrylogs.LogAttributeTableName), novel,
+			return send(ctx, w.conn, w.attributeSQL, novel,
 				func(b driver.Batch, a attrRow) error {
 					return b.Append(a.org, a.tagKey, a.tagType, a.tagDataType, a.stringValue, a.numberValue, nowMilli)
 				})
@@ -244,7 +258,7 @@ func (w *Writer) WriteLogs(ctx context.Context, batch *zaplogreceiver.LogBatch) 
 	if err := sightings.Write(w.seenKeys, r.keys,
 		func(k keyRow) bucketed[keyRow] { return bucketed[keyRow]{bucket, k} },
 		func(novel []keyRow) error {
-			return send(ctx, w.conn, fmt.Sprintf(keySQLTmpl, w.db, telemetrylogs.LogKeyTableName), novel,
+			return send(ctx, w.conn, w.keySQL, novel,
 				func(b driver.Batch, k keyRow) error {
 					return b.Append(k.org, k.name, k.datatype)
 				})
@@ -254,7 +268,7 @@ func (w *Writer) WriteLogs(ctx context.Context, batch *zaplogreceiver.LogBatch) 
 	if err := sightings.Write(w.seenResourceKeys, r.resourceKeys,
 		func(k keyRow) bucketed[keyRow] { return bucketed[keyRow]{bucket, k} },
 		func(novel []keyRow) error {
-			return send(ctx, w.conn, fmt.Sprintf(resourceKeySQLTmpl, w.db, telemetrylogs.LogResourceKeyTableName), novel,
+			return send(ctx, w.conn, w.resourceKeySQL, novel,
 				func(b driver.Batch, k keyRow) error {
 					return b.Append(k.org, k.name, k.datatype)
 				})
@@ -264,7 +278,7 @@ func (w *Writer) WriteLogs(ctx context.Context, batch *zaplogreceiver.LogBatch) 
 	if err := sightings.Write(w.seenResources, r.resources,
 		func(res resourceRow) resourceRow { return res }, // bucket is already a field
 		func(novel []resourceRow) error {
-			return send(ctx, w.conn, fmt.Sprintf(resourceSQLTmpl, w.db, telemetrylogs.LogResourceTableName), novel,
+			return send(ctx, w.conn, w.resourceSQL, novel,
 				func(b driver.Batch, res resourceRow) error {
 					return b.Append(res.org, res.fingerprint, res.labels, res.bucket)
 				})
@@ -305,27 +319,38 @@ func send[T any](ctx context.Context, conn datastore.Conn, sql string, rows []T,
 func buildRows(batch *zaplogreceiver.LogBatch, org string, now time.Time) rows {
 	resource := normalizedResource(batch)
 	service := resource["service.name"]
+	product := resource["product"]
 	fp, labels := resourceIdentity(resource)
 	fpStr := strconv.FormatUint(fp, 10)
 
-	var out rows
-	seenAttr := map[attrRow]struct{}{}
-	seenKey := map[keyRow]struct{}{}
-	seenResourceKey := map[keyRow]struct{}{}
-	seenBucket := map[int64]struct{}{}
+	nRecs := len(batch.Records)
+	out := rows{
+		logs:         make([]logRow, 0, nRecs),
+		resourceKeys: make([]keyRow, 0, len(resource)),
+		resources:    make([]resourceRow, 0, 1),
+	}
+	seenAttr := make(map[attrRow]struct{}, len(resource)+16)
+	seenKey := make(map[keyRow]struct{}, 16)
+	seenResourceKey := make(map[keyRow]struct{}, len(resource))
+	seenBucket := make(map[int64]struct{}, 2)
 
-	for k := range resource {
+	for k, v := range resource {
 		rk := keyRow{org: org, name: k, datatype: dataTypeString}
 		if _, ok := seenResourceKey[rk]; !ok {
 			seenResourceKey[rk] = struct{}{}
 			out.resourceKeys = append(out.resourceKeys, rk)
 		}
-		a := attrRow{org: org, tagKey: k, tagType: contextResource, tagDataType: dataTypeString, stringValue: resource[k]}
+		a := attrRow{org: org, tagKey: k, tagType: contextResource, tagDataType: dataTypeString, stringValue: v}
 		if _, ok := seenAttr[a]; !ok {
 			seenAttr[a] = struct{}{}
 			out.attrs = append(out.attrs, a)
 		}
 	}
+
+	var (
+		kvScratch   = make([]kvPair, 0, 16)
+		jsonScratch = make([]byte, 0, 256)
+	)
 
 	for i := range batch.Records {
 		rec := &batch.Records[i]
@@ -354,12 +379,15 @@ func buildRows(batch *zaplogreceiver.LogBatch, org string, now time.Time) rows {
 			}
 		}
 
+		var recID string
+		recID, kvScratch, jsonScratch = recordIDWithScratch(rec, service, attrs, kvScratch, jsonScratch)
+
 		out.logs = append(out.logs, logRow{
 			org:                 org,
 			time:                ts,
-			id:                  recordID(rec, service, attrs),
+			id:                  recID,
 			name:                rec.EventName,
-			product:             resource["product"],
+			product:             product,
 			sessionID:           pick(attrs, "session.id", "session_id"),
 			distinctID:          pick(attrs, "distinct.id", "distinct_id"),
 			url:                 pick(attrs, "url.full", "http.url", "url"),
@@ -385,27 +413,174 @@ func buildRows(batch *zaplogreceiver.LogBatch, org string, now time.Time) rows {
 	return out
 }
 
+const (
+	fnvOffset64 uint64 = 14695981039346656037
+	fnvPrime64  uint64 = 1099511628211
+)
+
+type kvPair struct {
+	k string
+	v string
+}
+
+func fnvWriteString(h uint64, s string) uint64 {
+	for i := 0; i < len(s); i++ {
+		h ^= uint64(s[i])
+		h *= fnvPrime64
+	}
+	return h
+}
+
+func fnvWriteBytes(h uint64, b []byte) uint64 {
+	for _, c := range b {
+		h ^= uint64(c)
+		h *= fnvPrime64
+	}
+	return h
+}
+
+func fnvWriteByte(h uint64, c byte) uint64 {
+	h ^= uint64(c)
+	h *= fnvPrime64
+	return h
+}
+
+// appendJSONString appends s formatted identically to encoding/json.Marshal
+// (HTML-escaped, invalid UTF-8 replaced with \ufffd, U+2028/U+2029 escaped).
+func appendJSONString(b []byte, s string) []byte {
+	const hex = "0123456789abcdef"
+	b = append(b, '"')
+	start := 0
+	for i := 0; i < len(s); {
+		if c := s[i]; c < utf8.RuneSelf {
+			if c >= 0x20 && c != '\\' && c != '"' && c != '<' && c != '>' && c != '&' {
+				i++
+				continue
+			}
+			if start < i {
+				b = append(b, s[start:i]...)
+			}
+			switch c {
+			case '\\', '"':
+				b = append(b, '\\', c)
+			case '\b':
+				b = append(b, '\\', 'b')
+			case '\f':
+				b = append(b, '\\', 'f')
+			case '\n':
+				b = append(b, '\\', 'n')
+			case '\r':
+				b = append(b, '\\', 'r')
+			case '\t':
+				b = append(b, '\\', 't')
+			default:
+				b = append(b, '\\', 'u', '0', '0', hex[c>>4], hex[c&0xF])
+			}
+			i++
+			start = i
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && size == 1 {
+			if start < i {
+				b = append(b, s[start:i]...)
+			}
+			b = append(b, "\xef\xbf\xbd"...)
+			i += size
+			start = i
+			continue
+		}
+		if r == '\u2028' || r == '\u2029' {
+			if start < i {
+				b = append(b, s[start:i]...)
+			}
+			b = append(b, `\u202`...)
+			b = append(b, hex[r&0xF])
+			i += size
+			start = i
+			continue
+		}
+		i += size
+	}
+	if start < len(s) {
+		b = append(b, s[start:]...)
+	}
+	b = append(b, '"')
+	return b
+}
+
+// appendJSONStringMap appends the exact byte-for-byte output of
+// encoding/json.Marshal(m) into dst without reflection.
+func appendJSONStringMap(dst []byte, m map[string]string, scratch []kvPair) ([]byte, []kvPair) {
+	if m == nil {
+		return append(dst, "null"...), scratch
+	}
+	if len(m) == 0 {
+		return append(dst, "{}"...), scratch
+	}
+	scratch = scratch[:0]
+	for k, v := range m {
+		scratch = append(scratch, kvPair{k: k, v: v})
+	}
+	if len(scratch) <= 20 {
+		for i := 1; i < len(scratch); i++ {
+			cur := scratch[i]
+			j := i - 1
+			for j >= 0 && scratch[j].k > cur.k {
+				scratch[j+1] = scratch[j]
+				j--
+			}
+			scratch[j+1] = cur
+		}
+	} else {
+		slices.SortFunc(scratch, func(a, b kvPair) int {
+			return cmp.Compare(a.k, b.k)
+		})
+	}
+	dst = append(dst, '{')
+	for i := range scratch {
+		if i > 0 {
+			dst = append(dst, ',')
+		}
+		dst = appendJSONString(dst, scratch[i].k)
+		dst = append(dst, ':')
+		dst = appendJSONString(dst, scratch[i].v)
+	}
+	dst = append(dst, '}')
+	return dst, scratch
+}
+
 // recordID is the deterministic identity of one record: FNV-1a 64 over every
 // payload field, hex-rendered. Idempotent re-ingest needs identity to be a
 // function of content, never a random draw.
 func recordID(rec *zaplogreceiver.LogRecord, service string, attrs map[string]string) string {
-	h := fnv.New64a()
-	for _, part := range []string{
-		strconv.FormatInt(rec.TimeUnixNs, 10),
-		strconv.Itoa(rec.Severity),
-		rec.SeverityText,
-		rec.Body,
-		rec.EventName,
-		rec.TraceID,
-		rec.SpanID,
-		service,
-	} {
-		h.Write([]byte(part))
-		h.Write([]byte{0xff})
-	}
-	b, _ := json.Marshal(attrs)
-	h.Write(b)
-	return strconv.FormatUint(h.Sum64(), 16)
+	id, _, _ := recordIDWithScratch(rec, service, attrs, nil, nil)
+	return id
+}
+
+func recordIDWithScratch(rec *zaplogreceiver.LogRecord, service string, attrs map[string]string, kvScratch []kvPair, jsonScratch []byte) (string, []kvPair, []byte) {
+	h := fnvOffset64
+	var numBuf [32]byte
+	h = fnvWriteBytes(h, strconv.AppendInt(numBuf[:0], rec.TimeUnixNs, 10))
+	h = fnvWriteByte(h, 0xff)
+	h = fnvWriteBytes(h, strconv.AppendInt(numBuf[:0], int64(rec.Severity), 10))
+	h = fnvWriteByte(h, 0xff)
+	h = fnvWriteString(h, rec.SeverityText)
+	h = fnvWriteByte(h, 0xff)
+	h = fnvWriteString(h, rec.Body)
+	h = fnvWriteByte(h, 0xff)
+	h = fnvWriteString(h, rec.EventName)
+	h = fnvWriteByte(h, 0xff)
+	h = fnvWriteString(h, rec.TraceID)
+	h = fnvWriteByte(h, 0xff)
+	h = fnvWriteString(h, rec.SpanID)
+	h = fnvWriteByte(h, 0xff)
+	h = fnvWriteString(h, service)
+	h = fnvWriteByte(h, 0xff)
+
+	jsonScratch, kvScratch = appendJSONStringMap(jsonScratch[:0], attrs, kvScratch)
+	h = fnvWriteBytes(h, jsonScratch)
+	return strconv.FormatUint(h, 16), kvScratch, jsonScratch
 }
 
 // normalizedResource copies the batch resource map and lifts AppName / Version
@@ -442,10 +617,34 @@ func orgOf(batch *zaplogreceiver.LogBatch, def string) string {
 // the canonical JSON of the attribute map (encoding/json sorts map keys, so it
 // is deterministic), and the fingerprint is FNV-1a 64 of exactly those bytes.
 func resourceIdentity(attrs map[string]string) (uint64, string) {
-	b, _ := json.Marshal(attrs)
-	h := fnv.New64a()
-	h.Write(b)
-	return h.Sum64(), string(b)
+	var bstack [256]byte
+	var kvstack [16]kvPair
+	b, _ := appendJSONStringMap(bstack[:0], attrs, kvstack[:0])
+	return fnvWriteBytes(fnvOffset64, b), string(b)
+}
+
+// formatJSONFloat formats a finite float64 identically to encoding/json.Marshal,
+// falling back to fmt.Sprint for NaN/Inf just like jsonScalar.
+func formatJSONFloat(f float64) string {
+	if math.IsInf(f, 0) || math.IsNaN(f) {
+		return fmt.Sprint(f)
+	}
+	var scratch [32]byte
+	abs := math.Abs(f)
+	fmtByte := byte('f')
+	if abs != 0 && (abs < 1e-6 || abs >= 1e21) {
+		fmtByte = 'e'
+	}
+	b := strconv.AppendFloat(scratch[:0], f, fmtByte, -1, 64)
+	if fmtByte == 'e' {
+		// Match encoding/json floatEncoder: strip leading zero in 2-digit exponent.
+		n := len(b)
+		if n >= 4 && b[n-4] == 'e' && (b[n-3] == '-' || b[n-3] == '+') && b[n-2] == '0' {
+			b[n-2] = b[n-1]
+			b = b[:n-1]
+		}
+	}
+	return string(b)
 }
 
 // classify types one wire attribute for the support tables: the datastore's
@@ -460,9 +659,9 @@ func classify(v any) (dataType, stringValue string, numberValue float64) {
 	case bool:
 		return dataTypeBool, strconv.FormatBool(t), 0
 	case float64:
-		return dataTypeFloat64, jsonScalar(t), t
+		return dataTypeFloat64, formatJSONFloat(t), t
 	case float32:
-		return dataTypeFloat64, jsonScalar(float64(t)), float64(t)
+		return dataTypeFloat64, formatJSONFloat(float64(t)), float64(t)
 	case int:
 		return dataTypeFloat64, strconv.Itoa(t), float64(t)
 	case int64:

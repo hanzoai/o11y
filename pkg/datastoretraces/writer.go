@@ -34,13 +34,16 @@
 package datastoretraces
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
-	"hash/fnv"
+	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	datastore "github.com/hanzo-ds/go"
 	"github.com/hanzo-ds/go/lib/driver"
@@ -203,6 +206,13 @@ type Writer struct {
 	org  string
 	now  func() time.Time
 
+	spanSQL      string
+	attributeSQL string
+	keySQL       string
+	resourceSQL  string
+	operationSQL string
+	traceSQL     string
+
 	// One sighting Set per DIMENSION table, suppressing the repeats that make
 	// up almost all dimension traffic. See pkg/sightings.
 	//
@@ -265,6 +275,12 @@ func NewWriter(conn datastore.Conn, opts ...Option) *Writer {
 	for _, o := range opts {
 		o(w)
 	}
+	w.spanSQL = fmt.Sprintf(spanSQLTmpl, w.db, telemetrytraces.SpanTableName)
+	w.attributeSQL = fmt.Sprintf(attributeSQLTmpl, w.db, telemetrytraces.SpanAttributeTableName)
+	w.keySQL = fmt.Sprintf(keySQLTmpl, w.db, telemetrytraces.SpanKeyTableName)
+	w.resourceSQL = fmt.Sprintf(resourceSQLTmpl, w.db, telemetrytraces.SpanResourceTableName)
+	w.operationSQL = fmt.Sprintf(operationSQLTmpl, w.db, telemetrytraces.OperationTableName)
+	w.traceSQL = fmt.Sprintf(traceSQLTmpl, w.db, telemetrytraces.TraceTableName)
 	return w
 }
 
@@ -278,7 +294,7 @@ func (w *Writer) WriteSpans(ctx context.Context, batch *zapreceiver.SpanBatch) e
 	r := buildRows(batch, orgOf(batch, w.org), now)
 	nowMilli := now.UnixMilli()
 
-	if err := send(ctx, w.conn, fmt.Sprintf(spanSQLTmpl, w.db, telemetrytraces.SpanTableName), r.spans,
+	if err := send(ctx, w.conn, w.spanSQL, r.spans,
 		func(b driver.Batch, s spanRow) error {
 			// No ingested_at: the server's DEFAULT now64(3) sets it. See the
 			// template's comment — that column is the version, the partition key
@@ -296,7 +312,7 @@ func (w *Writer) WriteSpans(ctx context.Context, batch *zapreceiver.SpanBatch) e
 	if err := sightings.Write(w.seenAttrs, r.attrs,
 		func(a attrRow) bucketed[attrRow] { return bucketed[attrRow]{bucket, a} },
 		func(novel []attrRow) error {
-			return send(ctx, w.conn, fmt.Sprintf(attributeSQLTmpl, w.db, telemetrytraces.SpanAttributeTableName), novel,
+			return send(ctx, w.conn, w.attributeSQL, novel,
 				func(b driver.Batch, a attrRow) error {
 					return b.Append(a.org, a.tagKey, a.tagType, a.tagDataType, a.stringValue, a.numberValue, nowMilli)
 				})
@@ -306,7 +322,7 @@ func (w *Writer) WriteSpans(ctx context.Context, batch *zapreceiver.SpanBatch) e
 	if err := sightings.Write(w.seenKeys, r.keys,
 		func(k keyRow) bucketed[keyRow] { return bucketed[keyRow]{bucket, k} },
 		func(novel []keyRow) error {
-			return send(ctx, w.conn, fmt.Sprintf(keySQLTmpl, w.db, telemetrytraces.SpanKeyTableName), novel,
+			return send(ctx, w.conn, w.keySQL, novel,
 				func(b driver.Batch, k keyRow) error {
 					return b.Append(k.org, k.tagKey, k.tagType, k.dataType, false, nowMilli)
 				})
@@ -316,7 +332,7 @@ func (w *Writer) WriteSpans(ctx context.Context, batch *zapreceiver.SpanBatch) e
 	if err := sightings.Write(w.seenResources, r.resources,
 		func(res resourceRow) resourceRow { return res }, // bucket is already a field
 		func(novel []resourceRow) error {
-			return send(ctx, w.conn, fmt.Sprintf(resourceSQLTmpl, w.db, telemetrytraces.SpanResourceTableName), novel,
+			return send(ctx, w.conn, w.resourceSQL, novel,
 				func(b driver.Batch, res resourceRow) error {
 					return b.Append(res.org, res.bucket, res.fingerprint, res.labels)
 				})
@@ -328,14 +344,14 @@ func (w *Writer) WriteSpans(ctx context.Context, batch *zapreceiver.SpanBatch) e
 			return bucketed[operationIdentity]{bucket, operationIdentity{o.org, o.service, o.name}}
 		},
 		func(novel []operationRow) error {
-			return send(ctx, w.conn, fmt.Sprintf(operationSQLTmpl, w.db, telemetrytraces.OperationTableName), novel,
+			return send(ctx, w.conn, w.operationSQL, novel,
 				func(b driver.Batch, o operationRow) error {
 					return b.Append(o.org, o.service, o.name, o.time)
 				})
 		}); err != nil {
 		return fmt.Errorf("datastoretraces: write operation: %w", err)
 	}
-	if err := send(ctx, w.conn, fmt.Sprintf(traceSQLTmpl, w.db, telemetrytraces.TraceTableName), r.traces,
+	if err := send(ctx, w.conn, w.traceSQL, r.traces,
 		func(b driver.Batch, t traceRow) error {
 			return b.Append(t.org, t.traceID, t.start, t.end, t.numSpans)
 		}); err != nil {
@@ -375,15 +391,20 @@ func send[T any](ctx context.Context, conn datastore.Conn, sql string, rows []T,
 func buildRows(batch *zapreceiver.SpanBatch, org string, now time.Time) rows {
 	resource := normalizedResource(batch)
 	service := resource["service.name"]
+	product := resource["product"]
 	fp, labels := resourceIdentity(resource)
 	fpStr := strconv.FormatUint(fp, 10)
 
-	var out rows
-	seenAttr := map[attrRow]struct{}{}
-	seenKey := map[keyRow]struct{}{}
-	seenBucket := map[int64]struct{}{}
-	ops := map[[2]string]time.Time{}
-	traces := map[string]*traceRow{}
+	nSpans := len(batch.Spans)
+	out := rows{
+		spans:     make([]spanRow, 0, nSpans),
+		resources: make([]resourceRow, 0, 1),
+	}
+	seenAttr := make(map[attrRow]struct{}, len(resource)+16)
+	seenKey := make(map[keyRow]struct{}, len(resource)+16)
+	seenBucket := make(map[int64]struct{}, 2)
+	ops := make(map[[2]string]time.Time, 16)
+	traceIdx := make(map[string]int, nSpans/2+1)
 
 	sight := func(fieldContext string, attrs map[string]string, key string, v any) string {
 		dataType, stringValue, numberValue := classify(v)
@@ -422,7 +443,14 @@ func buildRows(batch *zapreceiver.SpanBatch, org string, now time.Time) rows {
 			duration = uint64(d.Nanoseconds())
 		}
 
-		attrs := make(map[string]string, len(s.Attributes)+1)
+		extraAttrs := 0
+		if len(s.Events) > 0 {
+			extraAttrs++
+		}
+		if s.StatusMsg != "" {
+			extraAttrs++
+		}
+		attrs := make(map[string]string, len(s.Attributes)+extraAttrs)
 		for k, v := range s.Attributes {
 			sight(contextTag, attrs, k, v)
 		}
@@ -446,7 +474,7 @@ func buildRows(batch *zapreceiver.SpanBatch, org string, now time.Time) rows {
 			id:                  id,
 			name:                s.Name,
 			kind:                normEnum(s.Kind, "span_kind_"),
-			product:             resource["product"],
+			product:             product,
 			sessionID:           pick(attrs, "session.id", "session_id"),
 			distinctID:          pick(attrs, "distinct.id", "distinct_id"),
 			url:                 pick(attrs, "url.full", "http.url", "url"),
@@ -473,7 +501,8 @@ func buildRows(batch *zapreceiver.SpanBatch, org string, now time.Time) rows {
 			ops[opKey] = start
 		}
 
-		if t, ok := traces[s.TraceID]; ok {
+		if idx, ok := traceIdx[s.TraceID]; ok {
+			t := &out.traces[idx]
 			if start.Before(t.start) {
 				t.start = start
 			}
@@ -482,15 +511,14 @@ func buildRows(batch *zapreceiver.SpanBatch, org string, now time.Time) rows {
 			}
 			t.numSpans++
 		} else {
-			traces[s.TraceID] = &traceRow{org: org, traceID: s.TraceID, start: start, end: end, numSpans: 1}
+			traceIdx[s.TraceID] = len(out.traces)
+			out.traces = append(out.traces, traceRow{org: org, traceID: s.TraceID, start: start, end: end, numSpans: 1})
 		}
 	}
 
+	out.operations = make([]operationRow, 0, len(ops))
 	for k, t := range ops {
 		out.operations = append(out.operations, operationRow{org: org, service: k[0], name: k[1], time: t})
-	}
-	for _, t := range traces {
-		out.traces = append(out.traces, *t)
 	}
 	return out
 }
@@ -525,6 +553,139 @@ func orgOf(batch *zapreceiver.SpanBatch, def string) string {
 	return def
 }
 
+const (
+	fnvOffset64 uint64 = 14695981039346656037
+	fnvPrime64  uint64 = 1099511628211
+)
+
+type kvPair struct {
+	k string
+	v string
+}
+
+func fnvWriteString(h uint64, s string) uint64 {
+	for i := 0; i < len(s); i++ {
+		h ^= uint64(s[i])
+		h *= fnvPrime64
+	}
+	return h
+}
+
+func fnvWriteBytes(h uint64, b []byte) uint64 {
+	for _, c := range b {
+		h ^= uint64(c)
+		h *= fnvPrime64
+	}
+	return h
+}
+
+func fnvWriteByte(h uint64, c byte) uint64 {
+	h ^= uint64(c)
+	h *= fnvPrime64
+	return h
+}
+
+func appendJSONString(b []byte, s string) []byte {
+	const hex = "0123456789abcdef"
+	b = append(b, '"')
+	start := 0
+	for i := 0; i < len(s); {
+		if c := s[i]; c < utf8.RuneSelf {
+			if c >= 0x20 && c != '\\' && c != '"' && c != '<' && c != '>' && c != '&' {
+				i++
+				continue
+			}
+			if start < i {
+				b = append(b, s[start:i]...)
+			}
+			switch c {
+			case '\\', '"':
+				b = append(b, '\\', c)
+			case '\b':
+				b = append(b, '\\', 'b')
+			case '\f':
+				b = append(b, '\\', 'f')
+			case '\n':
+				b = append(b, '\\', 'n')
+			case '\r':
+				b = append(b, '\\', 'r')
+			case '\t':
+				b = append(b, '\\', 't')
+			default:
+				b = append(b, '\\', 'u', '0', '0', hex[c>>4], hex[c&0xF])
+			}
+			i++
+			start = i
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && size == 1 {
+			if start < i {
+				b = append(b, s[start:i]...)
+			}
+			b = append(b, "\xef\xbf\xbd"...)
+			i += size
+			start = i
+			continue
+		}
+		if r == '\u2028' || r == '\u2029' {
+			if start < i {
+				b = append(b, s[start:i]...)
+			}
+			b = append(b, `\u202`...)
+			b = append(b, hex[r&0xF])
+			i += size
+			start = i
+			continue
+		}
+		i += size
+	}
+	if start < len(s) {
+		b = append(b, s[start:]...)
+	}
+	b = append(b, '"')
+	return b
+}
+
+func appendJSONStringMap(dst []byte, m map[string]string, scratch []kvPair) ([]byte, []kvPair) {
+	if m == nil {
+		return append(dst, "null"...), scratch
+	}
+	if len(m) == 0 {
+		return append(dst, "{}"...), scratch
+	}
+	scratch = scratch[:0]
+	for k, v := range m {
+		scratch = append(scratch, kvPair{k: k, v: v})
+	}
+	if len(scratch) <= 20 {
+		for i := 1; i < len(scratch); i++ {
+			cur := scratch[i]
+			j := i - 1
+			for j >= 0 && scratch[j].k > cur.k {
+				scratch[j+1] = scratch[j]
+				j--
+			}
+			scratch[j+1] = cur
+		}
+	} else {
+		slices.SortFunc(scratch, func(a, b kvPair) int {
+			return cmp.Compare(a.k, b.k)
+		})
+	}
+	dst = append(dst, '{')
+	for i := range scratch {
+		if i > 0 {
+			dst = append(dst, ',')
+		}
+		dst = appendJSONString(dst, scratch[i].k)
+		dst = append(dst, ':')
+		dst = appendJSONString(dst, scratch[i].v)
+	}
+	dst = append(dst, '}')
+	return dst, scratch
+}
+
 // resourceIdentity is the resource → (fingerprint, labels) value: labels is
 // the canonical JSON of the attribute map (encoding/json sorts map keys, so it
 // is deterministic), and the fingerprint is FNV-1a 64 of exactly those bytes.
@@ -533,28 +694,52 @@ func orgOf(batch *zapreceiver.SpanBatch, def string) string {
 // event.log resource column — one scheme, string and numeric forms
 // interchangeable via toUInt64/toString.
 func resourceIdentity(attrs map[string]string) (uint64, string) {
-	b, _ := json.Marshal(attrs)
-	h := fnv.New64a()
-	h.Write(b)
-	return h.Sum64(), string(b)
+	var bstack [256]byte
+	var kvstack [16]kvPair
+	b, _ := appendJSONStringMap(bstack[:0], attrs, kvstack[:0])
+	return fnvWriteBytes(fnvOffset64, b), string(b)
 }
 
 // contentID is the deterministic fallback identity for a span without a
 // span_id: idempotent re-ingest needs identity to be a function of content,
 // never a random draw.
 func contentID(parts ...any) string {
-	h := fnv.New64a()
+	h := fnvOffset64
+	var bstack [256]byte
+	var kvstack [16]kvPair
 	for _, p := range parts {
 		switch t := p.(type) {
 		case string:
-			h.Write([]byte(t))
+			h = fnvWriteString(h, t)
 		case map[string]string:
-			b, _ := json.Marshal(t)
-			h.Write(b)
+			var b []byte
+			b, _ = appendJSONStringMap(bstack[:0], t, kvstack[:0])
+			h = fnvWriteBytes(h, b)
 		}
-		h.Write([]byte{0xff})
+		h = fnvWriteByte(h, 0xff)
 	}
-	return strconv.FormatUint(h.Sum64(), 16)
+	return strconv.FormatUint(h, 16)
+}
+
+func formatJSONFloat(f float64) string {
+	if math.IsInf(f, 0) || math.IsNaN(f) {
+		return fmt.Sprint(f)
+	}
+	var scratch [32]byte
+	abs := math.Abs(f)
+	fmtByte := byte('f')
+	if abs != 0 && (abs < 1e-6 || abs >= 1e21) {
+		fmtByte = 'e'
+	}
+	b := strconv.AppendFloat(scratch[:0], f, fmtByte, -1, 64)
+	if fmtByte == 'e' {
+		n := len(b)
+		if n >= 4 && b[n-4] == 'e' && (b[n-3] == '-' || b[n-3] == '+') && b[n-2] == '0' {
+			b[n-2] = b[n-1]
+			b = b[:n-1]
+		}
+	}
+	return string(b)
 }
 
 // classify types one wire attribute for the support tables: the datastore's
@@ -569,9 +754,9 @@ func classify(v any) (dataType, stringValue string, numberValue float64) {
 	case bool:
 		return dataTypeBool, strconv.FormatBool(t), 0
 	case float64:
-		return dataTypeFloat64, jsonScalar(t), t
+		return dataTypeFloat64, formatJSONFloat(t), t
 	case float32:
-		return dataTypeFloat64, jsonScalar(float64(t)), float64(t)
+		return dataTypeFloat64, formatJSONFloat(float64(t)), float64(t)
 	case int:
 		return dataTypeFloat64, strconv.Itoa(t), float64(t)
 	case int64:
@@ -609,6 +794,38 @@ func pick(attrs map[string]string, keys ...string) string {
 // ("server" and "SPAN_KIND_SERVER") land as the envelope's lowercase form;
 // the unset markers collapse to the column default.
 func normEnum(v, prefix string) string {
+	switch v {
+	case "", "unspecified", "unset", "SPAN_KIND_UNSPECIFIED", "STATUS_CODE_UNSET":
+		return ""
+	case "server", "SPAN_KIND_SERVER":
+		if prefix == "span_kind_" {
+			return "server"
+		}
+	case "client", "SPAN_KIND_CLIENT":
+		if prefix == "span_kind_" {
+			return "client"
+		}
+	case "internal", "SPAN_KIND_INTERNAL":
+		if prefix == "span_kind_" {
+			return "internal"
+		}
+	case "producer", "SPAN_KIND_PRODUCER":
+		if prefix == "span_kind_" {
+			return "producer"
+		}
+	case "consumer", "SPAN_KIND_CONSUMER":
+		if prefix == "span_kind_" {
+			return "consumer"
+		}
+	case "ok", "STATUS_CODE_OK":
+		if prefix == "status_code_" {
+			return "ok"
+		}
+	case "error", "STATUS_CODE_ERROR":
+		if prefix == "status_code_" {
+			return "error"
+		}
+	}
 	v = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(v)), prefix)
 	if v == "unspecified" || v == "unset" {
 		return ""

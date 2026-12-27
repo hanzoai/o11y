@@ -2,14 +2,16 @@ package querybuildertypesv5
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
+	"maps"
 	"math"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
-
-	"slices"
 
 	"github.com/hanzoai/govaluate"
 	"hanzo.ai/o11y/pkg/errors"
@@ -94,7 +96,7 @@ func (f QueryBuilderFormula) Validate() error {
 	}
 
 	// Validate expression is parseable
-	if _, err := govaluate.NewEvaluableExpressionWithFunctions(f.Expression, EvalFuncs()); err != nil {
+	if _, err := govaluate.NewEvaluableExpressionWithFunctions(f.Expression, defaultEvalFuncs); err != nil {
 		return errors.NewInvalidInputf(
 			errors.CodeInvalidInput,
 			"failed to parse expression for formula query %q: %s",
@@ -131,15 +133,27 @@ type aggregationRef struct {
 	Alias     *string // Alias-based reference (e.g., A.my_alias)
 }
 
+type seriesEntry struct {
+	series     *TimeSeries
+	values     []*TimeSeriesValue // strictly ascending unique timestamps
+	key        string             // canonical label key from GetUniqueSeriesKey
+	labelCount int
+	order      int
+}
+
+type varSeriesIndex struct {
+	entries     []*seriesEntry
+	exact       map[string]*seriesEntry
+	minLen      int
+	maxLen      int
+	uniformKeys bool
+	commonKeys  []string // sorted unique label key names when uniformKeys is true
+}
+
 // seriesLookup provides lookup for series data.
 type seriesLookup struct {
-	// seriesKey -> timestamp -> value
-	data map[string]map[int64]float64
-	// seriesKey -> original series for metadata preservation
-	seriesMetadata map[string]*TimeSeries
-	// maps a variable to its series keys, letting evaluation iterate a single
-	// variable's series directly.
-	variableToSeriesKeys map[string][]string
+	varIndex   map[string]*varSeriesIndex
+	allEntries []*seriesEntry
 }
 
 // FormulaEvaluator handles formula evaluation b/w time series from different aggregations
@@ -167,71 +181,67 @@ type FormulaEvaluator struct {
 	variables []string
 	// canDefaultZero is a map of variables that can be defaulted to zero
 	// when a value is not present for a variable at a timestamp
-	//
-	// Why is this needed?
-	// If you are counting things, and use a expression like A/B, the non-existent
-	// values can be defaulted to zero.
-	// Let's take an example of error rate, say, the expression is A/B, and B represents
-	// total requests, and A represents error requests. If for a timestamp t1, value for
-	// A is not present, i.e there are no error requests for interval t1, then the error rate
-	// is effectively 0. It's different to not show any value for that timestamp vs showing a value of 0.
-	// for cases where we can deterministically say non-existent values are safe to be defaulted to 0,
-	// we can set canDefaultZero to true
-	canDefaultZero map[string]bool
+	canDefaultZero      map[string]bool
+	canDefaultZeroSlice []bool
 
-	// Parsed aggregation references from variables
-	// As a part of the new query builder, we allow more than one aggregation in the same query
-	// for logs and traces. This introduces a new concept of aggregation references.
-	// For example, let's a query A has two aggregations `count()`, `sum(quantity)`.
-	// In this case, there are two aggregations, each with their own series.
-	// When they are referenced in the formula, they either need to be index referenced
-	// or alias referenced.
-	// For example, if the A has two aggregations, `count`, `sum(quantity)`,
-	// the A.0 references to series from the first aggregation, and A.1 references to series from the second aggregation.
-	// However, if the A has two aggregations with aliases, `count as cnt`, `sum(quantity) as total`,
-	// then they can also be referenced as `A.cnt` and `A.total`
-	// this is a map of variable name to aggregation reference
+	// aggRefs maps variable name to parsed aggregation reference.
 	aggRefs map[string]aggregationRef
 
-	timestampPool sync.Pool
-	valuesPool    sync.Pool
+	// fastProg is a zero-allocation compiled float64 RPN evaluator for standard
+	// arithmetic + math-function expressions; nil falls back to expression.Evaluate.
+	fastProg *fastFormulaProg
+
+	valuesPool sync.Pool
 }
 
 // NewFormulaEvaluator creates a formula evaluator.
 func NewFormulaEvaluator(expressionStr string, canDefaultZero map[string]bool) (*FormulaEvaluator, error) {
-	functions := EvalFuncs()
-	expression, err := govaluate.NewEvaluableExpressionWithFunctions(expressionStr, functions)
+	expression, err := govaluate.NewEvaluableExpressionWithFunctions(expressionStr, defaultEvalFuncs)
 	if err != nil {
 		return nil, errors.NewInvalidInputf(errors.CodeInvalidInput, "failed to parse expression")
 	}
 
 	// Normalize canDefaultZero keys to match variable casing from expression
-	normalizedCanDefaultZero := make(map[string]bool)
-	vars := expression.Vars()
-	for _, variable := range vars {
+	// and deduplicate repeated variables (govaluate.Vars returns one entry per occurrence).
+	rawVars := expression.Vars()
+	vars := make([]string, 0, len(rawVars))
+	seenVar := make(map[string]struct{}, len(rawVars))
+	for _, variable := range rawVars {
+		if _, dup := seenVar[variable]; dup {
+			continue
+		}
+		seenVar[variable] = struct{}{}
+		vars = append(vars, variable)
+	}
+	normalizedCanDefaultZero := make(map[string]bool, len(vars))
+	canDefaultZeroSlice := make([]bool, len(vars))
+	for i, variable := range vars {
 		// If exact match exists, use it
 		if val, ok := canDefaultZero[variable]; ok {
 			normalizedCanDefaultZero[variable] = val
+			canDefaultZeroSlice[i] = val
 			continue
 		}
 		// Otherwise try case-insensitive lookup
 		for k, v := range canDefaultZero {
 			if strings.EqualFold(k, variable) {
 				normalizedCanDefaultZero[variable] = v
+				canDefaultZeroSlice[i] = v
 				break
 			}
 		}
 	}
 
 	evaluator := &FormulaEvaluator{
-		expression:     expression,
-		variables:      vars,
-		canDefaultZero: normalizedCanDefaultZero,
-		aggRefs:        make(map[string]aggregationRef),
+		expression:          expression,
+		variables:           vars,
+		canDefaultZero:      normalizedCanDefaultZero,
+		canDefaultZeroSlice: canDefaultZeroSlice,
+		aggRefs:             make(map[string]aggregationRef, len(vars)),
+		fastProg:            compileFastFormula(expressionStr, vars),
 	}
 
 	// Parse aggregation references from variables
-	// for each variable, parse the reference and store it in the aggRefs map
 	for _, variable := range evaluator.variables {
 		aggRef, err := parseAggregationReference(variable)
 		if err != nil {
@@ -240,11 +250,6 @@ func NewFormulaEvaluator(expressionStr string, canDefaultZero map[string]bool) (
 		evaluator.aggRefs[variable] = aggRef
 	}
 
-	// 1k timestamps is very generous, we don't expect to have more than 300
-	evaluator.timestampPool.New = func() any {
-		s := make([]int64, 0, 1000)
-		return &s
-	}
 	evaluator.valuesPool.New = func() any {
 		return make(map[string]any, len(evaluator.variables))
 	}
@@ -295,67 +300,147 @@ func (fe *FormulaEvaluator) EvaluateFormula(timeSeriesData map[string]*TimeSerie
 
 	// Find all unique label combinations across referenced series
 	uniqueLabelSets := fe.findUniqueLabelSets(lookup)
+	nSets := len(uniqueLabelSets)
+	if nSets == 0 {
+		return make([]*TimeSeries, 0), nil
+	}
 
-	// Work per label-set is cheap  enough that spawning a goroutine per item
-	// costs more in scheduler signaling  than it saves in parallelism.
+	// Small inputs run inline to avoid goroutine/channel setup overhead.
+	if nSets < 64 {
+		resultSeries := make([]*TimeSeries, 0, nSets)
+		for _, labels := range uniqueLabelSets {
+			if series := fe.evaluateForLabelSet(labels, lookup); series != nil && len(series.Values) > 0 {
+				resultSeries = append(resultSeries, series)
+			}
+		}
+		return resultSeries, nil
+	}
+
+	// Static chunk partitioning across 4 workers avoids per-item channel lock traffic.
 	const numWorkers = 4
-	workCh := make(chan []*Label, len(uniqueLabelSets))
-	resultChan := make(chan *TimeSeries, len(uniqueLabelSets))
+	results := make([]*TimeSeries, nSets)
+	chunk := (nSets + numWorkers - 1) / numWorkers
 
 	var wg sync.WaitGroup
 	wg.Add(numWorkers)
-	for range numWorkers {
-		go func() {
+	for w := 0; w < numWorkers; w++ {
+		start := w * chunk
+		end := start + chunk
+		if end > nSets {
+			end = nSets
+		}
+		go func(lo, hi int) {
 			defer wg.Done()
-			for labels := range workCh {
-				series := fe.evaluateForLabelSet(labels, lookup)
+			for i := lo; i < hi; i++ {
+				series := fe.evaluateForLabelSet(uniqueLabelSets[i], lookup)
 				if series != nil && len(series.Values) > 0 {
-					resultChan <- series
+					results[i] = series
 				}
 			}
-		}()
+		}(start, end)
 	}
-
-	for _, labelSet := range uniqueLabelSets {
-		workCh <- labelSet
-	}
-	close(workCh)
-
 	wg.Wait()
-	close(resultChan)
 
-	resultSeries := make([]*TimeSeries, 0, len(uniqueLabelSets))
-	for series := range resultChan {
-		resultSeries = append(resultSeries, series)
+	resultSeries := make([]*TimeSeries, 0, nSets)
+	for _, series := range results {
+		if series != nil {
+			resultSeries = append(resultSeries, series)
+		}
+	}
+	return resultSeries, nil
+}
+
+// normalizeSeriesValues returns a slice with strictly ascending unique timestamps
+// (last value wins on duplicate timestamp, matching map overwrite semantics).
+// When the input is already strictly ascending, it is returned directly with zero allocations.
+func normalizeSeriesValues(vals []*TimeSeriesValue) []*TimeSeriesValue {
+	n := len(vals)
+	if n <= 1 {
+		return vals
+	}
+	strictlyAsc := true
+	for i := 1; i < n; i++ {
+		if vals[i].Timestamp <= vals[i-1].Timestamp {
+			strictlyAsc = false
+			break
+		}
+	}
+	if strictlyAsc {
+		return vals
 	}
 
-	return resultSeries, nil
+	cp := make([]*TimeSeriesValue, n)
+	copy(cp, vals)
+	slices.SortStableFunc(cp, func(a, b *TimeSeriesValue) int {
+		return cmp.Compare(a.Timestamp, b.Timestamp)
+	})
+	// Keep the last value for each duplicate timestamp.
+	out := cp[:0]
+	for i := 0; i < n; i++ {
+		if i+1 < n && cp[i].Timestamp == cp[i+1].Timestamp {
+			continue
+		}
+		out = append(out, cp[i])
+	}
+	return out
+}
+
+func sortedUniqueLabelNames(labels []*Label) []string {
+	n := len(labels)
+	if n == 0 {
+		return nil
+	}
+	names := make([]string, n)
+	for i, l := range labels {
+		names[i] = l.Key.Name
+	}
+	slices.Sort(names)
+	// Dedup in place.
+	w := 1
+	for i := 1; i < n; i++ {
+		if names[i] != names[w-1] {
+			names[w] = names[i]
+			w++
+		}
+	}
+	return names[:w]
+}
+
+func labelsMatchKeyNames(labels []*Label, sortedNames []string) bool {
+	if len(labels) < len(sortedNames) {
+		return false
+	}
+	// Fast path when counts match (no duplicate keys in labels).
+	if len(labels) == len(sortedNames) {
+		for _, l := range labels {
+			if _, ok := slices.BinarySearch(sortedNames, l.Key.Name); !ok {
+				return false
+			}
+		}
+		// Ensure all distinct when len > 1.
+		if len(labels) <= 1 {
+			return true
+		}
+		if len(labels) == 2 {
+			return labels[0].Key.Name != labels[1].Key.Name
+		}
+		names := sortedUniqueLabelNames(labels)
+		return len(names) == len(sortedNames)
+	}
+	names := sortedUniqueLabelNames(labels)
+	return slices.Equal(names, sortedNames)
 }
 
 // buildSeriesLookup creates lookup structure for all referenced aggregations.
 func (fe *FormulaEvaluator) buildSeriesLookup(timeSeriesData map[string]*TimeSeriesData) *seriesLookup {
 	lookup := &seriesLookup{
-		// data is a map of series key to timestamp to value
-		// series key is a unique identifier for a series
-		// timestamp is the timestamp of the value
-		// value is the value of the series at the timestamp
-		data: make(map[string]map[int64]float64),
-		// seriesMetadata is a map of series key to series metadata
-		// series metadata is the metadata of the series
-		// this is used to preserve the original label structure and metadata
-		// when the series is returned to the caller
-		// It's also used for finding matching series for a variable
-		seriesMetadata: make(map[string]*TimeSeries),
-
-		variableToSeriesKeys: make(map[string][]string),
+		varIndex: make(map[string]*varSeriesIndex, len(fe.aggRefs)),
 	}
 
+	totalSeries := 0
 	for variable, aggRef := range fe.aggRefs {
-		// We are only interested in the time series data for the queries that are
-		// involved in the formula expression.
 		data, exists := timeSeriesData[aggRef.QueryName]
 		if !exists {
-			// try case-insensitive lookup
 			for k, v := range timeSeriesData {
 				if strings.EqualFold(k, aggRef.QueryName) {
 					data = v
@@ -364,17 +449,10 @@ func (fe *FormulaEvaluator) buildSeriesLookup(timeSeriesData map[string]*TimeSer
 				}
 			}
 		}
-		if !exists {
+		if !exists || data == nil {
 			continue
 		}
 
-		// Find the specific aggregation bucket
-		// Now, that we have the data for the query, we look for the specific aggregation bucket
-		// referenced in the formula expression.
-		// For example, if the formula expression is `B.2`, the above `data` would be the
-		// time series data for the query B.
-		// The following code will find the aggregation at the index 2
-		// so we can build the series key -> timestamp -> value map for the expr evaluation
 		var targetBucket *AggregationBucket
 		for _, bucket := range data.Aggregations {
 			if aggRef.Index != nil && bucket.Index == *aggRef.Index {
@@ -386,114 +464,175 @@ func (fe *FormulaEvaluator) buildSeriesLookup(timeSeriesData map[string]*TimeSer
 				break
 			}
 		}
-
 		if targetBucket == nil {
 			continue
 		}
 
-		// Process all series in the target bucket
-		for seriesIdx, series := range targetBucket.Series {
-			seriesKey := fe.buildSeriesKey(variable, seriesIdx, series.Labels)
+		n := len(targetBucket.Series)
+		totalSeries += n
+		vi := &varSeriesIndex{
+			entries:     make([]*seriesEntry, 0, n),
+			exact:       make(map[string]*seriesEntry, n),
+			minLen:      math.MaxInt,
+			maxLen:      -1,
+			uniformKeys: true,
+		}
+		backing := make([]seriesEntry, n)
 
-			// Initialize timestamp map
-			if _, exists := lookup.data[seriesKey]; !exists {
-				lookup.data[seriesKey] = make(map[int64]float64, len(series.Values))
-				lookup.seriesMetadata[seriesKey] = series
-				lookup.variableToSeriesKeys[variable] = append(lookup.variableToSeriesKeys[variable], seriesKey)
+		for idx, series := range targetBucket.Series {
+			key := GetUniqueSeriesKey(series.Labels)
+			lCount := len(series.Labels)
+			e := &backing[idx]
+			e.series = series
+			e.values = normalizeSeriesValues(series.Values)
+			e.key = key
+			e.labelCount = lCount
+			e.order = idx
+
+			vi.entries = append(vi.entries, e)
+			if _, ok := vi.exact[key]; !ok {
+				vi.exact[key] = e
 			}
-
-			// Store all timestamp-value pairs
-			for _, value := range series.Values {
-				lookup.data[seriesKey][value.Timestamp] = value.Value
+			if lCount < vi.minLen {
+				vi.minLen = lCount
+			}
+			if lCount > vi.maxLen {
+				vi.maxLen = lCount
+			}
+			if vi.uniformKeys {
+				if idx == 0 {
+					vi.commonKeys = sortedUniqueLabelNames(series.Labels)
+				} else if !labelsMatchKeyNames(series.Labels, vi.commonKeys) {
+					vi.uniformKeys = false
+					vi.commonKeys = nil
+				}
 			}
 		}
+		if n == 0 {
+			vi.minLen = 0
+			vi.maxLen = 0
+		}
+		lookup.varIndex[variable] = vi
 	}
 
+	lookup.allEntries = make([]*seriesEntry, 0, totalSeries)
+	for _, vi := range lookup.varIndex {
+		lookup.allEntries = append(lookup.allEntries, vi.entries...)
+	}
 	return lookup
 }
 
-// buildSeriesKey creates a unique key for a series within a specific aggregation.
-func (fe *FormulaEvaluator) buildSeriesKey(variable string, seriesIndex int, labels []*Label) string {
-	// Create a deterministic key that includes variable and label information
-	// Why is variable name needed?
-	// Because we need to maintain if a certain series belongs to a query.
-	// The variable name here is the name of the query.
-	// Why is series index needed?
-	// Since we support multiple aggregations in the same query, we need to
-	// make use the series index to differentiate between series from different aggregations.
-
-	// Perhaps, we can reduce the allocations here and use the hash of the variable and series index
-	// to create a unique key.
-	// However, the number of labels and series from query result should be small,
-	// and not be a bottleneck.
-	// So, we can keep it simple for now.
-	var keyParts []string
-	keyParts = append(keyParts, variable)
-	keyParts = append(keyParts, strconv.Itoa(seriesIndex))
-
-	// Sort labels by key name for consistent ordering
-	sortedLabels := make([]*Label, len(labels))
-	copy(sortedLabels, labels)
-	slices.SortFunc(sortedLabels, func(i, j *Label) int {
-		if i.Key.Name < j.Key.Name {
-			return -1
-		}
-		if i.Key.Name > j.Key.Name {
-			return 1
-		}
-		return 0
-	})
-
-	for _, label := range sortedLabels {
-		keyParts = append(keyParts, fmt.Sprintf("%s=%v", label.Key.Name, label.Value))
-	}
-
-	return strings.Join(keyParts, "|")
-}
-
-// perhaps this could be named better. The job of this function is to find all unique and supersets
-// of label sets from the series metadata.
-// For example, if the series metadata has the following label sets:
-// [{"service": "frontend", "operation": "GET /api"}, {"service": "frontend"}]
-// then the function should return the following label sets:
-// [{"service": "frontend", "operation": "GET /api"}]
-// Why? because `{"service": "frontend"}` is a subset of `{"service": "frontend", "operation": "GET /api"}`
-// The result of any expression that uses the series with `{"service": "frontend", "operation": "GET /api"}`
-// and `{"service": "frontend"}` would be the series with `{"service": "frontend", "operation": "GET /api"}`
-// So, we create a set of labels sets that can be termed as candidates for the final result.
+// findUniqueLabelSets finds all unique maximal label sets from the series metadata.
 func (fe *FormulaEvaluator) findUniqueLabelSets(lookup *seriesLookup) [][]*Label {
-	var allLabelSets [][]*Label
-
-	// Collect all label sets from series metadata
-	for _, series := range lookup.seriesMetadata {
-		allLabelSets = append(allLabelSets, series.Labels)
+	if len(lookup.allEntries) == 0 {
+		return nil
 	}
 
-	// sort the label sets by the number of labels in descending order
-	slices.SortFunc(allLabelSets, func(i, j []*Label) int {
-		if len(i) > len(j) {
-			return -1
+	// Step 1: O(S) exact deduplication by canonical label key.
+	seenExact := make(map[string]struct{}, len(lookup.allEntries))
+	deduped := make([]*seriesEntry, 0, len(lookup.allEntries))
+	minLen := math.MaxInt
+	maxLen := -1
+	for _, e := range lookup.allEntries {
+		if _, dup := seenExact[e.key]; dup {
+			continue
 		}
-		if len(i) < len(j) {
-			return 1
+		seenExact[e.key] = struct{}{}
+		deduped = append(deduped, e)
+		if e.labelCount < minLen {
+			minLen = e.labelCount
 		}
-		return 0
+		if e.labelCount > maxLen {
+			maxLen = e.labelCount
+		}
+	}
+
+	// Fast path: when all series share the same label count (the common SQL GROUP BY case),
+	// distinct canonical keys cannot be proper subsets of one another.
+	if minLen == maxLen {
+		uniqueSets := make([][]*Label, len(deduped))
+		for i, e := range deduped {
+			uniqueSets[i] = e.series.Labels
+		}
+		return uniqueSets
+	}
+
+	// Mixed cardinalities: sort descending by label count so supersets come first.
+	slices.SortFunc(deduped, func(a, b *seriesEntry) int {
+		return cmp.Compare(b.labelCount, a.labelCount)
 	})
 
-	// Find unique label sets using proper label comparison
-	var uniqueSets [][]*Label
-	var uniqueMaps []map[string]any
-	for _, labelSet := range allLabelSets {
+	type labelPair struct {
+		name string
+		val  any
+	}
+	isComparable := func(v any) bool {
+		if v == nil {
+			return true
+		}
+		return reflect.TypeOf(v).Comparable()
+	}
+
+	uniqueSets := make([][]*Label, 0, len(deduped))
+	uniqueMaps := make([]map[string]any, 0, len(deduped))
+	byLabel := make(map[labelPair][]int, len(deduped))
+	var unindexedSupersets []int
+
+	for _, e := range deduped {
+		labelSet := e.series.Labels
+		if len(labelSet) == 0 {
+			if len(uniqueSets) == 0 {
+				uniqueSets = append(uniqueSets, labelSet)
+				uniqueMaps = append(uniqueMaps, labelsToMap(labelSet))
+			}
+			continue
+		}
+
 		isUnique := true
-		for _, uniqueMap := range uniqueMaps {
-			if isSubset(uniqueMap, labelSet) {
-				isUnique = false
-				break
+		if len(uniqueSets) > 0 && len(uniqueSets[0]) > len(labelSet) {
+			// Check candidate supersets sharing the first label via inverted index.
+			first := labelSet[0]
+			if isComparable(first.Value) {
+				for _, idx := range byLabel[labelPair{name: first.Key.Name, val: first.Value}] {
+					if len(uniqueMaps[idx]) > len(labelSet) && isSubset(uniqueMaps[idx], labelSet) {
+						isUnique = false
+						break
+					}
+				}
+				if isUnique {
+					for _, idx := range unindexedSupersets {
+						if len(uniqueMaps[idx]) > len(labelSet) && isSubset(uniqueMaps[idx], labelSet) {
+							isUnique = false
+							break
+						}
+					}
+				}
+			} else {
+				for _, um := range uniqueMaps {
+					if len(um) > len(labelSet) && isSubset(um, labelSet) {
+						isUnique = false
+						break
+					}
+				}
 			}
 		}
+
 		if isUnique {
+			idx := len(uniqueSets)
 			uniqueSets = append(uniqueSets, labelSet)
 			uniqueMaps = append(uniqueMaps, labelsToMap(labelSet))
+			indexedAll := true
+			for _, l := range labelSet {
+				if isComparable(l.Value) {
+					lp := labelPair{name: l.Key.Name, val: l.Value}
+					byLabel[lp] = append(byLabel[lp], idx)
+				} else {
+					indexedAll = false
+				}
+			}
+			if !indexedAll {
+				unindexedSupersets = append(unindexedSupersets, idx)
+			}
 		}
 	}
 
@@ -519,100 +658,249 @@ func isSubset(supersetMap map[string]any, subset []*Label) bool {
 	return true
 }
 
+// projectKey builds the canonical GetUniqueSeriesKey for targetLabels projected
+// onto sortedKeys, returning ("", false) if any required key is absent.
+func projectKey(targetLabels []*Label, sortedKeys []string) (string, bool) {
+	if len(sortedKeys) == 0 {
+		return "", true
+	}
+	var b strings.Builder
+	for _, k := range sortedKeys {
+		found := false
+		var val any
+		for _, l := range targetLabels {
+			if l.Key.Name == k {
+				val = l.Value
+				found = true
+			}
+		}
+		if !found {
+			return "", false
+		}
+		b.WriteString(k)
+		b.WriteByte('=')
+		b.WriteString(formatLabelValue(val))
+		b.WriteByte(',')
+	}
+	return b.String(), true
+}
+
+func matchVariableSeries(vi *varSeriesIndex, targetLabels []*Label, targetKey string, targetMap *map[string]any) *seriesEntry {
+	if vi == nil || len(vi.entries) == 0 {
+		return nil
+	}
+	tLen := len(targetLabels)
+	if vi.minLen > tLen {
+		return nil
+	}
+	// Fast path 1: all series in this variable have the same label count as target.
+	if vi.minLen == tLen && vi.maxLen == tLen {
+		return vi.exact[targetKey]
+	}
+	// Fast path 2: broadcast scalar series (0 labels).
+	if vi.minLen == 0 && vi.maxLen == 0 {
+		return vi.entries[0]
+	}
+	// Fast path 3: all series in this variable share the exact same sorted label key set
+	// (e.g. GROUP BY service_name joined against GROUP BY service_name, operation).
+	if vi.uniformKeys && len(vi.commonKeys) <= tLen {
+		if proj, ok := projectKey(targetLabels, vi.commonKeys); ok {
+			return vi.exact[proj]
+		}
+		return nil
+	}
+	// General fallback: scan entries preserving original bucket order.
+	if *targetMap == nil {
+		*targetMap = labelsToMap(targetLabels)
+	}
+	tm := *targetMap
+	for _, e := range vi.entries {
+		if e.labelCount <= tLen && isSubset(tm, e.series.Labels) {
+			return e
+		}
+	}
+	return nil
+}
+
 // evaluateForLabelSet performs formula evaluation for a specific label set.
 func (fe *FormulaEvaluator) evaluateForLabelSet(targetLabels []*Label, lookup *seriesLookup) *TimeSeries {
-	// Find matching series for each variable
-	variableData := make(map[string]map[int64]float64)
-	// not every series would have a value for every timestamp
-	// so we need to collect all timestamps from the series that have a value
-	// for the variable
-	var allTimestamps = make(map[int64]struct{})
+	numVars := len(fe.variables)
+	if numVars == 0 {
+		return nil
+	}
 
-	// targetLabels is fixed for this call, so build its lookup once and reuse it
-	// across every series comparison below.
-	targetMap := labelsToMap(targetLabels)
+	targetKey := GetUniqueSeriesKey(targetLabels)
+	var targetMap map[string]any
 
-	for variable := range fe.aggRefs {
-		// only this variable's series.
-		for _, seriesKey := range lookup.variableToSeriesKeys[variable] {
-			if isSubset(targetMap, lookup.seriesMetadata[seriesKey].Labels) {
-				if timestampData, exists := lookup.data[seriesKey]; exists {
-					variableData[variable] = timestampData
-					// Collect all timestamps
-					for ts := range timestampData {
-						allTimestamps[ts] = struct{}{}
+	var seriesStack [8][]*TimeSeriesValue
+	var varSeries [][]*TimeSeriesValue
+	if numVars <= len(seriesStack) {
+		varSeries = seriesStack[:numVars]
+	} else {
+		varSeries = make([][]*TimeSeriesValue, numVars)
+	}
+
+	allMatched := true
+	totalPoints := 0
+	for i, variable := range fe.variables {
+		if e := matchVariableSeries(lookup.varIndex[variable], targetLabels, targetKey, &targetMap); e != nil {
+			varSeries[i] = e.values
+			totalPoints += len(e.values)
+		} else {
+			allMatched = false
+			if !fe.canDefaultZeroSlice[i] {
+				return nil
+			}
+		}
+	}
+	if totalPoints == 0 {
+		return nil
+	}
+
+	var valsStack [8]float64
+	var varVals []float64
+	if numVars <= len(valsStack) {
+		varVals = valsStack[:numVars]
+	} else {
+		varVals = make([]float64, numVars)
+	}
+
+	var evalMap map[string]any
+	if fe.fastProg == nil {
+		evalMap = fe.valuesPool.Get().(map[string]any)
+		defer fe.valuesPool.Put(evalMap)
+	}
+
+	evalPoint := func() (float64, bool) {
+		if fe.fastProg != nil {
+			v := fe.fastProg.eval(varVals)
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				return 0, false
+			}
+			return v, true
+		}
+		for i, variable := range fe.variables {
+			evalMap[variable] = varVals[i]
+		}
+		result, err := fe.expression.Evaluate(evalMap)
+		if err != nil {
+			return 0, false
+		}
+		v, ok := result.(float64)
+		if !ok || math.IsNaN(v) || math.IsInf(v, 0) {
+			return 0, false
+		}
+		return v, true
+	}
+
+	// Fast path: all variables matched and share identical length & timestamps
+	// (standard aligned time-series evaluation). Zero merge overhead, exact backing size.
+	aligned := allMatched
+	if aligned {
+		n0 := len(varSeries[0])
+		for i := 1; i < numVars; i++ {
+			if len(varSeries[i]) != n0 {
+				aligned = false
+				break
+			}
+		}
+		if aligned {
+			s0 := varSeries[0]
+			for idx := 0; idx < n0; idx++ {
+				ts := s0[idx].Timestamp
+				for v := 1; v < numVars; v++ {
+					if varSeries[v][idx].Timestamp != ts {
+						aligned = false
+						break
 					}
-					break // Found matching series for this variable
+				}
+				if !aligned {
+					break
+				}
+			}
+			if aligned {
+				backing := make([]TimeSeriesValue, n0)
+				resultValues := make([]*TimeSeriesValue, 0, n0)
+				n := 0
+				for idx := 0; idx < n0; idx++ {
+					for v := 0; v < numVars; v++ {
+						varVals[v] = varSeries[v][idx].Value
+					}
+					val, ok := evalPoint()
+					if !ok {
+						continue
+					}
+					backing[n] = TimeSeriesValue{
+						Timestamp: s0[idx].Timestamp,
+						Value:     val,
+					}
+					resultValues = append(resultValues, &backing[n])
+					n++
+				}
+				if len(resultValues) == 0 {
+					return nil
+				}
+				resultLabels := make([]*Label, len(targetLabels))
+				copy(resultLabels, targetLabels)
+				return &TimeSeries{
+					Labels: resultLabels,
+					Values: resultValues,
 				}
 			}
 		}
 	}
 
-	// Convert timestamps to sorted slice
-	tsPtr := fe.timestampPool.Get().(*[]int64)
-	timestamps := (*tsPtr)[:0]
-	defer func() {
-		*tsPtr = timestamps[:0]
-		fe.timestampPool.Put(tsPtr)
-	}()
-
-	for ts := range allTimestamps {
-		timestamps = append(timestamps, ts)
+	// General K-way merge over sorted per-variable slices: zero timestamp map, zero sort.
+	var posStack [8]int
+	var pos []int
+	if numVars <= len(posStack) {
+		pos = posStack[:numVars]
+	} else {
+		pos = make([]int, numVars)
 	}
-	slices.Sort(timestamps)
 
-	// backing slab-allocates all values in one block; resultValues holds interior
-	// pointers into it. Fixed length and never appended to, so it never moves.
-	backing := make([]TimeSeriesValue, len(timestamps))
-	resultValues := make([]*TimeSeriesValue, 0, len(timestamps))
+	backing := make([]TimeSeriesValue, totalPoints)
+	resultValues := make([]*TimeSeriesValue, 0, totalPoints)
 	n := 0
-	values := fe.valuesPool.Get().(map[string]any)
-	defer fe.valuesPool.Put(values)
 
-	for _, timestamp := range timestamps {
-		// Clear previous values
-		for k := range values {
-			delete(values, k)
-		}
-
-		// Collect values for this timestamp
-		validCount := 0
-		for _, variable := range fe.variables {
-			if varData, exists := variableData[variable]; exists {
-				if value, exists := varData[timestamp]; exists {
-					values[variable] = value
-					validCount++
+	for {
+		var minTS int64
+		hasMin := false
+		for i := 0; i < numVars; i++ {
+			if pos[i] < len(varSeries[i]) {
+				ts := varSeries[i][pos[i]].Timestamp
+				if !hasMin || ts < minTS {
+					minTS = ts
+					hasMin = true
 				}
 			}
 		}
+		if !hasMin {
+			break
+		}
 
-		// Apply default zeros where allowed
-		for _, variable := range fe.variables {
-			if _, exists := values[variable]; !exists && fe.canDefaultZero[variable] {
-				values[variable] = 0.0
+		validCount := 0
+		for i := 0; i < numVars; i++ {
+			if pos[i] < len(varSeries[i]) && varSeries[i][pos[i]].Timestamp == minTS {
+				varVals[i] = varSeries[i][pos[i]].Value
+				pos[i]++
+				validCount++
+			} else if fe.canDefaultZeroSlice[i] {
+				varVals[i] = 0.0
 				validCount++
 			}
 		}
-
-		// Skip if we don't have all required variables
-		if validCount != len(fe.variables) {
+		if validCount != numVars {
 			continue
 		}
 
-		// Evaluate expression
-		result, err := fe.expression.Evaluate(values)
-		if err != nil {
+		val, ok := evalPoint()
+		if !ok {
 			continue
 		}
-
-		value, ok := result.(float64)
-		if !ok || math.IsNaN(value) || math.IsInf(value, 0) {
-			continue
-		}
-
 		backing[n] = TimeSeriesValue{
-			Timestamp: timestamp,
-			Value:     value,
+			Timestamp: minTS,
+			Value:     val,
 		}
 		resultValues = append(resultValues, &backing[n])
 		n++
@@ -622,7 +910,6 @@ func (fe *FormulaEvaluator) evaluateForLabelSet(targetLabels []*Label, lookup *s
 		return nil
 	}
 
-	// Preserve original label structure and metadata
 	resultLabels := make([]*Label, len(targetLabels))
 	copy(resultLabels, targetLabels)
 
@@ -632,9 +919,413 @@ func (fe *FormulaEvaluator) evaluateForLabelSet(targetLabels []*Label, lookup *s
 	}
 }
 
-// EvalFuncs returns mathematical functions.
-func EvalFuncs() map[string]govaluate.ExpressionFunction {
-	funcs := make(map[string]govaluate.ExpressionFunction)
+// fastFormulaProg is a stack-based float64 RPN program compiled from pure numeric
+// formula expressions. Any unsupported syntax returns nil and falls back to govaluate.
+type formulaOpKind uint8
+
+const (
+	opPushConst formulaOpKind = iota
+	opPushVar
+	opAdd
+	opSub
+	opMul
+	opDiv
+	opMod
+	opPow
+	opNeg
+	opFnAbs
+	opFnExp
+	opFnLog
+	opFnExp2
+	opFnLog2
+	opFnExp10
+	opFnLog10
+	opFnSqrt
+	opFnCbrt
+	opFnErf
+	opFnErfc
+	opFnLgamma
+	opFnTgamma
+	opFnSin
+	opFnCos
+	opFnTan
+	opFnAsin
+	opFnAcos
+	opFnAtan
+	opFnDegrees
+	opFnRadians
+	opFnNow
+)
+
+type formulaOp struct {
+	kind   formulaOpKind
+	varIdx int
+	val    float64
+}
+
+type fastFormulaProg struct {
+	ops []formulaOp
+}
+
+const (
+	degToRad = math.Pi / 180
+	radToDeg = 180 / math.Pi
+)
+
+func (p *fastFormulaProg) eval(vars []float64) float64 {
+	var stack [32]float64
+	sp := 0
+	for i := range p.ops {
+		op := &p.ops[i]
+		switch op.kind {
+		case opPushConst:
+			stack[sp] = op.val
+			sp++
+		case opPushVar:
+			stack[sp] = vars[op.varIdx]
+			sp++
+		case opAdd:
+			sp--
+			stack[sp-1] += stack[sp]
+		case opSub:
+			sp--
+			stack[sp-1] -= stack[sp]
+		case opMul:
+			sp--
+			stack[sp-1] *= stack[sp]
+		case opDiv:
+			sp--
+			stack[sp-1] /= stack[sp]
+		case opMod:
+			sp--
+			stack[sp-1] = math.Mod(stack[sp-1], stack[sp])
+		case opPow:
+			sp--
+			stack[sp-1] = math.Pow(stack[sp-1], stack[sp])
+		case opNeg:
+			stack[sp-1] = -stack[sp-1]
+		case opFnAbs:
+			stack[sp-1] = math.Abs(stack[sp-1])
+		case opFnExp:
+			stack[sp-1] = math.Exp(stack[sp-1])
+		case opFnLog:
+			stack[sp-1] = math.Log(stack[sp-1])
+		case opFnExp2:
+			stack[sp-1] = math.Exp2(stack[sp-1])
+		case opFnLog2:
+			stack[sp-1] = math.Log2(stack[sp-1])
+		case opFnExp10:
+			stack[sp-1] = math.Pow10(int(stack[sp-1]))
+		case opFnLog10:
+			stack[sp-1] = math.Log10(stack[sp-1])
+		case opFnSqrt:
+			stack[sp-1] = math.Sqrt(stack[sp-1])
+		case opFnCbrt:
+			stack[sp-1] = math.Cbrt(stack[sp-1])
+		case opFnErf:
+			stack[sp-1] = math.Erf(stack[sp-1])
+		case opFnErfc:
+			stack[sp-1] = math.Erfc(stack[sp-1])
+		case opFnLgamma:
+			v, _ := math.Lgamma(stack[sp-1])
+			stack[sp-1] = v
+		case opFnTgamma:
+			stack[sp-1] = math.Gamma(stack[sp-1])
+		case opFnSin:
+			stack[sp-1] = math.Sin(stack[sp-1])
+		case opFnCos:
+			stack[sp-1] = math.Cos(stack[sp-1])
+		case opFnTan:
+			stack[sp-1] = math.Tan(stack[sp-1])
+		case opFnAsin:
+			stack[sp-1] = math.Asin(stack[sp-1])
+		case opFnAcos:
+			stack[sp-1] = math.Acos(stack[sp-1])
+		case opFnAtan:
+			stack[sp-1] = math.Atan(stack[sp-1])
+		case opFnDegrees:
+			stack[sp-1] = stack[sp-1] * radToDeg
+		case opFnRadians:
+			stack[sp-1] = stack[sp-1] * degToRad
+		case opFnNow:
+			stack[sp] = float64(time.Now().Unix())
+			sp++
+		}
+	}
+	return stack[0]
+}
+
+var fastFuncOps = map[string]formulaOpKind{
+	"abs":     opFnAbs,
+	"exp":     opFnExp,
+	"log":     opFnLog,
+	"ln":      opFnLog,
+	"exp2":    opFnExp2,
+	"log2":    opFnLog2,
+	"exp10":   opFnExp10,
+	"log10":   opFnLog10,
+	"sqrt":    opFnSqrt,
+	"cbrt":    opFnCbrt,
+	"erf":     opFnErf,
+	"erfc":    opFnErfc,
+	"lgamma":  opFnLgamma,
+	"tgamma":  opFnTgamma,
+	"sin":     opFnSin,
+	"cos":     opFnCos,
+	"tan":     opFnTan,
+	"asin":    opFnAsin,
+	"acos":    opFnAcos,
+	"atan":    opFnAtan,
+	"degrees": opFnDegrees,
+	"radians": opFnRadians,
+}
+
+type fastCompiler struct {
+	src    string
+	pos    int
+	varIdx map[string]int
+	ops    []formulaOp
+	depth  int
+	maxDep int
+	ok     bool
+}
+
+func compileFastFormula(expr string, vars []string) *fastFormulaProg {
+	varIdx := make(map[string]int, len(vars))
+	for i, v := range vars {
+		varIdx[v] = i
+	}
+	c := &fastCompiler{
+		src:    expr,
+		varIdx: varIdx,
+		ok:     true,
+	}
+	c.parseAdd()
+	c.skipSpace()
+	if !c.ok || c.pos != len(c.src) || c.depth != 1 || c.maxDep > 32 || len(c.ops) == 0 {
+		return nil
+	}
+	return &fastFormulaProg{ops: c.ops}
+}
+
+func (c *fastCompiler) skipSpace() {
+	for c.pos < len(c.src) {
+		switch c.src[c.pos] {
+		case ' ', '\t', '\n', '\r':
+			c.pos++
+		default:
+			return
+		}
+	}
+}
+
+func (c *fastCompiler) emit(op formulaOp, delta int) {
+	c.ops = append(c.ops, op)
+	c.depth += delta
+	if c.depth > c.maxDep {
+		c.maxDep = c.depth
+	}
+	if c.depth < 1 {
+		c.ok = false
+	}
+}
+
+func (c *fastCompiler) parseAdd() {
+	c.parseMul()
+	for c.ok {
+		c.skipSpace()
+		if c.pos >= len(c.src) {
+			return
+		}
+		ch := c.src[c.pos]
+		if ch != '+' && ch != '-' {
+			return
+		}
+		c.pos++
+		c.parseMul()
+		if ch == '+' {
+			c.emit(formulaOp{kind: opAdd}, -1)
+		} else {
+			c.emit(formulaOp{kind: opSub}, -1)
+		}
+	}
+}
+
+func (c *fastCompiler) parseMul() {
+	c.parseExp()
+	for c.ok {
+		c.skipSpace()
+		if c.pos >= len(c.src) {
+			return
+		}
+		ch := c.src[c.pos]
+		if ch == '*' && c.pos+1 < len(c.src) && c.src[c.pos+1] == '*' {
+			return
+		}
+		if ch != '*' && ch != '/' && ch != '%' {
+			return
+		}
+		c.pos++
+		c.parseExp()
+		switch ch {
+		case '*':
+			c.emit(formulaOp{kind: opMul}, -1)
+		case '/':
+			c.emit(formulaOp{kind: opDiv}, -1)
+		case '%':
+			c.emit(formulaOp{kind: opMod}, -1)
+		}
+	}
+}
+
+func (c *fastCompiler) parseExp() {
+	c.parseUnary()
+	for c.ok {
+		c.skipSpace()
+		if c.pos+1 >= len(c.src) || c.src[c.pos] != '*' || c.src[c.pos+1] != '*' {
+			return
+		}
+		c.pos += 2
+		c.parseUnary()
+		c.emit(formulaOp{kind: opPow}, -1)
+	}
+}
+
+func (c *fastCompiler) parseUnary() {
+	c.skipSpace()
+	if !c.ok || c.pos >= len(c.src) {
+		c.ok = false
+		return
+	}
+	if c.src[c.pos] == '-' {
+		c.pos++
+		c.parseUnary()
+		c.emit(formulaOp{kind: opNeg}, 0)
+		return
+	}
+	if c.src[c.pos] == '+' {
+		c.pos++
+		c.parseUnary()
+		return
+	}
+	c.parsePrimary()
+}
+
+func (c *fastCompiler) parsePrimary() {
+	c.skipSpace()
+	if !c.ok || c.pos >= len(c.src) {
+		c.ok = false
+		return
+	}
+	ch := c.src[c.pos]
+	if ch == '[' {
+		c.pos++
+		start := c.pos
+		for c.pos < len(c.src) && c.src[c.pos] != ']' {
+			c.pos++
+		}
+		if c.pos >= len(c.src) {
+			c.ok = false
+			return
+		}
+		ident := c.src[start:c.pos]
+		c.pos++
+		if idx, exists := c.varIdx[ident]; exists {
+			c.emit(formulaOp{kind: opPushVar, varIdx: idx}, 1)
+			return
+		}
+		c.ok = false
+		return
+	}
+	if ch == '(' {
+		c.pos++
+		c.parseAdd()
+		c.skipSpace()
+		if c.pos >= len(c.src) || c.src[c.pos] != ')' {
+			c.ok = false
+			return
+		}
+		c.pos++
+		return
+	}
+	if (ch >= '0' && ch <= '9') || ch == '.' {
+		start := c.pos
+		for c.pos < len(c.src) {
+			b := c.src[c.pos]
+			if (b >= '0' && b <= '9') || b == '.' {
+				c.pos++
+				continue
+			}
+			if (b == 'e' || b == 'E') && c.pos > start {
+				c.pos++
+				if c.pos < len(c.src) && (c.src[c.pos] == '+' || c.src[c.pos] == '-') {
+					c.pos++
+				}
+				continue
+			}
+			break
+		}
+		v, err := strconv.ParseFloat(c.src[start:c.pos], 64)
+		if err != nil {
+			c.ok = false
+			return
+		}
+		c.emit(formulaOp{kind: opPushConst, val: v}, 1)
+		return
+	}
+	if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_' {
+		start := c.pos
+		for c.pos < len(c.src) {
+			b := c.src[c.pos]
+			if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '.' {
+				c.pos++
+				continue
+			}
+			break
+		}
+		ident := c.src[start:c.pos]
+		c.skipSpace()
+		if c.pos < len(c.src) && c.src[c.pos] == '(' {
+			c.pos++
+			c.skipSpace()
+			if ident == "now" {
+				if c.pos >= len(c.src) || c.src[c.pos] != ')' {
+					c.ok = false
+					return
+				}
+				c.pos++
+				c.emit(formulaOp{kind: opFnNow}, 1)
+				return
+			}
+			opKind, exists := fastFuncOps[ident]
+			if !exists {
+				c.ok = false
+				return
+			}
+			c.parseAdd()
+			c.skipSpace()
+			if c.pos >= len(c.src) || c.src[c.pos] != ')' {
+				c.ok = false
+				return
+			}
+			c.pos++
+			c.emit(formulaOp{kind: opKind}, 0)
+			return
+		}
+		if idx, exists := c.varIdx[ident]; exists {
+			c.emit(formulaOp{kind: opPushVar, varIdx: idx}, 1)
+			return
+		}
+		c.ok = false
+		return
+	}
+	c.ok = false
+}
+
+var defaultEvalFuncs = buildEvalFuncs()
+
+func buildEvalFuncs() map[string]govaluate.ExpressionFunction {
+	funcs := make(map[string]govaluate.ExpressionFunction, 23)
 
 	pi180 := math.Pi / 180
 	rad180 := 180 / math.Pi
@@ -716,6 +1407,11 @@ func EvalFuncs() map[string]govaluate.ExpressionFunction {
 	}
 
 	return funcs
+}
+
+// EvalFuncs returns mathematical functions.
+func EvalFuncs() map[string]govaluate.ExpressionFunction {
+	return maps.Clone(defaultEvalFuncs)
 }
 
 // GetSupportedFunctions returns the list of supported function names.

@@ -49,9 +49,51 @@ func (c *CachedData) MarshalBinary() ([]byte, error) {
 
 func (c *CachedData) Clone() cachetypes.Cacheable {
 	clonedCachedData := new(CachedData)
-	clonedCachedData.Buckets = make([]*CachedBucket, len(c.Buckets))
-	for i := range c.Buckets {
-		clonedCachedData.Buckets[i] = c.Buckets[i].Clone()
+	n := len(c.Buckets)
+	clonedCachedData.Buckets = make([]*CachedBucket, n)
+
+	if n > 0 {
+		totalValueBytes := 0
+		for _, b := range c.Buckets {
+			if b != nil {
+				totalValueBytes += len(b.Value)
+			}
+		}
+
+		backing := make([]CachedBucket, n)
+		var valueSlab []byte
+		if totalValueBytes > 0 {
+			valueSlab = make([]byte, totalValueBytes)
+		}
+
+		off := 0
+		for i, b := range c.Buckets {
+			if b == nil {
+				continue
+			}
+			dst := &backing[i]
+			dst.StartMs = b.StartMs
+			dst.EndMs = b.EndMs
+			dst.Type = b.Type
+			if b.Value != nil {
+				vLen := len(b.Value)
+				if vLen == 0 {
+					dst.Value = json.RawMessage{}
+				} else {
+					slice := valueSlab[off : off+vLen : off+vLen]
+					copy(slice, b.Value)
+					dst.Value = slice
+					off += vLen
+				}
+			}
+			dst.Stats = ExecStats{
+				RowsScanned:   b.Stats.RowsScanned,
+				BytesScanned:  b.Stats.BytesScanned,
+				DurationMS:    b.Stats.DurationMS,
+				StepIntervals: maps.Clone(b.Stats.StepIntervals),
+			}
+			clonedCachedData.Buckets[i] = dst
+		}
 	}
 
 	clonedCachedData.Warnings = make([]string, len(c.Warnings))

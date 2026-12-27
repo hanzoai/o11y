@@ -212,7 +212,7 @@ func (r *Receiver) Stats() (batches, errors uint64) {
 }
 
 func (r *Receiver) handle(ctx context.Context, peerID string, msg *zap.Message) (*zap.Message, error) {
-	payload := append([]byte(nil), msg.Root().Bytes(0)...)
+	payload := msg.Root().Bytes(0)
 	var batch MetricBatch
 	if err := json.Unmarshal(payload, &batch); err != nil {
 		r.errors.Add(1)

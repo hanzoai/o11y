@@ -102,6 +102,8 @@ type Writer struct {
 	db           string
 	tsTable      string
 	samplesTable string
+	tsSQL        string
+	samplesSQL   string
 	nowMilli     func() int64
 }
 
@@ -134,6 +136,8 @@ func NewWriter(conn datastore.Conn, opts ...Option) *Writer {
 	for _, o := range opts {
 		o(w)
 	}
+	w.tsSQL = fmt.Sprintf(timeSeriesSQLTmpl, w.db, w.tsTable)
+	w.samplesSQL = fmt.Sprintf(samplesSQLTmpl, w.db, w.samplesTable)
 	return w
 }
 
@@ -179,8 +183,15 @@ func (w *Writer) WriteMetricsMany(ctx context.Context, batches []*zapmetricrecei
 // batch is still built on its own — same resource attributes, same
 // fingerprints — so this is a change of statement count, not of meaning.
 func (w *Writer) buildRowsMany(batches []*zapmetricreceiver.MetricBatch) ([]tsRow, []sampleRow) {
-	var ts []tsRow
-	var samples []sampleRow
+	total := 0
+	for _, batch := range batches {
+		if batch == nil || len(batch.Families) == 0 {
+			continue
+		}
+		total += estimateBatchSamples(batch)
+	}
+	ts := make([]tsRow, 0, total)
+	samples := make([]sampleRow, 0, total)
 	for _, batch := range batches {
 		if batch == nil || len(batch.Families) == 0 {
 			continue
@@ -188,9 +199,7 @@ func (w *Writer) buildRowsMany(batches []*zapmetricreceiver.MetricBatch) ([]tsRo
 		if batch.TimestampNs == 0 {
 			batch.TimestampNs = w.nowMilli() * 1e6
 		}
-		t, s := buildRows(batch)
-		ts = append(ts, t...)
-		samples = append(samples, s...)
+		ts, samples = appendBatchRows(ts, samples, batch)
 	}
 	return ts, samples
 }
@@ -215,27 +224,59 @@ func (w *Writer) WriteMetrics(ctx context.Context, batch *zapmetricreceiver.Metr
 	return nil
 }
 
+func estimateBatchSamples(batch *zapmetricreceiver.MetricBatch) int {
+	total := 0
+	for i := range batch.Families {
+		fam := &batch.Families[i]
+		switch fam.Type {
+		case "counter", "gauge":
+			total += len(fam.Metrics)
+		case "histogram":
+			for j := range fam.Metrics {
+				total += len(fam.Metrics[j].Buckets) + 3
+			}
+		case "summary":
+			for j := range fam.Metrics {
+				total += len(fam.Metrics[j].Quantiles) + 2
+			}
+		}
+	}
+	return total
+}
+
 // buildRows is the pure batch → rows transformation — all fingerprinting and
 // classic-shape decomposition, no IO. Kept free of the connection so it is
 // exhaustively unit-testable.
 func buildRows(batch *zapmetricreceiver.MetricBatch) (tsRows []tsRow, sampleRows []sampleRow) {
+	est := estimateBatchSamples(batch)
+	return appendBatchRows(make([]tsRow, 0, est), make([]sampleRow, 0, est), batch)
+}
+
+func appendBatchRows(tsRows []tsRow, sampleRows []sampleRow, batch *zapmetricreceiver.MetricBatch) ([]tsRow, []sampleRow) {
 	resourceAttrs := normalizedResource(batch)
 	env := resourceAttrs["deployment.environment"]
 
-	resourceHash := fingerprint(initialOffset, resourceAttrs)
+	resPairs := collectSortedPairs(make([]kvPair, 0, len(resourceAttrs)), resourceAttrs)
+	resourceHash := fingerprintPairs(initialOffset, resPairs)
 	// The ZAP wire carries no instrumentation scope; the scope layer is empty,
 	// so its hash is just the resource hash carried forward.
 	scopeAttrs := map[string]string{}
-	scopeHash := fingerprint(resourceHash, scopeAttrs)
+	scopeHash := resourceHash
 
 	unixMilli := batch.TimestampNs / 1e6
 	tsUnixMilli := unixMilli / 3600000 * 3600000 // floor to the hour
 
-	seenTS := make(map[[2]uint64]bool)
+	est := estimateBatchSamples(batch)
+	seenTS := make(map[[2]uint64]struct{}, est)
 
-	emit := func(name, desc, unit, typ, temporality string, isMonotonic bool, baseLabels, extras map[string]string, value float64) {
-		point := mergeAttrs(baseLabels, extras)
-		fp := hashWithName(fingerprint(scopeHash, point), name)
+	basePairs := make([]kvPair, 0, 16)
+	pointPairs := make([]kvPair, 0, 18)
+	mergedPairs := make([]kvPair, 0, len(resPairs)+19)
+	jsonBuf := make([]byte, 0, 256)
+
+	emit := func(name, desc, unit, typ, temporality string, isMonotonic bool, k1, v1, k2, v2 string, value float64) {
+		pointPairs = buildPointPairs(pointPairs, basePairs, k1, v1, k2, v2)
+		fp := hashWithName(fingerprintPairs(scopeHash, pointPairs), name)
 
 		sampleRows = append(sampleRows, sampleRow{
 			env: env, temporality: temporality, metricName: name,
@@ -243,14 +284,24 @@ func buildRows(batch *zapmetricreceiver.MetricBatch) (tsRows []tsRow, sampleRows
 		})
 
 		key := [2]uint64{fp, uint64(tsUnixMilli)}
-		if seenTS[key] {
+		if _, ok := seenTS[key]; ok {
 			return // same series already described this hour — one metadata row suffices
 		}
-		seenTS[key] = true
+		seenTS[key] = struct{}{}
+
+		point := make(map[string]string, len(pointPairs))
+		for idx := range pointPairs {
+			point[pointPairs[idx].k] = pointPairs[idx].v
+		}
+		mergedPairs = mergeSortedPairs(mergedPairs, pointPairs, resPairs)
+		mergedPairs = insertOrReplacePair(mergedPairs, "__name__", name)
+		var labels string
+		labels, jsonBuf = marshalSortedPairs(jsonBuf, mergedPairs)
+
 		tsRows = append(tsRows, tsRow{
 			env: env, temporality: temporality, metricName: name, description: desc, unit: unit,
 			typ: typ, isMonotonic: isMonotonic, fingerprint: fp, unixMilli: tsUnixMilli,
-			labels: labelsJSON(name, point, scopeAttrs, resourceAttrs), attrs: point,
+			labels: labels, attrs: point,
 			scopeAttrs: scopeAttrs, resourceAttrs: resourceAttrs,
 		})
 	}
@@ -258,54 +309,72 @@ func buildRows(batch *zapmetricreceiver.MetricBatch) (tsRows []tsRow, sampleRows
 	for i := range batch.Families {
 		fam := &batch.Families[i]
 		desc := fam.Help
-		for j := range fam.Metrics {
-			m := &fam.Metrics[j]
-			labels := m.Labels
-			switch fam.Type {
-			case "counter":
+		switch fam.Type {
+		case "counter":
+			for j := range fam.Metrics {
+				m := &fam.Metrics[j]
 				if m.Value == nil {
 					continue
 				}
+				basePairs = collectSortedPairs(basePairs, m.Labels)
 				emit(fam.Name, desc, "", typeSum, temporalityCumulative, true,
-					labels, tempExtras(temporalityCumulative), *m.Value)
-			case "gauge":
+					"__temporality__", temporalityCumulative, "", "", *m.Value)
+			}
+		case "gauge":
+			for j := range fam.Metrics {
+				m := &fam.Metrics[j]
 				if m.Value == nil {
 					continue
 				}
+				basePairs = collectSortedPairs(basePairs, m.Labels)
 				emit(fam.Name, desc, "", typeGauge, temporalityUnspecified, false,
-					labels, tempExtras(temporalityUnspecified), *m.Value)
-			case "histogram":
-				emitHistogram(emit, fam.Name, desc, labels, m)
-			case "summary":
-				emitSummary(emit, fam.Name, desc, labels, m)
-			default:
-				// unknown family type: skip rather than write a malformed row
+					"__temporality__", temporalityUnspecified, "", "", *m.Value)
 			}
+		case "histogram":
+			nameCount := fam.Name + suffixCount
+			nameSum := fam.Name + suffixSum
+			nameBucket := fam.Name + suffixBucket
+			for j := range fam.Metrics {
+				m := &fam.Metrics[j]
+				basePairs = collectSortedPairs(basePairs, m.Labels)
+				emitHistogram(emit, nameCount, nameSum, nameBucket, desc, m)
+			}
+		case "summary":
+			nameCount := fam.Name + suffixCount
+			nameSum := fam.Name + suffixSum
+			nameQuantile := fam.Name + suffixQuantile
+			for j := range fam.Metrics {
+				m := &fam.Metrics[j]
+				basePairs = collectSortedPairs(basePairs, m.Labels)
+				emitSummary(emit, nameCount, nameSum, nameQuantile, desc, m)
+			}
+		default:
+			// unknown family type: skip rather than write a malformed row
 		}
 	}
 	return tsRows, sampleRows
 }
 
 // emitFunc is the closure buildRows hands to the per-type decomposers.
-type emitFunc func(name, desc, unit, typ, temporality string, isMonotonic bool, baseLabels, extras map[string]string, value float64)
+type emitFunc func(name, desc, unit, typ, temporality string, isMonotonic bool, k1, v1, k2, v2 string, value float64)
 
 // emitHistogram decomposes a classic histogram into `.count`, `.sum` and
 // cumulative `.bucket{le=…}` samples (including le=+Inf) — the exact series the
 // query plane's histogram_quantile expects.
-func emitHistogram(emit emitFunc, name, desc string, labels map[string]string, m *zapmetricreceiver.Metric) {
+func emitHistogram(emit emitFunc, nameCount, nameSum, nameBucket, desc string, m *zapmetricreceiver.Metric) {
 	if m.SampleCount != nil {
-		emit(name+suffixCount, desc, unitCount, typeSum, temporalityCumulative, true,
-			labels, tempExtras(temporalityCumulative), float64(*m.SampleCount))
+		emit(nameCount, desc, unitCount, typeSum, temporalityCumulative, true,
+			"__temporality__", temporalityCumulative, "", "", float64(*m.SampleCount))
 	}
 	if m.SampleSum != nil {
-		emit(name+suffixSum, desc, "", typeSum, temporalityCumulative, true,
-			labels, tempExtras(temporalityCumulative), *m.SampleSum)
+		emit(nameSum, desc, "", typeSum, temporalityCumulative, true,
+			"__temporality__", temporalityCumulative, "", "", *m.SampleSum)
 	}
 	var lastCumulative float64
 	for _, b := range m.Buckets {
 		lastCumulative = float64(b.CumulativeCount)
-		emit(name+suffixBucket, desc, "", typeHistogram, temporalityCumulative, true,
-			labels, leExtras(strconv.FormatFloat(b.UpperBound, 'f', -1, 64), temporalityCumulative),
+		emit(nameBucket, desc, "", typeHistogram, temporalityCumulative, true,
+			"__temporality__", temporalityCumulative, "le", strconv.FormatFloat(b.UpperBound, 'f', -1, 64),
 			float64(b.CumulativeCount))
 	}
 	// le=+Inf carries the total count. Prefer SampleCount; fall back to the last
@@ -316,24 +385,24 @@ func emitHistogram(emit emitFunc, name, desc string, labels map[string]string, m
 	} else if len(m.Buckets) == 0 {
 		return // nothing to anchor +Inf to
 	}
-	emit(name+suffixBucket, desc, "", typeHistogram, temporalityCumulative, true,
-		labels, leExtras("+Inf", temporalityCumulative), infValue)
+	emit(nameBucket, desc, "", typeHistogram, temporalityCumulative, true,
+		"__temporality__", temporalityCumulative, "le", "+Inf", infValue)
 }
 
 // emitSummary decomposes a summary into `.count`, `.sum` and
 // `.quantile{quantile=…}` samples.
-func emitSummary(emit emitFunc, name, desc string, labels map[string]string, m *zapmetricreceiver.Metric) {
+func emitSummary(emit emitFunc, nameCount, nameSum, nameQuantile, desc string, m *zapmetricreceiver.Metric) {
 	if m.SampleCount != nil {
-		emit(name+suffixCount, desc, unitCount, typeSum, temporalityCumulative, true,
-			labels, tempExtras(temporalityCumulative), float64(*m.SampleCount))
+		emit(nameCount, desc, unitCount, typeSum, temporalityCumulative, true,
+			"__temporality__", temporalityCumulative, "", "", float64(*m.SampleCount))
 	}
 	if m.SampleSum != nil {
-		emit(name+suffixSum, desc, "", typeSum, temporalityCumulative, true,
-			labels, tempExtras(temporalityCumulative), *m.SampleSum)
+		emit(nameSum, desc, "", typeSum, temporalityCumulative, true,
+			"__temporality__", temporalityCumulative, "", "", *m.SampleSum)
 	}
 	for _, q := range m.Quantiles {
-		emit(name+suffixQuantile, desc, "", typeSummary, temporalityCumulative, true,
-			labels, quantileExtras(strconv.FormatFloat(q.Quantile, 'f', -1, 64), temporalityCumulative),
+		emit(nameQuantile, desc, "", typeSummary, temporalityCumulative, true,
+			"__temporality__", temporalityCumulative, "quantile", strconv.FormatFloat(q.Quantile, 'f', -1, 64),
 			q.Value)
 	}
 }
@@ -359,22 +428,15 @@ func normalizedResource(batch *zapmetricreceiver.MetricBatch) map[string]string 
 	return r
 }
 
-func tempExtras(t string) map[string]string { return map[string]string{"__temporality__": t} }
-
-func leExtras(le, t string) map[string]string {
-	return map[string]string{"le": le, "__temporality__": t}
-}
-
-func quantileExtras(q, t string) map[string]string {
-	return map[string]string{"quantile": q, "__temporality__": t}
-}
-
 func (w *Writer) writeTimeSeries(ctx context.Context, rows []tsRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	stmt, err := w.conn.PrepareBatch(ctx,
-		fmt.Sprintf(timeSeriesSQLTmpl, w.db, w.tsTable), driver.WithReleaseConnection())
+	sql := w.tsSQL
+	if sql == "" {
+		sql = fmt.Sprintf(timeSeriesSQLTmpl, w.db, w.tsTable)
+	}
+	stmt, err := w.conn.PrepareBatch(ctx, sql, driver.WithReleaseConnection())
 	if err != nil {
 		return err
 	}
@@ -396,8 +458,11 @@ func (w *Writer) writeSamples(ctx context.Context, rows []sampleRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	stmt, err := w.conn.PrepareBatch(ctx,
-		fmt.Sprintf(samplesSQLTmpl, w.db, w.samplesTable), driver.WithReleaseConnection())
+	sql := w.samplesSQL
+	if sql == "" {
+		sql = fmt.Sprintf(samplesSQLTmpl, w.db, w.samplesTable)
+	}
+	stmt, err := w.conn.PrepareBatch(ctx, sql, driver.WithReleaseConnection())
 	if err != nil {
 		return err
 	}

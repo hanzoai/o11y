@@ -180,3 +180,31 @@ func TestFallbacksAndClamps(t *testing.T) {
 		t.Fatalf("severity clamp broken")
 	}
 }
+
+func TestJSONParityWithStdlib(t *testing.T) {
+	cases := []map[string]string{
+		nil,
+		{},
+		{"a": "1", "b": "two"},
+		{"html": "<script>&\"'\\/\n\r\t\x00\x08\x0c\x1f", "uni": "héllo\u2028world\u2029", "badutf8": string([]byte{0xff, 0xfe, 'a'})},
+	}
+	for _, m := range cases {
+		want, err := json.Marshal(m)
+		if err != nil {
+			t.Fatalf("json.Marshal: %v", err)
+		}
+		got, _ := appendJSONStringMap(nil, m, nil)
+		if string(got) != string(want) {
+			t.Fatalf("appendJSONStringMap mismatch:\n got: %s\nwant: %s", got, want)
+		}
+	}
+
+	floats := []float64{0, -0, 1, -1, 12.5, 0.000001, 0.0000009, 1e-7, 1e-12, 1e20, 1e21, 1e25, -3.141592653589793}
+	for _, f := range floats {
+		want := jsonScalar(f)
+		got := formatJSONFloat(f)
+		if got != want {
+			t.Fatalf("formatJSONFloat(%v) = %q, want %q", f, got, want)
+		}
+	}
+}

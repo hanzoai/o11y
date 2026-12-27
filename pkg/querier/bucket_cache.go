@@ -3,7 +3,6 @@ package querier
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -193,9 +192,7 @@ func (bc *bucketCache) Put(ctx context.Context, orgID valuer.UUID, q qbtypes.Que
 
 // generateCacheKey creates a unique cache key based on query fingerprint.
 func (bc *bucketCache) generateCacheKey(q qbtypes.Query) string {
-	fingerprint := q.Fingerprint()
-
-	return fmt.Sprintf("v5:query:%s", fingerprint)
+	return "v5:query:" + q.Fingerprint()
 }
 
 // findMissingRangesWithStep identifies time ranges not covered by cached buckets with step alignment.
@@ -458,18 +455,23 @@ func (bc *bucketCache) mergeBuckets(ctx context.Context, buckets []*qbtypes.Cach
 
 // mergeTimeSeriesValues merges time series data from multiple buckets.
 func (bc *bucketCache) mergeTimeSeriesValues(ctx context.Context, buckets []*qbtypes.CachedBucket) *qbtypes.TimeSeriesData {
-	// Estimate capacity based on bucket count
-	estimatedSeries := len(buckets) * 10
-
 	// Flat map with composite key for better performance
 	type seriesKey struct {
 		aggIndex int
 		key      string
 	}
-	seriesMap := make(map[seriesKey]*qbtypes.TimeSeries, estimatedSeries)
+	type seriesMergeState struct {
+		series *qbtypes.TimeSeries
+		maxTs  int64
+		sorted bool
+		seen   map[int64]struct{} // lazily initialized only on overlapping buckets
+	}
+
+	estimatedSeries := len(buckets) * 10
+	seriesMap := make(map[seriesKey]*seriesMergeState, estimatedSeries)
 
 	for _, bucket := range buckets {
-		var tsData *qbtypes.TimeSeriesData
+		var tsData qbtypes.TimeSeriesData
 		if err := json.Unmarshal(bucket.Value, &tsData); err != nil {
 			bc.logger.ErrorContext(ctx, "failed to unmarshal time series data", errors.Attr(err))
 			continue
@@ -477,45 +479,99 @@ func (bc *bucketCache) mergeTimeSeriesValues(ctx context.Context, buckets []*qbt
 
 		for _, aggBucket := range tsData.Aggregations {
 			for _, series := range aggBucket.Series {
-				// Create series key from labels
 				key := seriesKey{
 					aggIndex: aggBucket.Index,
 					key:      qbtypes.GetUniqueSeriesKey(series.Labels),
 				}
 
-				if existingSeries, ok := seriesMap[key]; ok {
-					// Merge values, avoiding duplicate timestamps
-					timestampMap := make(map[int64]bool)
-					for _, v := range existingSeries.Values {
-						timestampMap[v.Timestamp] = true
+				if state, ok := seriesMap[key]; ok {
+					vals := series.Values
+					if len(vals) == 0 {
+						continue
 					}
 
-					// Pre-allocate capacity for merged values
-					newCap := len(existingSeries.Values) + len(series.Values)
-					if cap(existingSeries.Values) < newCap {
-						newValues := make([]*qbtypes.TimeSeriesValue, len(existingSeries.Values), newCap)
-						copy(newValues, existingSeries.Values)
-						existingSeries.Values = newValues
+					// Fast path: non-overlapping strictly ascending bucket append
+					// needs zero map allocation and zero dedup lookups.
+					if state.seen == nil && state.sorted {
+						strictlyAfter := len(state.series.Values) == 0 || vals[0].Timestamp > state.maxTs
+						if strictlyAfter {
+							inOrder := true
+							prev := vals[0].Timestamp
+							for i := 1; i < len(vals); i++ {
+								if vals[i].Timestamp <= prev {
+									inOrder = false
+									break
+								}
+								prev = vals[i].Timestamp
+							}
+							if inOrder {
+								state.series.Values = append(state.series.Values, vals...)
+								state.maxTs = prev
+								continue
+							}
+						}
 					}
 
-					// Only add values with new timestamps
-					for _, v := range series.Values {
-						if !timestampMap[v.Timestamp] {
-							existingSeries.Values = append(existingSeries.Values, v)
+					// Slow path: buckets overlap or are unsorted; build dedup set
+					// ONCE per series rather than once per bucket.
+					if state.seen == nil {
+						state.seen = make(map[int64]struct{}, len(state.series.Values)+len(vals))
+						for _, v := range state.series.Values {
+							state.seen[v.Timestamp] = struct{}{}
+						}
+					}
+					for _, v := range vals {
+						if _, dup := state.seen[v.Timestamp]; !dup {
+							state.seen[v.Timestamp] = struct{}{}
+							if v.Timestamp < state.maxTs {
+								state.sorted = false
+							} else {
+								state.maxTs = v.Timestamp
+							}
+							state.series.Values = append(state.series.Values, v)
 						}
 					}
 				} else {
-					// New series
-					seriesMap[key] = series
+					st := &seriesMergeState{
+						series: series,
+						sorted: true,
+					}
+					if n := len(series.Values); n > 0 {
+						prev := series.Values[0].Timestamp
+						maxTs := prev
+						for i := 1; i < n; i++ {
+							ts := series.Values[i].Timestamp
+							if ts < prev {
+								st.sorted = false
+							}
+							if ts > maxTs {
+								maxTs = ts
+							}
+							prev = ts
+						}
+						st.maxTs = maxTs
+					}
+					seriesMap[key] = st
 				}
 			}
 		}
 	}
 
 	// Group series by aggregation index
-	aggMap := make(map[int][]*qbtypes.TimeSeries)
-	for key, series := range seriesMap {
-		aggMap[key.aggIndex] = append(aggMap[key.aggIndex], series)
+	aggMap := make(map[int][]*qbtypes.TimeSeries, 4)
+	for key, state := range seriesMap {
+		if !state.sorted {
+			slices.SortFunc(state.series.Values, func(a, b *qbtypes.TimeSeriesValue) int {
+				if a.Timestamp < b.Timestamp {
+					return -1
+				}
+				if a.Timestamp > b.Timestamp {
+					return 1
+				}
+				return 0
+			})
+		}
+		aggMap[key.aggIndex] = append(aggMap[key.aggIndex], state.series)
 	}
 
 	// Convert map back to slice
@@ -524,30 +580,6 @@ func (bc *bucketCache) mergeTimeSeriesValues(ctx context.Context, buckets []*qbt
 	}
 
 	for index, seriesList := range aggMap {
-		// Sort values by timestamp for each series
-		for _, s := range seriesList {
-			// Check if already sorted before sorting
-			needsSort := false
-			for i := 1; i < len(s.Values); i++ {
-				if s.Values[i].Timestamp < s.Values[i-1].Timestamp {
-					needsSort = true
-					break
-				}
-			}
-
-			if needsSort {
-				slices.SortFunc(s.Values, func(a, b *qbtypes.TimeSeriesValue) int {
-					if a.Timestamp < b.Timestamp {
-						return -1
-					}
-					if a.Timestamp > b.Timestamp {
-						return 1
-					}
-					return 0
-				})
-			}
-		}
-
 		result.Aggregations = append(result.Aggregations, &qbtypes.AggregationBucket{
 			Index:  index,
 			Series: seriesList,
@@ -642,19 +674,20 @@ func (bc *bucketCache) resultToBuckets(ctx context.Context, result *qbtypes.Resu
 
 // mergeAndDeduplicateBuckets combines and deduplicates bucket lists.
 func (bc *bucketCache) mergeAndDeduplicateBuckets(existing, fresh []*qbtypes.CachedBucket) []*qbtypes.CachedBucket {
-	// Create a map to deduplicate by time range
-	bucketMap := make(map[string]*qbtypes.CachedBucket)
+	type rangeKey struct {
+		start uint64
+		end   uint64
+	}
+	bucketMap := make(map[rangeKey]*qbtypes.CachedBucket, len(existing)+len(fresh))
 
 	// Add existing buckets
 	for _, bucket := range existing {
-		key := fmt.Sprintf("%d-%d", bucket.StartMs, bucket.EndMs)
-		bucketMap[key] = bucket
+		bucketMap[rangeKey{start: bucket.StartMs, end: bucket.EndMs}] = bucket
 	}
 
 	// Add/update with fresh buckets
 	for _, bucket := range fresh {
-		key := fmt.Sprintf("%d-%d", bucket.StartMs, bucket.EndMs)
-		bucketMap[key] = bucket
+		bucketMap[rangeKey{start: bucket.StartMs, end: bucket.EndMs}] = bucket
 	}
 
 	// Convert back to slice with pre-allocated capacity
@@ -694,16 +727,20 @@ func (bc *bucketCache) trimResultToFluxBoundary(result *qbtypes.Result, fluxBoun
 	case qbtypes.RequestTypeTimeSeries:
 		// Trim time series data
 		if tsData, ok := result.Value.(*qbtypes.TimeSeriesData); ok && tsData != nil {
-			trimmedData := &qbtypes.TimeSeriesData{}
+			trimmedData := &qbtypes.TimeSeriesData{
+				Aggregations: make([]*qbtypes.AggregationBucket, 0, len(tsData.Aggregations)),
+			}
 
 			for _, aggBucket := range tsData.Aggregations {
 				trimmedBucket := &qbtypes.AggregationBucket{
-					Index: aggBucket.Index,
+					Index:  aggBucket.Index,
+					Series: make([]*qbtypes.TimeSeries, 0, len(aggBucket.Series)),
 				}
 
 				for _, series := range aggBucket.Series {
 					trimmedSeries := &qbtypes.TimeSeries{
 						Labels: series.Labels,
+						Values: make([]*qbtypes.TimeSeriesValue, 0, len(series.Values)),
 					}
 
 					// Filter values to exclude those beyond flux boundary and partial values
@@ -773,21 +810,47 @@ func (bc *bucketCache) filterResultToTimeRange(result *qbtypes.Result, startMs, 
 				}
 
 				for _, series := range aggBucket.Series {
-					filteredSeries := &qbtypes.TimeSeries{
-						Labels: series.Labels,
-						Values: make([]*qbtypes.TimeSeriesValue, 0, len(series.Values)),
-					}
-
-					// Filter values to only include those within the requested time range
-					for _, value := range series.Values {
-						timestampMs := uint64(value.Timestamp)
-						if timestampMs >= startMs && timestampMs < endMs {
-							filteredSeries.Values = append(filteredSeries.Values, value)
+					vals := series.Values
+					var filteredVals []*qbtypes.TimeSeriesValue
+					if len(vals) > 0 {
+						lo, hi := -1, -1
+						contiguous := true
+						for i, value := range vals {
+							ts := uint64(value.Timestamp)
+							if ts >= startMs && ts < endMs {
+								if lo < 0 {
+									lo = i
+								} else if hi != i {
+									contiguous = false
+									break
+								}
+								hi = i + 1
+							}
 						}
+						if contiguous {
+							if lo >= 0 {
+								filteredVals = make([]*qbtypes.TimeSeriesValue, hi-lo)
+								copy(filteredVals, vals[lo:hi])
+							} else {
+								filteredVals = make([]*qbtypes.TimeSeriesValue, 0)
+							}
+						} else {
+							filteredVals = make([]*qbtypes.TimeSeriesValue, 0, len(vals))
+							for _, value := range vals {
+								ts := uint64(value.Timestamp)
+								if ts >= startMs && ts < endMs {
+									filteredVals = append(filteredVals, value)
+								}
+							}
+						}
+					} else {
+						filteredVals = make([]*qbtypes.TimeSeriesValue, 0)
 					}
 
-					// Always add series to preserve structure (even if empty)
-					filteredBucket.Series = append(filteredBucket.Series, filteredSeries)
+					filteredBucket.Series = append(filteredBucket.Series, &qbtypes.TimeSeries{
+						Labels: series.Labels,
+						Values: filteredVals,
+					})
 				}
 
 				// Only add bucket if it has series

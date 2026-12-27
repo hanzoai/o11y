@@ -1051,3 +1051,42 @@ func TestAbsValueExpression(t *testing.T) {
 	assert.Equal(t, 15.0, series.Values[0].Value) // |−10| + |5| = 15
 	assert.Equal(t, 24.0, series.Values[1].Value) // |20| + |−4| = 24
 }
+
+func TestFastFormulaParityWithGovaluate(t *testing.T) {
+	exprs := []string{
+		"A + B",
+		"A - B * 2 + 3.5 / B",
+		"(A + B) * (A - B)",
+		"sqrt(A * A + B * B)",
+		"-A + B ** 2",
+		"abs(-A) + log(B) + ln(B) + exp2(2) + log2(8) + exp10(2) + log10(100)",
+		"sin(radians(30)) + cos(radians(60)) + degrees(atan(1))",
+		"A % B + cbrt(27)",
+		"[A.0] + [B.1]",
+	}
+	vars := map[string]any{"A": 7.5, "B": 2.5, "A.0": 4.0, "B.1": 9.0}
+
+	for _, expr := range exprs {
+		t.Run(expr, func(t *testing.T) {
+			ev, err := NewFormulaEvaluator(expr, nil)
+			require.NoError(t, err)
+			require.NotNil(t, ev.fastProg, "expected fastProg for %q", expr)
+
+			wantAny, err := ev.expression.Evaluate(vars)
+			require.NoError(t, err)
+			want := wantAny.(float64)
+
+			varVals := make([]float64, len(ev.variables))
+			for i, name := range ev.variables {
+				varVals[i] = vars[name].(float64)
+			}
+			got := ev.fastProg.eval(varVals)
+			assert.InDelta(t, want, got, 1e-12)
+		})
+	}
+
+	// Unsupported syntax (ternary) must fall back gracefully to govaluate.
+	ev, err := NewFormulaEvaluator("A > 5 ? A : B", nil)
+	require.NoError(t, err)
+	assert.Nil(t, ev.fastProg)
+}
