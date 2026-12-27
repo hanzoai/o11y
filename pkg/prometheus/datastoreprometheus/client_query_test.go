@@ -11,7 +11,7 @@ import (
 	"hanzo.ai/o11y/pkg/telemetrystore/telemetrystoretest"
 
 	"github.com/DATA-DOG/go-sqlmock"
-	"github.com/prometheus/prometheus/prompb"
+	"github.com/prometheus/prometheus/model/labels"
 	"github.com/stretchr/testify/assert"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 )
@@ -29,7 +29,7 @@ func TestClient_QuerySamples(t *testing.T) {
 		name               string
 		start              int64
 		end                int64
-		fingerprints       map[uint64][]prompb.Label
+		fingerprints       map[uint64][]labels.Label
 		metricName         string
 		subQuery           string
 		args               []any
@@ -37,13 +37,13 @@ func TestClient_QuerySamples(t *testing.T) {
 		expectedTimeSeries int
 		expectError        bool
 		description        string
-		result             []*prompb.TimeSeries
+		result             []*timeSeries
 	}{
 		{
 			name:  "successful samples retrieval",
 			start: int64(1000),
 			end:   int64(2000),
-			fingerprints: map[uint64][]prompb.Label{
+			fingerprints: map[uint64][]labels.Label{
 				123: {
 					{Name: "__name__", Value: "cpu_usage"},
 					{Name: "instance", Value: "localhost:9090"},
@@ -70,22 +70,22 @@ func TestClient_QuerySamples(t *testing.T) {
 					dsmock.NewRows(cols, values),
 				)
 			},
-			result: []*prompb.TimeSeries{
+			result: []*timeSeries{
 				{
-					Labels: []prompb.Label{
+					Labels: []labels.Label{
 						{Name: "__name__", Value: "cpu_usage"},
 						{Name: "instance", Value: "localhost:9090"},
 					},
-					Samples: []prompb.Sample{
+					Samples: []floatSample{
 						{Timestamp: 1001, Value: 1.1},
 					},
 				},
 				{
-					Labels: []prompb.Label{
+					Labels: []labels.Label{
 						{Name: "__name__", Value: "cpu_usage"},
 						{Name: "instance", Value: "localhost:9091"},
 					},
-					Samples: []prompb.Sample{
+					Samples: []floatSample{
 						{Timestamp: 1001, Value: 1.2},
 					},
 				},
@@ -122,7 +122,7 @@ func TestClient_getFingerprintsFromDatastoreQuery(t *testing.T) {
 		{Name: "labels", Type: "String"},
 	}
 
-	sortLabels := func(ls []prompb.Label) {
+	sortLabels := func(ls []labels.Label) {
 		sort.Slice(ls, func(i, j int) bool {
 			if ls[i].Name == ls[j].Name {
 				return ls[i].Value < ls[j].Value
@@ -138,7 +138,7 @@ func TestClient_getFingerprintsFromDatastoreQuery(t *testing.T) {
 		subQuery   string
 		args       []any
 		setupMock  func(m datastoremock.Conn, args ...any)
-		want       map[uint64][]prompb.Label
+		want       map[uint64][]labels.Label
 		wantErr    bool
 	}{
 		{
@@ -160,7 +160,7 @@ func TestClient_getFingerprintsFromDatastoreQuery(t *testing.T) {
 				)
 			},
 
-			want: map[uint64][]prompb.Label{
+			want: map[uint64][]labels.Label{
 				123: {
 					{Name: "fingerprint", Value: "123"},
 					{Name: "t1", Value: "s1"},

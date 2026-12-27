@@ -3,7 +3,6 @@ package opamptypes
 import (
 	"time"
 
-	"github.com/open-telemetry/opamp-go/protobufs"
 	"github.com/uptrace/bun"
 	"hanzo.ai/o11y/pkg/sqlstore"
 	"hanzo.ai/o11y/pkg/types"
@@ -18,13 +17,23 @@ const (
 	AgentStatusDisconnected
 )
 
-var DeployStatusToProtoStatus = map[DeployStatus]protobufs.RemoteConfigStatuses{
-	PendingDeploy:       protobufs.RemoteConfigStatuses_RemoteConfigStatuses_UNSET,
-	Deploying:           protobufs.RemoteConfigStatuses_RemoteConfigStatuses_APPLYING,
-	Deployed:            protobufs.RemoteConfigStatuses_RemoteConfigStatuses_APPLIED,
-	DeployInitiated:     protobufs.RemoteConfigStatuses_RemoteConfigStatuses_APPLYING,
-	DeployFailed:        protobufs.RemoteConfigStatuses_RemoteConfigStatuses_FAILED,
-	DeployStatusUnknown: protobufs.RemoteConfigStatuses_RemoteConfigStatuses_UNSET,
+// RemoteConfigStatus represents the remote config application status reported by an agent.
+type RemoteConfigStatus int32
+
+const (
+	RemoteConfigStatusUnset    RemoteConfigStatus = 0
+	RemoteConfigStatusApplied  RemoteConfigStatus = 1
+	RemoteConfigStatusApplying RemoteConfigStatus = 2
+	RemoteConfigStatusFailed   RemoteConfigStatus = 3
+)
+
+var DeployStatusToRemoteConfigStatus = map[DeployStatus]RemoteConfigStatus{
+	PendingDeploy:       RemoteConfigStatusUnset,
+	Deploying:           RemoteConfigStatusApplying,
+	Deployed:            RemoteConfigStatusApplied,
+	DeployInitiated:     RemoteConfigStatusApplying,
+	DeployFailed:        RemoteConfigStatusFailed,
+	DeployStatusUnknown: RemoteConfigStatusUnset,
 }
 
 type StorableAgent struct {

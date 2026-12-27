@@ -2,13 +2,14 @@ package opamp
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
+	"sync"
 	"time"
 
-	"github.com/open-telemetry/opamp-go/protobufs"
-	"github.com/open-telemetry/opamp-go/server"
-	"github.com/open-telemetry/opamp-go/server/types"
+	"github.com/gorilla/websocket"
 
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/instrumentation"
@@ -19,19 +20,47 @@ import (
 var opAmpServer *Server
 
 type Server struct {
-	server server.OpAMPServer
-	agents *model.Agents
-	logger *slog.Logger
+	httpServer *http.Server
+	agents     *model.Agents
+	logger     *slog.Logger
 
 	agentConfigProvider AgentConfigProvider
 
 	// cleanups to be run when stopping the server
 	cleanups []func()
+	mu       sync.Mutex
 }
 
-const capabilities = protobufs.ServerCapabilities_ServerCapabilities_AcceptsEffectiveConfig |
-	protobufs.ServerCapabilities_ServerCapabilities_OffersRemoteConfig |
-	protobufs.ServerCapabilities_ServerCapabilities_AcceptsStatus
+const capabilities = model.ServerCapabilitiesAcceptsEffectiveConfig |
+	model.ServerCapabilitiesOffersRemoteConfig |
+	model.ServerCapabilitiesAcceptsStatus
+
+var wsUpgrader = websocket.Upgrader{
+	CheckOrigin: func(*http.Request) bool { return true },
+}
+
+type wsConnection struct {
+	conn *websocket.Conn
+	mu   sync.Mutex
+}
+
+func (c *wsConnection) Send(_ context.Context, msg *model.ServerToAgent) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.conn.WriteJSON(msg)
+}
+
+func (c *wsConnection) Disconnect() error {
+	return c.conn.Close()
+}
+
+func (c *wsConnection) RemoteAddr() net.Addr {
+	return c.conn.RemoteAddr()
+}
+
+func (c *wsConnection) Connection() net.Conn {
+	return c.conn.UnderlyingConn()
+}
 
 func InitializeServer(
 	agents *model.Agents,
@@ -47,29 +76,10 @@ func InitializeServer(
 		agentConfigProvider: agentConfigProvider,
 		logger:              instrumentation.Logger(),
 	}
-	opAmpServer.server = server.New(wrappedLogger(instrumentation.Logger()))
 	return opAmpServer
 }
 
 func (srv *Server) Start(listener string) error {
-	settings := server.StartSettings{
-		Settings: server.Settings{
-			Callbacks: types.Callbacks{
-				OnConnecting: func(request *http.Request) types.ConnectionResponse {
-					return types.ConnectionResponse{
-						Accept: true,
-						ConnectionCallbacks: types.ConnectionCallbacks{
-							OnMessage:         srv.OnMessage,
-							OnConnectionClose: srv.onDisconnect,
-						},
-					}
-				},
-			},
-		},
-		ListenEndpoint: listener,
-	}
-
-	// This will have to send request to all the agents of all tenants
 	unsubscribe := srv.agentConfigProvider.SubscribeToConfigUpdates(func() {
 		err := srv.agents.RecommendLatestConfigToAll(srv.agentConfigProvider)
 		if err != nil {
@@ -78,60 +88,104 @@ func (srv *Server) Start(listener string) error {
 			)
 		}
 	})
+	srv.mu.Lock()
 	srv.cleanups = append(srv.cleanups, unsubscribe)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", srv.handleWS)
+	httpSrv := &http.Server{
+		Addr:              listener,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	srv.httpServer = httpSrv
+	srv.mu.Unlock()
 
-	return srv.server.Start(settings)
+	ln, err := net.Listen("tcp", listener)
+	if err != nil {
+		return err
+	}
+	go func() {
+		if err := httpSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
+			srv.logger.Error("opamp ws server stopped unexpectedly", errors.Attr(err))
+		}
+	}()
+	return nil
+}
+
+func (srv *Server) handleWS(w http.ResponseWriter, r *http.Request) {
+	conn, err := wsUpgrader.Upgrade(w, r, nil)
+	if err != nil {
+		srv.logger.Error("opamp websocket upgrade failed", errors.Attr(err))
+		return
+	}
+	wsc := &wsConnection{conn: conn}
+	defer func() {
+		srv.onDisconnect(wsc)
+		_ = conn.Close()
+	}()
+
+	for {
+		_, payload, err := conn.ReadMessage()
+		if err != nil {
+			return
+		}
+		var msg model.AgentToServer
+		if err := json.Unmarshal(payload, &msg); err != nil {
+			srv.logger.Warn("opamp invalid JSON message", errors.Attr(err))
+			continue
+		}
+		resp := srv.OnMessage(r.Context(), wsc, &msg)
+		if resp != nil {
+			if err := wsc.Send(r.Context(), resp); err != nil {
+				return
+			}
+		}
+	}
 }
 
 func (srv *Server) Stop() {
-	for _, cleanup := range srv.cleanups {
+	srv.mu.Lock()
+	cleanups := srv.cleanups
+	srv.cleanups = nil
+	httpSrv := srv.httpServer
+	srv.mu.Unlock()
+
+	for _, cleanup := range cleanups {
 		defer cleanup()
 	}
 
-	_ = srv.server.Stop(context.Background())
+	if httpSrv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = httpSrv.Shutdown(ctx)
+	}
 }
 
-func (srv *Server) onDisconnect(conn types.Connection) {
+func (srv *Server) onDisconnect(conn model.Connection) {
 	srv.agents.RemoveConnection(conn)
 }
 
-// When the agent sends the message for the first time, then we need to know the orgID
-// For the subsequent requests, agents don't send the attributes unless something is changed
-// but we keep them in context mapped which is mapped to the instanceID, so we would know the
-// orgID from the context
-// note :- there can only be 50 agents in the db for a given orgID, we don't have a check in-memory but we delete from the db after insert.
-func (srv *Server) OnMessage(ctx context.Context, conn types.Connection, msg *protobufs.AgentToServer) *protobufs.ServerToAgent {
+func (srv *Server) OnMessage(ctx context.Context, conn model.Connection, msg *model.AgentToServer) *model.ServerToAgent {
 	agentID, _ := valuer.NewUUIDFromBytes(msg.GetInstanceUid())
 
-	// find the orgID, if nothing is found keep it empty.
-	// the find or create agent will return an error if orgID is empty
-	// thus retry will happen
 	var orgID valuer.UUID
 	orgIDs, err := srv.agents.OrgGetter.ListByOwnedKeyRange(context.Background())
 	if err == nil && len(orgIDs) == 1 {
 		orgID = orgIDs[0].ID
 	}
 
-	// when a new org is created and the agent is not able to register
-	// the changes in pkg/query-service/app/opamp/model/agent.go 270 - 277 takes care that
-	// agents sends the effective config when we processStatusUpdate.
 	agent, created, err := srv.agents.FindOrCreateAgent(agentID.String(), conn, orgID)
 	if err != nil {
 		srv.logger.Error("failed to find or create agent", "agent_id", agentID.String(), errors.Attr(err))
 
-		// Return error response according to OpAMP protocol
-		return &protobufs.ServerToAgent{
+		return &model.ServerToAgent{
 			InstanceUid: msg.GetInstanceUid(),
-			ErrorResponse: &protobufs.ServerErrorResponse{
-				Type: protobufs.ServerErrorResponseType_ServerErrorResponseType_Unavailable,
-				Details: &protobufs.ServerErrorResponse_RetryInfo{
-					RetryInfo: &protobufs.RetryInfo{
-						RetryAfterNanoseconds: uint64(5 * time.Second), // minimum recommended retry interval
-					},
+			ErrorResponse: &model.ServerErrorResponse{
+				Type: model.ServerErrorResponseTypeUnavailable,
+				RetryInfo: &model.RetryInfo{
+					RetryAfterNanoseconds: uint64(5 * time.Second),
 				},
 			},
-			// Note: refer to opamp/model/agent.go; look for `Flags` keyword
-			// Flags: uint64(protobufs.ServerToAgentFlags_ServerToAgentFlags_ReportFullState),
 		}
 	}
 
@@ -144,7 +198,7 @@ func (srv *Server) OnMessage(ctx context.Context, conn types.Connection, msg *pr
 		)
 	}
 
-	response := &protobufs.ServerToAgent{
+	response := &model.ServerToAgent{
 		InstanceUid:  msg.GetInstanceUid(),
 		Capabilities: uint64(capabilities),
 	}
@@ -154,8 +208,6 @@ func (srv *Server) OnMessage(ctx context.Context, conn types.Connection, msg *pr
 	return response
 }
 
-// global var methods to support singleton pattern. we want to discourage
-// allow multiple servers in one installation
 func Ready() bool {
 	if opAmpServer == nil {
 		return false

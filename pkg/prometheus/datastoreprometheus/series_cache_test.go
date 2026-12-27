@@ -10,7 +10,7 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	dsmock "github.com/hanzo-ds/mock"
-	"github.com/prometheus/prometheus/prompb"
+	"github.com/prometheus/prometheus/model/labels"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/factory"
@@ -26,12 +26,12 @@ func TestSeriesCache_HitAndNoDuplicateLoad(t *testing.T) {
 	now := time.Unix(1700000000, 0)
 	cache := newSeriesCacheWithClock(16, 60*time.Second, func() time.Time { return now })
 
-	want := map[uint64][]prompb.Label{
+	want := map[uint64][]labels.Label{
 		42: {{Name: "__name__", Value: "k8s.node.filesystem.usage"}, {Name: "host", Value: "node-1"}},
 	}
 
 	var calls atomic.Int32
-	loader := func(context.Context) (map[uint64][]prompb.Label, error) {
+	loader := func(context.Context) (map[uint64][]labels.Label, error) {
 		calls.Add(1)
 		return want, nil
 	}
@@ -54,9 +54,9 @@ func TestSeriesCache_TTLExpiration(t *testing.T) {
 	cache := newSeriesCacheWithClock(16, 60*time.Second, func() time.Time { return now })
 
 	var calls atomic.Int32
-	loader := func(context.Context) (map[uint64][]prompb.Label, error) {
+	loader := func(context.Context) (map[uint64][]labels.Label, error) {
 		n := calls.Add(1)
-		return map[uint64][]prompb.Label{
+		return map[uint64][]labels.Label{
 			uint64(n): {{Name: "gen", Value: string(rune('0' + n))}},
 		}, nil
 	}
@@ -85,8 +85,8 @@ func TestSeriesCache_BoundedLRUEviction(t *testing.T) {
 	now := time.Unix(1700000000, 0)
 	cache := newSeriesCacheWithClock(3, 60*time.Second, func() time.Time { return now })
 
-	makeVal := func(fp uint64) map[uint64][]prompb.Label {
-		return map[uint64][]prompb.Label{fp: {{Name: "k", Value: "v"}}}
+	makeVal := func(fp uint64) map[uint64][]labels.Label {
+		return map[uint64][]labels.Label{fp: {{Name: "k", Value: "v"}}}
 	}
 
 	cache.set("k1", makeVal(1))
@@ -120,11 +120,11 @@ func TestSeriesCache_SingleflightCoalescing(t *testing.T) {
 	release := make(chan struct{})
 	var loads atomic.Int32
 
-	want := map[uint64][]prompb.Label{
+	want := map[uint64][]labels.Label{
 		99: {{Name: "__name__", Value: "hanzo_service_up"}},
 	}
 
-	loader := func(context.Context) (map[uint64][]prompb.Label, error) {
+	loader := func(context.Context) (map[uint64][]labels.Label, error) {
 		if loads.Add(1) == 1 {
 			close(started)
 		}
@@ -134,7 +134,7 @@ func TestSeriesCache_SingleflightCoalescing(t *testing.T) {
 
 	var wg sync.WaitGroup
 	wg.Add(callers)
-	results := make([]map[uint64][]prompb.Label, callers)
+	results := make([]map[uint64][]labels.Label, callers)
 	errs := make([]error, callers)
 
 	for i := 0; i < callers; i++ {
@@ -162,11 +162,11 @@ func TestSeriesCache_SingleflightCallerCancelDoesNotFailSiblings(t *testing.T) {
 
 	started := make(chan struct{})
 	release := make(chan struct{})
-	want := map[uint64][]prompb.Label{
+	want := map[uint64][]labels.Label{
 		7: {{Name: "__name__", Value: "system.filesystem.usage"}},
 	}
 
-	loader := func(loadCtx context.Context) (map[uint64][]prompb.Label, error) {
+	loader := func(loadCtx context.Context) (map[uint64][]labels.Label, error) {
 		close(started)
 		<-release
 		// Load context must stay alive even though caller 1 canceled.
@@ -188,7 +188,7 @@ func TestSeriesCache_SingleflightCallerCancelDoesNotFailSiblings(t *testing.T) {
 	<-started
 
 	type res2 struct {
-		fps map[uint64][]prompb.Label
+		fps map[uint64][]labels.Label
 		err error
 	}
 	resCh2 := make(chan res2, 1)
@@ -212,16 +212,16 @@ func TestSeriesCache_ErrorsNotCached(t *testing.T) {
 
 	var calls atomic.Int32
 	boom := errors.New("clickhouse transient error")
-	want := map[uint64][]prompb.Label{1: {{Name: "a", Value: "b"}}}
+	want := map[uint64][]labels.Label{1: {{Name: "a", Value: "b"}}}
 
-	_, err := cache.getOrLoad(context.Background(), "k-err", func(context.Context) (map[uint64][]prompb.Label, error) {
+	_, err := cache.getOrLoad(context.Background(), "k-err", func(context.Context) (map[uint64][]labels.Label, error) {
 		calls.Add(1)
 		return nil, boom
 	})
 	require.ErrorIs(t, err, boom)
 	assert.Equal(t, 0, cache.len())
 
-	got, err := cache.getOrLoad(context.Background(), "k-err", func(context.Context) (map[uint64][]prompb.Label, error) {
+	got, err := cache.getOrLoad(context.Background(), "k-err", func(context.Context) (map[uint64][]labels.Label, error) {
 		calls.Add(1)
 		return want, nil
 	})
@@ -234,8 +234,8 @@ func TestSeriesCache_TenantIsolation(t *testing.T) {
 	hour := time.Hour.Milliseconds()
 	start := int64(500) * hour
 	end := start + 30*time.Minute.Milliseconds()
-	matchers := []*prompb.LabelMatcher{
-		{Type: prompb.LabelMatcher_EQ, Name: "__name__", Value: "hanzo_service_up"},
+	matchers := []*labels.Matcher{
+		labels.MustNewMatcher(labels.MatchEqual, "__name__", "hanzo_service_up"),
 	}
 
 	keyFor := func(ctx context.Context) string {
@@ -280,17 +280,17 @@ func TestBuildSeriesCacheKey_MatcherOrderAndWindowBuckets(t *testing.T) {
 	hour := time.Hour.Milliseconds()
 	start := int64(500) * hour
 
-	m1 := []*prompb.LabelMatcher{
-		{Type: prompb.LabelMatcher_EQ, Name: "host", Value: "n1"},
-		{Type: prompb.LabelMatcher_RE, Name: "mountpoint", Value: "/|/data"},
+	m1 := []*labels.Matcher{
+		labels.MustNewMatcher(labels.MatchEqual, "host", "n1"),
+		labels.MustNewMatcher(labels.MatchRegexp, "mountpoint", "/|/data"),
 	}
-	m2 := []*prompb.LabelMatcher{
-		{Type: prompb.LabelMatcher_RE, Name: "mountpoint", Value: "/|/data"},
-		{Type: prompb.LabelMatcher_EQ, Name: "host", Value: "n1"},
+	m2 := []*labels.Matcher{
+		labels.MustNewMatcher(labels.MatchRegexp, "mountpoint", "/|/data"),
+		labels.MustNewMatcher(labels.MatchEqual, "host", "n1"),
 	}
-	m3 := []*prompb.LabelMatcher{
-		{Type: prompb.LabelMatcher_EQ, Name: "host", Value: "n2"},
-		{Type: prompb.LabelMatcher_RE, Name: "mountpoint", Value: "/|/data"},
+	m3 := []*labels.Matcher{
+		labels.MustNewMatcher(labels.MatchEqual, "host", "n2"),
+		labels.MustNewMatcher(labels.MatchRegexp, "mountpoint", "/|/data"),
 	}
 
 	// Reordered matchers + 30s-apart evals within the same hour must share a key.
@@ -318,7 +318,7 @@ func TestBuildSeriesCacheKey_MatcherOrderAndWindowBuckets(t *testing.T) {
 func TestClient_Read_SeriesCacheEndToEnd(t *testing.T) {
 	store := telemetrystoretest.New(telemetrystore.Config{Provider: "datastore"}, sqlmock.QueryMatcherRegexp)
 	settings := factory.NewScopedProviderSettings(instrumentationtest.New().ToProviderSettings(), "test")
-	rc := NewReadClient(settings, store)
+	rc := newClient(settings, store)
 
 	seriesCols := []dsmock.ColumnType{
 		{Name: "fingerprint", Type: "UInt64"},
@@ -371,24 +371,24 @@ func TestClient_Read_SeriesCacheEndToEnd(t *testing.T) {
 			{"k8s.node.filesystem.usage", uint64(202), t2End - 1000, 42.0, uint32(0)},
 		}))
 
-	matchers := []*prompb.LabelMatcher{
-		{Type: prompb.LabelMatcher_EQ, Name: "__name__", Value: "k8s.node.filesystem.usage"},
+	matchers := []*labels.Matcher{
+		labels.MustNewMatcher(labels.MatchEqual, "__name__", "k8s.node.filesystem.usage"),
 	}
 
 	ctxOrgA := authtypes.NewContextWithTenant(context.Background(), "org-a")
 	ctxOrgB := authtypes.NewContextWithTenant(context.Background(), "org-b")
 
-	ss1, err := rc.Read(ctxOrgA, &prompb.Query{StartTimestampMs: t1Start, EndTimestampMs: t1End, Matchers: matchers}, true)
+	ss1, err := rc.Read(ctxOrgA, &query{StartTimestampMs: t1Start, EndTimestampMs: t1End, Matchers: matchers}, true)
 	require.NoError(t, err)
 	require.True(t, ss1.Next())
 	assert.Equal(t, "org-a", ss1.At().Labels().Get("tenant"))
 
-	ss2, err := rc.Read(ctxOrgA, &prompb.Query{StartTimestampMs: t2Start, EndTimestampMs: t2End, Matchers: matchers}, true)
+	ss2, err := rc.Read(ctxOrgA, &query{StartTimestampMs: t2Start, EndTimestampMs: t2End, Matchers: matchers}, true)
 	require.NoError(t, err)
 	require.True(t, ss2.Next())
 	assert.Equal(t, "org-a", ss2.At().Labels().Get("tenant"))
 
-	ss3, err := rc.Read(ctxOrgB, &prompb.Query{StartTimestampMs: t2Start, EndTimestampMs: t2End, Matchers: matchers}, true)
+	ss3, err := rc.Read(ctxOrgB, &query{StartTimestampMs: t2Start, EndTimestampMs: t2End, Matchers: matchers}, true)
 	require.NoError(t, err)
 	require.True(t, ss3.Next())
 	assert.Equal(t, "org-b", ss3.At().Labels().Get("tenant"))

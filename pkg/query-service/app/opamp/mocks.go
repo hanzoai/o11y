@@ -9,31 +9,31 @@ import (
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/rawbytes"
 	"github.com/knadh/koanf/v2"
-	"github.com/open-telemetry/opamp-go/protobufs"
 	"github.com/pkg/errors"
+	model "hanzo.ai/o11y/pkg/query-service/app/opamp/model"
 	"hanzo.ai/o11y/pkg/types/opamptypes"
 	"hanzo.ai/o11y/pkg/valuer"
 )
 
 type MockOpAmpConnection struct {
-	ServerToAgentMsgs []*protobufs.ServerToAgent
+	ServerToAgentMsgs []*model.ServerToAgent
 }
 
-func (conn *MockOpAmpConnection) Send(ctx context.Context, msg *protobufs.ServerToAgent) error {
+func (conn *MockOpAmpConnection) Send(ctx context.Context, msg *model.ServerToAgent) error {
 	conn.ServerToAgentMsgs = append(conn.ServerToAgentMsgs, msg)
 	return nil
 }
 
-func (conn *MockOpAmpConnection) LatestMsgFromServer() *protobufs.ServerToAgent {
+func (conn *MockOpAmpConnection) LatestMsgFromServer() *model.ServerToAgent {
 	if len(conn.ServerToAgentMsgs) < 1 {
 		return nil
 	}
 	return conn.ServerToAgentMsgs[len(conn.ServerToAgentMsgs)-1]
 }
 
-func (conn *MockOpAmpConnection) ClearMsgsFromServer() []*protobufs.ServerToAgent {
+func (conn *MockOpAmpConnection) ClearMsgsFromServer() []*model.ServerToAgent {
 	msgs := conn.ServerToAgentMsgs
-	conn.ServerToAgentMsgs = []*protobufs.ServerToAgent{}
+	conn.ServerToAgentMsgs = []*model.ServerToAgent{}
 	return msgs
 }
 

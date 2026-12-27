@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/expr-lang/expr/vm"
-	"github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/adapter"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/entry"
 	stanzahelper "github.com/open-telemetry/opentelemetry-collector-contrib/pkg/stanza/operator/helper"
 	"go.opentelemetry.io/collector/component"
@@ -111,7 +110,7 @@ func simulateLogsProcessing(
 			}
 		}
 		if len(kept) > 0 {
-			outPLogs = append(outPLogs, adapter.ConvertEntries(kept))
+			outPLogs = append(outPLogs, entriesToPlogs(kept))
 		}
 	}
 
@@ -781,4 +780,47 @@ func plogToEntries(pl plog.Logs) []*entry.Entry {
 		}
 	}
 	return out
+}
+
+func entriesToPlogs(entries []*entry.Entry) plog.Logs {
+	pl := plog.NewLogs()
+	for _, e := range entries {
+		rl := pl.ResourceLogs().AppendEmpty()
+		if len(e.Resource) > 0 {
+			_ = rl.Resource().Attributes().FromRaw(e.Resource)
+		}
+		sl := rl.ScopeLogs().AppendEmpty()
+		if e.ScopeName != "" {
+			sl.Scope().SetName(e.ScopeName)
+		}
+		lr := sl.LogRecords().AppendEmpty()
+		if !e.Timestamp.IsZero() {
+			lr.SetTimestamp(pcommon.NewTimestampFromTime(e.Timestamp))
+		}
+		if !e.ObservedTimestamp.IsZero() {
+			lr.SetObservedTimestamp(pcommon.NewTimestampFromTime(e.ObservedTimestamp))
+		}
+		lr.SetSeverityNumber(plog.SeverityNumber(e.Severity))
+		lr.SetSeverityText(e.SeverityText)
+		if e.Body != nil {
+			_ = lr.Body().FromRaw(e.Body)
+		}
+		if len(e.Attributes) > 0 {
+			_ = lr.Attributes().FromRaw(e.Attributes)
+		}
+		if len(e.TraceID) == 16 {
+			var tid [16]byte
+			copy(tid[:], e.TraceID)
+			lr.SetTraceID(tid)
+		}
+		if len(e.SpanID) == 8 {
+			var sid [8]byte
+			copy(sid[:], e.SpanID)
+			lr.SetSpanID(sid)
+		}
+		if len(e.TraceFlags) > 0 {
+			lr.SetFlags(plog.LogRecordFlags(e.TraceFlags[0]))
+		}
+	}
+	return pl
 }

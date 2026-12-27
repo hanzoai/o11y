@@ -8,10 +8,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/prometheus/prometheus/model/labels"
 	promValue "github.com/prometheus/prometheus/model/value"
-	"github.com/prometheus/prometheus/prompb"
 	"github.com/prometheus/prometheus/storage"
-	"github.com/prometheus/prometheus/storage/remote"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/query-service/constants"
@@ -27,7 +26,7 @@ type client struct {
 	seriesCache    *seriesCache
 }
 
-func NewReadClient(settings factory.ScopedProviderSettings, telemetryStore telemetrystore.TelemetryStore) remote.ReadClient {
+func newClient(settings factory.ScopedProviderSettings, telemetryStore telemetrystore.TelemetryStore) *client {
 	return &client{
 		settings:       settings,
 		telemetryStore: telemetryStore,
@@ -35,46 +34,51 @@ func NewReadClient(settings factory.ScopedProviderSettings, telemetryStore telem
 	}
 }
 
-func (client *client) Read(ctx context.Context, query *prompb.Query, sortSeries bool) (storage.SeriesSet, error) {
-	if len(query.Matchers) == 2 {
+// NewQueryable returns a native storage.Queryable backed directly by the datastore.
+func NewQueryable(settings factory.ScopedProviderSettings, telemetryStore telemetrystore.TelemetryStore) storage.Queryable {
+	return &queryable{reader: newClient(settings, telemetryStore)}
+}
+
+func (client *client) Read(ctx context.Context, q *query, sortSeries bool) (storage.SeriesSet, error) {
+	if len(q.Matchers) == 2 {
 		var hasJob bool
 		var queryString string
-		for _, m := range query.Matchers {
-			if m.Type == prompb.LabelMatcher_EQ && m.Name == "job" && m.Value == "rawsql" {
+		for _, m := range q.Matchers {
+			if m.Type == labels.MatchEqual && m.Name == "job" && m.Value == "rawsql" {
 				hasJob = true
 			}
-			if m.Type == prompb.LabelMatcher_EQ && m.Name == "query" {
+			if m.Type == labels.MatchEqual && m.Name == "query" {
 				queryString = m.Value
 			}
 		}
 
 		if hasJob && queryString != "" {
-			res, err := client.queryRaw(ctx, queryString, int64(query.EndTimestampMs))
+			res, err := client.queryRaw(ctx, queryString, q.EndTimestampMs)
 			if err != nil {
 				return nil, err
 			}
 
-			return remote.FromQueryResult(sortSeries, res), nil
+			return toSeriesSet(sortSeries, res), nil
 		}
 	}
 
 	var metricName string
-	for _, matcher := range query.Matchers {
+	for _, matcher := range q.Matchers {
 		if matcher.Name == "__name__" {
 			metricName = matcher.Value
 		}
 	}
 
-	datastoreQuery, args, err := client.queryToDatastoreQuery(ctx, query, metricName, false)
+	datastoreQuery, args, err := client.queryToDatastoreQuery(ctx, q, metricName, false)
 	if err != nil {
 		return nil, err
 	}
 
-	var fingerprints map[uint64][]prompb.Label
+	var fingerprints map[uint64][]labels.Label
 	if client.seriesCache != nil {
-		start, end, tableName := getStartAndEndAndTableName(query.StartTimestampMs, query.EndTimestampMs)
-		cacheKey := buildSeriesCacheKey(ctx, metricName, tableName, start, end, !constants.IsDotMetricsEnabled, query.Matchers)
-		fingerprints, err = client.seriesCache.getOrLoad(ctx, cacheKey, func(loadCtx context.Context) (map[uint64][]prompb.Label, error) {
+		start, end, tableName := getStartAndEndAndTableName(q.StartTimestampMs, q.EndTimestampMs)
+		cacheKey := buildSeriesCacheKey(ctx, metricName, tableName, start, end, !constants.IsDotMetricsEnabled, q.Matchers)
+		fingerprints, err = client.seriesCache.getOrLoad(ctx, cacheKey, func(loadCtx context.Context) (map[uint64][]labels.Label, error) {
 			return client.getFingerprintsFromDatastoreQuery(loadCtx, datastoreQuery, args)
 		})
 	} else {
@@ -84,25 +88,23 @@ func (client *client) Read(ctx context.Context, query *prompb.Query, sortSeries 
 		return nil, err
 	}
 	if len(fingerprints) == 0 {
-		return remote.FromQueryResult(sortSeries, new(prompb.QueryResult)), nil
+		return storage.EmptySeriesSet(), nil
 	}
 
-	datastoreSubQuery, args, err := client.queryToDatastoreQuery(ctx, query, metricName, true)
+	datastoreSubQuery, args, err := client.queryToDatastoreQuery(ctx, q, metricName, true)
 	if err != nil {
 		return nil, err
 	}
 
-	res := new(prompb.QueryResult)
-	timeseries, err := client.querySamples(ctx, int64(query.StartTimestampMs), int64(query.EndTimestampMs), fingerprints, metricName, datastoreSubQuery, args)
+	timeseries, err := client.querySamples(ctx, q.StartTimestampMs, q.EndTimestampMs, fingerprints, metricName, datastoreSubQuery, args)
 	if err != nil {
 		return nil, err
 	}
-	res.Timeseries = timeseries
 
-	return remote.FromQueryResult(sortSeries, res), nil
+	return toSeriesSet(sortSeries, timeseries), nil
 }
 
-func (c *client) ReadMultiple(ctx context.Context, queries []*prompb.Query, sortSeries bool) (storage.SeriesSet, error) {
+func (c *client) ReadMultiple(ctx context.Context, queries []*query, sortSeries bool) (storage.SeriesSet, error) {
 	if len(queries) == 0 {
 		return storage.EmptySeriesSet(), nil
 	}
@@ -119,7 +121,7 @@ func (c *client) ReadMultiple(ctx context.Context, queries []*prompb.Query, sort
 	var wg sync.WaitGroup
 	wg.Add(len(queries))
 	for i, q := range queries {
-		go func(i int, q *prompb.Query) {
+		go func(i int, q *query) {
 			defer wg.Done()
 			ss, err := c.Read(ctx, q, sortSeries)
 			results[i] = result{ss, err}
@@ -137,7 +139,7 @@ func (c *client) ReadMultiple(ctx context.Context, queries []*prompb.Query, sort
 	return storage.NewMergeSeriesSet(sets, 0, storage.ChainedSeriesMerge), nil
 }
 
-func (client *client) queryToDatastoreQuery(_ context.Context, query *prompb.Query, metricName string, subQuery bool) (string, []any, error) {
+func (client *client) queryToDatastoreQuery(_ context.Context, q *query, metricName string, subQuery bool) (string, []any, error) {
 	var datastoreQuery string
 	var conditions []string
 	var argCount = 0
@@ -147,7 +149,7 @@ func (client *client) queryToDatastoreQuery(_ context.Context, query *prompb.Que
 		selectString = "fingerprint"
 	}
 
-	start, end, tableName := getStartAndEndAndTableName(query.StartTimestampMs, query.EndTimestampMs)
+	start, end, tableName := getStartAndEndAndTableName(q.StartTimestampMs, q.EndTimestampMs)
 
 	var args []any
 	conditions = append(conditions, fmt.Sprintf("metric_name = $%d", argCount+1))
@@ -159,15 +161,15 @@ func (client *client) queryToDatastoreQuery(_ context.Context, query *prompb.Que
 	conditions = append(conditions, fmt.Sprintf("__normalized = %v", normalized))
 
 	args = append(args, metricName)
-	for _, m := range query.Matchers {
+	for _, m := range q.Matchers {
 		switch m.Type {
-		case prompb.LabelMatcher_EQ:
+		case labels.MatchEqual:
 			conditions = append(conditions, fmt.Sprintf("JSONExtractString(labels, $%d) = $%d", argCount+2, argCount+3))
-		case prompb.LabelMatcher_NEQ:
+		case labels.MatchNotEqual:
 			conditions = append(conditions, fmt.Sprintf("JSONExtractString(labels, $%d) != $%d", argCount+2, argCount+3))
-		case prompb.LabelMatcher_RE:
+		case labels.MatchRegexp:
 			conditions = append(conditions, fmt.Sprintf("match(JSONExtractString(labels, $%d), $%d)", argCount+2, argCount+3))
-		case prompb.LabelMatcher_NRE:
+		case labels.MatchNotRegexp:
 			conditions = append(conditions, fmt.Sprintf("not match(JSONExtractString(labels, $%d), $%d)", argCount+2, argCount+3))
 		default:
 			return "", nil, errors.NewInvalidInputf(errors.CodeInvalidInput, "unsupported or invalid matcher type: %s", m.Type.String())
@@ -183,7 +185,7 @@ func (client *client) queryToDatastoreQuery(_ context.Context, query *prompb.Que
 	return datastoreQuery, args, nil
 }
 
-func (client *client) getFingerprintsFromDatastoreQuery(ctx context.Context, query string, args []any) (map[uint64][]prompb.Label, error) {
+func (client *client) getFingerprintsFromDatastoreQuery(ctx context.Context, query string, args []any) (map[uint64][]labels.Label, error) {
 	ctx = client.withDatastorePrometheusContext(ctx, "getFingerprintsFromDatastoreQuery")
 	rows, err := client.telemetryStore.Datastore().Query(ctx, query, args...)
 	if err != nil {
@@ -191,7 +193,7 @@ func (client *client) getFingerprintsFromDatastoreQuery(ctx context.Context, que
 	}
 	defer rows.Close()
 
-	fingerprints := make(map[uint64][]prompb.Label)
+	fingerprints := make(map[uint64][]labels.Label)
 
 	var fingerprint uint64
 	var labelString string
@@ -200,12 +202,12 @@ func (client *client) getFingerprintsFromDatastoreQuery(ctx context.Context, que
 			return nil, err
 		}
 
-		labels, _, err := unmarshalLabels(labelString, fingerprint)
+		lbls, _, err := unmarshalLabels(labelString, fingerprint)
 		if err != nil {
 			return nil, err
 		}
 
-		fingerprints[fingerprint] = labels
+		fingerprints[fingerprint] = lbls
 	}
 
 	if err := rows.Err(); err != nil {
@@ -232,7 +234,7 @@ func buildSamplesQuery(start int64, end int64, metricName string, subQuery strin
 	return query, allArgs
 }
 
-func (client *client) querySamples(ctx context.Context, start int64, end int64, fingerprints map[uint64][]prompb.Label, metricName string, subQuery string, args []any) ([]*prompb.TimeSeries, error) {
+func (client *client) querySamples(ctx context.Context, start int64, end int64, fingerprints map[uint64][]labels.Label, metricName string, subQuery string, args []any) ([]*timeSeries, error) {
 	ctx = client.withDatastorePrometheusContext(ctx, "querySamples")
 
 	query, allArgs := buildSamplesQuery(start, end, metricName, subQuery, args)
@@ -243,8 +245,8 @@ func (client *client) querySamples(ctx context.Context, start int64, end int64, 
 	}
 	defer rows.Close()
 
-	var res []*prompb.TimeSeries
-	var ts *prompb.TimeSeries
+	var res []*timeSeries
+	var ts *timeSeries
 	var fingerprint, prevFingerprint uint64
 	var timestampMs, prevTimestamp int64
 	var value float64
@@ -257,17 +259,14 @@ func (client *client) querySamples(ctx context.Context, start int64, end int64, 
 			return nil, err
 		}
 
-		// collect samples in time series
 		if fingerprint != prevFingerprint {
-			// add collected time series to result
 			prevFingerprint = fingerprint
 			if ts != nil {
 				res = append(res, ts)
 			}
 
-			labels := fingerprints[fingerprint]
-			ts = &prompb.TimeSeries{
-				Labels: labels,
+			ts = &timeSeries{
+				Labels: fingerprints[fingerprint],
 			}
 			prevTimestamp = math.MinInt64
 		}
@@ -281,14 +280,12 @@ func (client *client) querySamples(ctx context.Context, start int64, end int64, 
 		}
 		prevTimestamp = timestampMs
 
-		// add samples to current time series
-		ts.Samples = append(ts.Samples, prompb.Sample{
+		ts.Samples = append(ts.Samples, floatSample{
 			Timestamp: timestampMs,
 			Value:     value,
 		})
 	}
 
-	// add last time series
 	if ts != nil {
 		res = append(res, ts)
 	}
@@ -300,7 +297,7 @@ func (client *client) querySamples(ctx context.Context, start int64, end int64, 
 	return res, nil
 }
 
-func (client *client) queryRaw(ctx context.Context, query string, ts int64) (*prompb.QueryResult, error) {
+func (client *client) queryRaw(ctx context.Context, query string, ts int64) ([]*timeSeries, error) {
 	ctx = client.withDatastorePrometheusContext(ctx, "queryRaw")
 
 	rows, err := client.telemetryStore.Datastore().Query(ctx, query)
@@ -310,7 +307,7 @@ func (client *client) queryRaw(ctx context.Context, query string, ts int64) (*pr
 	defer rows.Close()
 
 	columns := rows.Columns()
-	var res prompb.QueryResult
+	var res []*timeSeries
 	targets := make([]any, len(columns))
 	for i := range targets {
 		targets[i] = new(scanner)
@@ -321,7 +318,7 @@ func (client *client) queryRaw(ctx context.Context, query string, ts int64) (*pr
 			return nil, err
 		}
 
-		labels := make([]prompb.Label, 0, len(columns))
+		lbls := make([]labels.Label, 0, len(columns))
 		var value float64
 		for i, c := range columns {
 			v := targets[i].(*scanner)
@@ -329,16 +326,16 @@ func (client *client) queryRaw(ctx context.Context, query string, ts int64) (*pr
 			case "value":
 				value = v.f
 			default:
-				labels = append(labels, prompb.Label{
+				lbls = append(lbls, labels.Label{
 					Name:  c,
 					Value: v.s,
 				})
 			}
 		}
 
-		res.Timeseries = append(res.Timeseries, &prompb.TimeSeries{
-			Labels: labels,
-			Samples: []prompb.Sample{{
+		res = append(res, &timeSeries{
+			Labels: lbls,
+			Samples: []floatSample{{
 				Value:     value,
 				Timestamp: ts,
 			}},
@@ -348,7 +345,7 @@ func (client *client) queryRaw(ctx context.Context, query string, ts int64) (*pr
 		return nil, err
 	}
 
-	return &res, nil
+	return res, nil
 }
 
 func (client *client) withDatastorePrometheusContext(ctx context.Context, functionName string) context.Context {

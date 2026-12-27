@@ -11,7 +11,6 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	contribsdkconfig "go.opentelemetry.io/contrib/config"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	otelprom "go.opentelemetry.io/otel/exporters/prometheus"
@@ -21,8 +20,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 )
 
-// readerWithServer wraps a metric reader with an HTTP server for proper shutdown
-// This mirrors the upstream contrib/config implementation.
+// readerWithServer wraps a metric reader with an HTTP server for proper shutdown.
 type readerWithServer struct {
 	sdkmetric.Reader
 	server *http.Server
@@ -35,9 +33,8 @@ func (rws readerWithServer) Shutdown(ctx context.Context) error {
 	)
 }
 
-// prometheusReaderWithCustomRegistry creates a Prometheus metric reader using a custom registry
-// This is based on the upstream contrib/config implementation but allows passing a custom registry.
-func prometheusReaderWithCustomRegistry(ctx context.Context, prometheusConfig *contribsdkconfig.Prometheus, customRegistry *prometheus.Registry) (sdkmetric.Reader, error) {
+// prometheusReaderWithCustomRegistry creates a Prometheus metric reader using a custom registry.
+func prometheusReaderWithCustomRegistry(ctx context.Context, prometheusConfig *Prometheus, customRegistry *prometheus.Registry) (sdkmetric.Reader, error) {
 	var opts []otelprom.Option
 	if prometheusConfig.Host == nil {
 		return nil, errors.NewInvalidInputf(errors.CodeInvalidInput, "host must be specified")
@@ -71,14 +68,11 @@ func prometheusReaderWithCustomRegistry(ctx context.Context, prometheusConfig *c
 		}
 	}
 
-	// Use custom registry instead of creating a new one
 	opts = append(opts, otelprom.WithRegisterer(customRegistry))
 
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", promhttp.HandlerFor(customRegistry, promhttp.HandlerOpts{Registry: customRegistry}))
 	server := http.Server{
-		// Timeouts are necessary to make a server resilient to attacks, but ListenAndServe doesn't set any.
-		// We use values from this example: https://blog.cloudflare.com/exposing-go-on-the-internet/#:~:text=There%20are%20three%20main%20timeouts
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  120 * time.Second,
@@ -109,51 +103,28 @@ func prometheusReaderWithCustomRegistry(ctx context.Context, prometheusConfig *c
 
 type shutdownFunc func(context.Context) error
 
-// noopShutdown is a no-op shutdown function.
 func noopShutdown(context.Context) error { return nil }
 
-// meterProviderWithCustomRegistry creates a meter provider using contrib config approach
-// but with custom Prometheus registry injection.
-func meterProviderWithCustomRegistry(ctx context.Context, meterProviderConfig *contribsdkconfig.MeterProvider, res *resource.Resource, customRegistry *prometheus.Registry) (metric.MeterProvider, shutdownFunc, error) {
-	if meterProviderConfig == nil {
+// meterProviderWithCustomRegistry creates a meter provider with custom Prometheus registry injection.
+func meterProviderWithCustomRegistry(ctx context.Context, pull *PullMetricReader, res *resource.Resource, customRegistry *prometheus.Registry) (metric.MeterProvider, shutdownFunc, error) {
+	if pull == nil {
 		return noop.NewMeterProvider(), noopShutdown, nil
 	}
 	opts := []sdkmetric.Option{
 		sdkmetric.WithResource(res),
 	}
 
-	var errs []error
-	for _, reader := range meterProviderConfig.Readers {
-		r, err := metricReaderWithCustomRegistry(ctx, reader, customRegistry)
-		if err == nil {
-			opts = append(opts, sdkmetric.WithReader(r))
-		} else {
-			errs = append(errs, err)
-		}
+	r, err := pullReaderWithCustomRegistry(ctx, pull.Exporter, customRegistry)
+	if err != nil {
+		return noop.NewMeterProvider(), noopShutdown, err
 	}
-
-	if len(errs) > 0 {
-		return noop.NewMeterProvider(), noopShutdown, errors.Join(errs...)
-	}
+	opts = append(opts, sdkmetric.WithReader(r))
 
 	mp := sdkmetric.NewMeterProvider(opts...)
 	return mp, mp.Shutdown, nil
 }
 
-// metricReaderWithCustomRegistry creates metric readers with custom Prometheus registry support.
-func metricReaderWithCustomRegistry(ctx context.Context, r contribsdkconfig.MetricReader, customRegistry *prometheus.Registry) (sdkmetric.Reader, error) {
-	if r.Periodic != nil && r.Pull != nil {
-		return nil, errors.New(errors.TypeInvalidInput, errors.CodeInvalidInput, "must not specify multiple metric reader type")
-	}
-
-	if r.Pull != nil {
-		return pullReaderWithCustomRegistry(ctx, r.Pull.Exporter, customRegistry)
-	}
-	return nil, errors.New(errors.TypeInvalidInput, errors.CodeInvalidInput, "no valid metric reader")
-}
-
-// pullReaderWithCustomRegistry creates pull readers with custom Prometheus registry support.
-func pullReaderWithCustomRegistry(ctx context.Context, exporter contribsdkconfig.MetricExporter, customRegistry *prometheus.Registry) (sdkmetric.Reader, error) {
+func pullReaderWithCustomRegistry(ctx context.Context, exporter MetricExporter, customRegistry *prometheus.Registry) (sdkmetric.Reader, error) {
 	if exporter.Prometheus != nil {
 		return prometheusReaderWithCustomRegistry(ctx, exporter.Prometheus, customRegistry)
 	}

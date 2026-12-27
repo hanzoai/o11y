@@ -6,7 +6,6 @@ import (
 	"log/slog"
 
 	"github.com/knadh/koanf/parsers/yaml"
-	"github.com/open-telemetry/opamp-go/protobufs"
 	"go.opentelemetry.io/collector/confmap"
 
 	"hanzo.ai/o11y/pkg/errors"
@@ -106,10 +105,10 @@ func addIngestionControlToAgent(agent *model.Agent, signal string, processors ma
 		return confHash, err
 	}
 
-	agent.SendToAgent(&protobufs.ServerToAgent{
-		RemoteConfig: &protobufs.AgentRemoteConfig{
-			Config: &protobufs.AgentConfigMap{
-				ConfigMap: map[string]*protobufs.AgentConfigFile{
+	agent.SendToAgent(&model.ServerToAgent{
+		RemoteConfig: &model.AgentRemoteConfig{
+			Config: &model.AgentConfigMap{
+				ConfigMap: map[string]*model.AgentConfigFile{
 					"collector.yaml": {
 						Body:        configR,
 						ContentType: "application/x-yaml",

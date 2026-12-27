@@ -16,8 +16,6 @@ type Encoding string
 const (
 	// EncodingJSON is used for spans encoded as JSON.
 	EncodingJSON Encoding = "json"
-	// EncodingProto is used for spans encoded as Protobuf.
-	EncodingProto Encoding = "protobuf"
 )
 
 // The defaults this reader is constructed with.

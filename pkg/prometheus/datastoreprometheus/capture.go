@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/prometheus/prometheus/prompb"
+	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/storage"
 	"hanzo.ai/o11y/pkg/prometheus"
 )
@@ -37,16 +37,16 @@ type captureClient struct {
 	recorder *statementRecorder
 }
 
-func (c *captureClient) Read(ctx context.Context, query *prompb.Query, _ bool) (storage.SeriesSet, error) {
+func (c *captureClient) Read(ctx context.Context, q *query, _ bool) (storage.SeriesSet, error) {
 	// Raw-SQL passthrough ({job="rawsql", query="..."}): record the raw query.
-	if len(query.Matchers) == 2 {
+	if len(q.Matchers) == 2 {
 		var hasJob bool
 		var queryString string
-		for _, m := range query.Matchers {
-			if m.Type == prompb.LabelMatcher_EQ && m.Name == "job" && m.Value == "rawsql" {
+		for _, m := range q.Matchers {
+			if m.Type == labels.MatchEqual && m.Name == "job" && m.Value == "rawsql" {
 				hasJob = true
 			}
-			if m.Type == prompb.LabelMatcher_EQ && m.Name == "query" {
+			if m.Type == labels.MatchEqual && m.Name == "query" {
 				queryString = m.Value
 			}
 		}
@@ -57,18 +57,18 @@ func (c *captureClient) Read(ctx context.Context, query *prompb.Query, _ bool) (
 	}
 
 	var metricName string
-	for _, matcher := range query.Matchers {
+	for _, matcher := range q.Matchers {
 		if matcher.Name == "__name__" {
 			metricName = matcher.Value
 		}
 	}
 
 	// Build the executing path's queries, but only record them.
-	subQuery, args, err := c.queryToDatastoreQuery(ctx, query, metricName, true)
+	subQuery, args, err := c.queryToDatastoreQuery(ctx, q, metricName, true)
 	if err != nil {
 		return nil, err
 	}
-	samplesQuery, samplesArgs := buildSamplesQuery(int64(query.StartTimestampMs), int64(query.EndTimestampMs), metricName, subQuery, args)
+	samplesQuery, samplesArgs := buildSamplesQuery(q.StartTimestampMs, q.EndTimestampMs, metricName, subQuery, args)
 	c.recorder.record(samplesQuery, samplesArgs)
 
 	return storage.EmptySeriesSet(), nil
@@ -76,7 +76,7 @@ func (c *captureClient) Read(ctx context.Context, query *prompb.Query, _ bool) (
 
 // captureQueryable adapts the capturing read client to storage.Queryable.
 type captureQueryable struct {
-	inner storage.SampleAndChunkQueryable
+	inner storage.Queryable
 }
 
 func (c captureQueryable) Querier(mint, maxt int64) (storage.Querier, error) {

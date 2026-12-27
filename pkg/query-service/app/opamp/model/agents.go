@@ -7,8 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/open-telemetry/opamp-go/protobufs"
-	"github.com/open-telemetry/opamp-go/server/types"
 	"github.com/pkg/errors"
 	"hanzo.ai/o11y/pkg/modules/organization"
 	"hanzo.ai/o11y/pkg/sqlstore"
@@ -18,13 +16,13 @@ import (
 
 var AllAgents = Agents{
 	agentsById:  map[string]*Agent{},
-	connections: map[types.Connection]map[string]bool{},
+	connections: map[Connection]map[string]bool{},
 }
 
 type Agents struct {
 	mux         sync.RWMutex
 	agentsById  map[string]*Agent
-	connections map[types.Connection]map[string]bool
+	connections map[Connection]map[string]bool
 	store       sqlstore.SQLStore
 	OrgGetter   organization.Getter
 	logger      *slog.Logger
@@ -36,10 +34,9 @@ func (a *Agents) Count() int {
 
 // Initialize the database and create schema if needed
 func Init(sqlStore sqlstore.SQLStore, logger *slog.Logger, orgGetter organization.Getter) {
-
 	AllAgents = Agents{
 		agentsById:  make(map[string]*Agent),
-		connections: make(map[types.Connection]map[string]bool),
+		connections: make(map[Connection]map[string]bool),
 		mux:         sync.RWMutex{},
 		store:       sqlStore,
 		OrgGetter:   orgGetter,
@@ -47,9 +44,8 @@ func Init(sqlStore sqlstore.SQLStore, logger *slog.Logger, orgGetter organizatio
 	}
 }
 
-// RemoveConnection removes the connection all Agent instances associated with the
-// connection.
-func (agents *Agents) RemoveConnection(conn types.Connection) {
+// RemoveConnection removes all Agent instances associated with the connection.
+func (agents *Agents) RemoveConnection(conn Connection) {
 	agents.mux.Lock()
 	defer agents.mux.Unlock()
 
@@ -71,9 +67,7 @@ func (agents *Agents) FindAgent(agentID string) *Agent {
 }
 
 // FindOrCreateAgent returns the Agent instance associated with the given agentID.
-// If the Agent instance does not exist, it is created and added to the list of
-// Agent instances.
-func (agents *Agents) FindOrCreateAgent(agentID string, conn types.Connection, orgID valuer.UUID) (*Agent, bool, error) {
+func (agents *Agents) FindOrCreateAgent(agentID string, conn Connection, orgID valuer.UUID) (*Agent, bool, error) {
 	if agentID == "" {
 		return nil, false, errors.New("cannot create agent without agentID")
 	}
@@ -116,8 +110,7 @@ func (agents *Agents) GetAllAgents() []*Agent {
 	return allAgents
 }
 
-// Recommend latest config to connected agents whose effective
-// config is not the same as the latest recommendation
+// RecommendLatestConfigToAll recommends the latest config to connected agents.
 func (agents *Agents) RecommendLatestConfigToAll(
 	provider AgentConfigProvider,
 ) error {
@@ -132,7 +125,6 @@ func (agents *Agents) RecommendLatestConfigToAll(
 			))
 		}
 
-		// Recommendation is same as current config
 		if string(newConfig) == agent.Config {
 			agents.logger.Info(
 				"recommended config same as current effective config for agent", "agent_id", agent.AgentID,
@@ -140,9 +132,9 @@ func (agents *Agents) RecommendLatestConfigToAll(
 			return nil
 		}
 
-		newRemoteConfig := &protobufs.AgentRemoteConfig{
-			Config: &protobufs.AgentConfigMap{
-				ConfigMap: map[string]*protobufs.AgentConfigFile{
+		newRemoteConfig := &AgentRemoteConfig{
+			Config: &AgentConfigMap{
+				ConfigMap: map[string]*AgentConfigFile{
 					CollectorConfigFilename: {
 						Body:        newConfig,
 						ContentType: "application/x-yaml",
@@ -156,7 +148,7 @@ func (agents *Agents) RecommendLatestConfigToAll(
 		defer agent.mux.Unlock()
 		agent.remoteConfig = newRemoteConfig
 
-		agent.SendToAgent(&protobufs.ServerToAgent{
+		agent.SendToAgent(&ServerToAgent{
 			RemoteConfig: newRemoteConfig,
 		})
 

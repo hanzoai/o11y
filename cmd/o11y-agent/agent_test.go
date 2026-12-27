@@ -253,6 +253,16 @@ func TestOTLPToZAPEndToEndRoundtrip(t *testing.T) {
 		t.Fatalf("POST /v1/metrics failed: err=%v resp=%v", err, resp)
 	}
 
+	// 4. Protobuf OTLP content-type must be rejected with 415 (zero protobuf).
+	pbResp, err := http.Post(srv.URL+"/v1/traces", "application/x-protobuf", bytes.NewReader([]byte{0x0a, 0x00}))
+	if err != nil {
+		t.Fatalf("POST /v1/traces protobuf probe error: %v", err)
+	}
+	_ = pbResp.Body.Close()
+	if pbResp.StatusCode != http.StatusUnsupportedMediaType {
+		t.Fatalf("POST /v1/traces with application/x-protobuf status = %d, want 415", pbResp.StatusCode)
+	}
+
 	wait := func(ch chan struct{}, label string) {
 		select {
 		case <-ch:

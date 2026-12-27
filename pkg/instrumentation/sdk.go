@@ -2,17 +2,20 @@ package instrumentation
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
-	contribsdkconfig "go.opentelemetry.io/contrib/config"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/metric"
 	sdkmetricnoop "go.opentelemetry.io/otel/metric/noop"
 	sdkresource "go.opentelemetry.io/otel/sdk/resource"
+	tracesdk "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.40.0"
 	sdktrace "go.opentelemetry.io/otel/trace"
+	sdktracenoop "go.opentelemetry.io/otel/trace/noop"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/version"
@@ -24,7 +27,8 @@ var _ Instrumentation = (*SDK)(nil)
 // SDK holds the core components for application instrumentation.
 type SDK struct {
 	logger                    *slog.Logger
-	sdk                       contribsdkconfig.SDK
+	tracerProvider            sdktrace.TracerProvider
+	tracerProviderShutdown    func(context.Context) error
 	meterProvider             sdkmetric.MeterProvider
 	prometheusRegistry        *prometheus.Registry
 	meterProviderShutdownFunc func(context.Context) error
@@ -34,7 +38,6 @@ type SDK struct {
 // New creates a new Instrumentation instance with configured providers.
 // It sets up logging, tracing, and metrics based on the provided configuration.
 func New(ctx context.Context, cfg Config, build version.Build, serviceName string) (*SDK, error) {
-	// Set default resource attributes if not provided
 	if cfg.Resource.Attributes == nil {
 		cfg.Resource.Attributes = map[string]any{
 			string(semconv.ServiceNameKey):    serviceName,
@@ -42,10 +45,7 @@ func New(ctx context.Context, cfg Config, build version.Build, serviceName strin
 		}
 	}
 
-	// Create a new resource with default detectors.
-	// The upstream contrib repository is not taking detectors into account.
-	// We are, therefore, using some sensible defaults here.
-	resource, err := sdkresource.New(
+	detected, err := sdkresource.New(
 		ctx,
 		sdkresource.WithContainer(),
 		sdkresource.WithFromEnv(),
@@ -55,77 +55,92 @@ func New(ctx context.Context, cfg Config, build version.Build, serviceName strin
 		return nil, err
 	}
 
-	// Prepare the resource configuration by merging
-	// resource and attributes.
-	//
-	// Derive the schema URL from the detected resource itself rather than a
-	// hard-pinned semconv version: contrib's NewSDK merges this against
-	// resource.Default(), and OTEL rejects a merge of two non-empty, differing
-	// schema URLs. Pinning semconv/vX here silently conflicts with whatever
-	// schema the otel/sdk in go.mod ships (skewed by the O11y re-sync), which
-	// crashes New() with "conflicting Schema URL". Sourcing it from the resource
-	// we actually built keeps it correct across otel bumps.
-	sch := resource.SchemaURL()
-	configResource := contribsdkconfig.Resource{
-		Attributes: mergeAttributes(cfg.Resource.Attributes, resource),
-		Detectors:  nil,
-		SchemaUrl:  &sch,
+	mergedAttrs := mergeAttributes(cfg.Resource.Attributes, detected)
+	resAttrs := make([]attribute.KeyValue, 0, len(mergedAttrs))
+	for k, v := range mergedAttrs {
+		resAttrs = append(resAttrs, toAttributeKV(k, v))
 	}
+	res := sdkresource.NewWithAttributes(detected.SchemaURL(), resAttrs...)
 
 	prometheusRegistry := prometheus.NewRegistry()
 	prometheusRegistry.MustRegister(collectors.NewBuildInfoCollector())
 
-	var tracerProvider *contribsdkconfig.TracerProvider
+	var tracerProvider sdktrace.TracerProvider
+	var tracerShutdown func(context.Context) error
 	if cfg.Traces.Enabled {
-		tracerProvider = &contribsdkconfig.TracerProvider{
-			Processors: []contribsdkconfig.SpanProcessor{
-				{Batch: &cfg.Traces.Processors.Batch},
-			},
-			Sampler: &cfg.Traces.Sampler,
-		}
+		tp := tracesdk.NewTracerProvider(
+			tracesdk.WithResource(res),
+			tracesdk.WithSampler(buildSampler(cfg.Traces.Sampler)),
+		)
+		tracerProvider = tp
+		tracerShutdown = tp.Shutdown
+	} else {
+		tracerProvider = sdktracenoop.NewTracerProvider()
+		tracerShutdown = noopShutdown
 	}
 
-	// Use contrib config approach but with custom Prometheus registry
 	var meterProvider sdkmetric.MeterProvider
 	var meterProviderShutdownFunc func(context.Context) error
 	if cfg.Metrics.Enabled {
-		meterProviderConfig := &contribsdkconfig.MeterProvider{
-			Readers: []contribsdkconfig.MetricReader{
-				{Pull: &cfg.Metrics.Readers.Pull},
-			},
-		}
-
-		meterProvider, meterProviderShutdownFunc, err = meterProviderWithCustomRegistry(ctx, meterProviderConfig, resource, prometheusRegistry)
+		meterProvider, meterProviderShutdownFunc, err = meterProviderWithCustomRegistry(ctx, &cfg.Metrics.Readers.Pull, res, prometheusRegistry)
 		if err != nil {
 			return nil, err
 		}
 	} else {
 		meterProvider = sdkmetricnoop.NewMeterProvider()
-		meterProviderShutdownFunc = func(context.Context) error { return nil }
+		meterProviderShutdownFunc = noopShutdown
 	}
 
-	sdk, err := contribsdkconfig.NewSDK(
-		contribsdkconfig.WithContext(ctx),
-		contribsdkconfig.WithOpenTelemetryConfiguration(contribsdkconfig.OpenTelemetryConfiguration{
-			TracerProvider: tracerProvider,
-			Resource:       &configResource,
-		}),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	// Set the global tracer provider to the sdk tracer provider so that external packages can use this
-	otel.SetTracerProvider(sdk.TracerProvider())
+	otel.SetTracerProvider(tracerProvider)
 
 	return &SDK{
-		sdk:                       sdk,
+		tracerProvider:            tracerProvider,
+		tracerProviderShutdown:    tracerShutdown,
 		meterProvider:             meterProvider,
 		meterProviderShutdownFunc: meterProviderShutdownFunc,
 		prometheusRegistry:        prometheusRegistry,
 		logger:                    NewLogger(cfg),
 		startCh:                   make(chan struct{}),
 	}, nil
+}
+
+func buildSampler(s Sampler) tracesdk.Sampler {
+	if s.AlwaysOff != nil {
+		return tracesdk.NeverSample()
+	}
+	if s.AlwaysOn != nil {
+		return tracesdk.AlwaysSample()
+	}
+	if s.TraceIDRatioBased != nil && s.TraceIDRatioBased.Ratio != nil {
+		return tracesdk.TraceIDRatioBased(*s.TraceIDRatioBased.Ratio)
+	}
+	if s.ParentBased != nil {
+		root := tracesdk.AlwaysSample()
+		if s.ParentBased.Root != nil {
+			root = buildSampler(*s.ParentBased.Root)
+		}
+		return tracesdk.ParentBased(root)
+	}
+	return tracesdk.ParentBased(tracesdk.AlwaysSample())
+}
+
+func toAttributeKV(k string, v any) attribute.KeyValue {
+	switch val := v.(type) {
+	case attribute.Value:
+		return attribute.KeyValue{Key: attribute.Key(k), Value: val}
+	case string:
+		return attribute.String(k, val)
+	case bool:
+		return attribute.Bool(k, val)
+	case int:
+		return attribute.Int(k, val)
+	case int64:
+		return attribute.Int64(k, val)
+	case float64:
+		return attribute.Float64(k, val)
+	default:
+		return attribute.String(k, fmt.Sprint(val))
+	}
 }
 
 func (i *SDK) Start(ctx context.Context) error {
@@ -136,7 +151,7 @@ func (i *SDK) Start(ctx context.Context) error {
 func (i *SDK) Stop(ctx context.Context) error {
 	close(i.startCh)
 	return errors.Join(
-		i.sdk.Shutdown(ctx),
+		i.tracerProviderShutdown(ctx),
 		i.meterProviderShutdownFunc(ctx),
 	)
 }
@@ -150,7 +165,7 @@ func (i *SDK) MeterProvider() sdkmetric.MeterProvider {
 }
 
 func (i *SDK) TracerProvider() sdktrace.TracerProvider {
-	return i.sdk.TracerProvider()
+	return i.tracerProvider
 }
 
 func (i *SDK) PrometheusRegisterer() prometheus.Registerer {

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/prometheus/prompb"
+	"github.com/prometheus/prometheus/model/labels"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/telemetrymetrics"
@@ -49,11 +49,11 @@ func TestRenderedSQLNamesLiveTables(t *testing.T) {
 	assert.Equal(t, "metric", samplesTableName)
 
 	c := &client{}
-	q := &prompb.Query{
+	q := &query{
 		StartTimestampMs: 0,
 		EndTimestampMs:   time.Hour.Milliseconds(),
-		Matchers: []*prompb.LabelMatcher{
-			{Type: prompb.LabelMatcher_EQ, Name: "service", Value: "cloud"},
+		Matchers: []*labels.Matcher{
+			labels.MustNewMatcher(labels.MatchEqual, "service", "cloud"),
 		},
 	}
 

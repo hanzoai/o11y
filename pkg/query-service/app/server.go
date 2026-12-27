@@ -42,7 +42,7 @@ import (
 	"hanzo.ai/o11y/pkg/query-service/utils"
 )
 
-// Server runs HTTP, Mux and a grpc server
+// Server runs HTTP and OpAMP servers
 type Server struct {
 	config o11y.Config
 	o11y   *o11y.O11y

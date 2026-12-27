@@ -3,25 +3,18 @@ package datastoreprometheus
 import (
 	"context"
 
-	"github.com/prometheus/common/model"
-	"github.com/prometheus/prometheus/model/labels"
 	"github.com/prometheus/prometheus/storage"
-	"github.com/prometheus/prometheus/storage/remote"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/prometheus"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 )
-
-var stCallback = func() (int64, error) {
-	return int64(model.Latest), nil
-}
 
 type provider struct {
 	settings       factory.ScopedProviderSettings
 	telemetryStore telemetrystore.TelemetryStore
 	engine         *prometheus.Engine
 	parser         prometheus.Parser
-	queryable      storage.SampleAndChunkQueryable
+	queryable      storage.Queryable
 }
 
 func NewFactory(telemetryStore telemetrystore.TelemetryStore) factory.ProviderFactory[prometheus.Prometheus, prometheus.Config] {
@@ -33,14 +26,12 @@ func NewFactory(telemetryStore telemetrystore.TelemetryStore) factory.ProviderFa
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config prometheus.Config, telemetryStore telemetrystore.TelemetryStore) (prometheus.Prometheus, error) {
 	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/prometheus/datastoreprometheus")
 
-	readClient := NewReadClient(settings, telemetryStore)
-
 	return &provider{
 		settings:       settings,
 		telemetryStore: telemetryStore,
 		engine:         prometheus.NewEngine(settings.Logger(), config),
 		parser:         prometheus.NewParser(),
-		queryable:      remote.NewSampleAndChunkQueryableClient(readClient, labels.EmptyLabels(), []*labels.Matcher{}, false, stCallback),
+		queryable:      NewQueryable(settings, telemetryStore),
 	}, nil
 }
 
@@ -73,6 +64,5 @@ func (provider *provider) CapturingStorage() (storage.Queryable, prometheus.Stat
 		client:   &client{settings: provider.settings, telemetryStore: provider.telemetryStore},
 		recorder: recorder,
 	}
-	queryable := remote.NewSampleAndChunkQueryableClient(capture, labels.EmptyLabels(), []*labels.Matcher{}, false, stCallback)
-	return captureQueryable{inner: queryable}, recorder
+	return captureQueryable{inner: &queryable{reader: capture}}, recorder
 }

@@ -3,7 +3,6 @@ package instrumentation
 import (
 	"log/slog"
 
-	contribsdkconfig "go.opentelemetry.io/contrib/config"
 	"hanzo.ai/o11y/pkg/factory"
 )
 
@@ -15,9 +14,12 @@ type Config struct {
 	Resource Resource      `mapstructure:"resource"`
 }
 
+// Attributes is a map of OpenTelemetry resource attributes.
+type Attributes map[string]any
+
 // Resource defines the configuration for OpenTelemetry resource attributes.
 type Resource struct {
-	Attributes contribsdkconfig.Attributes `mapstructure:"attributes"`
+	Attributes Attributes `mapstructure:"attributes"`
 }
 
 // LogsConfig holds the configuration for the logging component.
@@ -27,13 +29,39 @@ type LogsConfig struct {
 
 // TracesConfig holds the configuration for the tracing component.
 type TracesConfig struct {
-	Enabled    bool                     `mapstructure:"enabled"`
-	Processors TracesProcessors         `mapstructure:"processors"`
-	Sampler    contribsdkconfig.Sampler `mapstructure:"sampler"`
+	Enabled    bool             `mapstructure:"enabled"`
+	Processors TracesProcessors `mapstructure:"processors"`
+	Sampler    Sampler          `mapstructure:"sampler"`
 }
 
 type TracesProcessors struct {
-	Batch contribsdkconfig.BatchSpanProcessor `mapstructure:"batch"`
+	Batch BatchSpanProcessor `mapstructure:"batch"`
+}
+
+// BatchSpanProcessor holds batch span processor tuning parameters.
+type BatchSpanProcessor struct {
+	ExportTimeout      *int `mapstructure:"export_timeout"`
+	MaxExportBatchSize *int `mapstructure:"max_export_batch_size"`
+	MaxQueueSize       *int `mapstructure:"max_queue_size"`
+	ScheduleDelay      *int `mapstructure:"schedule_delay"`
+}
+
+// Sampler configures trace sampling without pulling in OTLP/gRPC exporters.
+type Sampler struct {
+	AlwaysOff         *struct{}                  `mapstructure:"always_off"`
+	AlwaysOn          *struct{}                  `mapstructure:"always_on"`
+	ParentBased       *ParentBasedSampler        `mapstructure:"parent_based"`
+	TraceIDRatioBased *TraceIDRatioBasedSampler  `mapstructure:"trace_id_ratio_based"`
+}
+
+// TraceIDRatioBasedSampler samples a fraction of traces by trace ID.
+type TraceIDRatioBasedSampler struct {
+	Ratio *float64 `mapstructure:"ratio"`
+}
+
+// ParentBasedSampler delegates sampling decisions based on parent span state.
+type ParentBasedSampler struct {
+	Root *Sampler `mapstructure:"root"`
 }
 
 // MetricsConfig holds the configuration for the metrics component.
@@ -43,7 +71,33 @@ type MetricsConfig struct {
 }
 
 type MetricsReaders struct {
-	Pull contribsdkconfig.PullMetricReader `mapstructure:"pull"`
+	Pull PullMetricReader `mapstructure:"pull"`
+}
+
+// PullMetricReader configures a pull-based metric reader.
+type PullMetricReader struct {
+	Exporter MetricExporter `mapstructure:"exporter"`
+}
+
+// MetricExporter configures the exporter for a pull metric reader.
+type MetricExporter struct {
+	Prometheus *Prometheus `mapstructure:"prometheus"`
+}
+
+// IncludeExclude filters resource attribute keys.
+type IncludeExclude struct {
+	Included []string `mapstructure:"included"`
+	Excluded []string `mapstructure:"excluded"`
+}
+
+// Prometheus configures the Prometheus pull HTTP endpoint.
+type Prometheus struct {
+	Host                       *string         `mapstructure:"host"`
+	Port                       *int            `mapstructure:"port"`
+	WithoutScopeInfo           *bool           `mapstructure:"without_scope_info"`
+	WithoutTypeSuffix          *bool           `mapstructure:"without_type_suffix"`
+	WithoutUnits               *bool           `mapstructure:"without_units"`
+	WithResourceConstantLabels *IncludeExclude `mapstructure:"with_resource_constant_labels"`
 }
 
 func NewConfigFactory() factory.ConfigFactory {
@@ -64,9 +118,9 @@ func newConfig() factory.Config {
 		Metrics: MetricsConfig{
 			Enabled: true,
 			Readers: MetricsReaders{
-				Pull: contribsdkconfig.PullMetricReader{
-					Exporter: contribsdkconfig.MetricExporter{
-						Prometheus: &contribsdkconfig.Prometheus{
+				Pull: PullMetricReader{
+					Exporter: MetricExporter{
+						Prometheus: &Prometheus{
 							Host: &host,
 							Port: &port,
 						},
@@ -75,7 +129,6 @@ func newConfig() factory.Config {
 			},
 		},
 	}
-
 }
 
 func (c Config) Validate() error {

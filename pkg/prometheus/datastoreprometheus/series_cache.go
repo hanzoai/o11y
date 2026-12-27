@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/prometheus/prometheus/prompb"
+	"github.com/prometheus/prometheus/model/labels"
 	"golang.org/x/sync/singleflight"
 	"hanzo.ai/o11y/pkg/telemetrymetrics"
 	"hanzo.ai/o11y/pkg/types/authtypes"
@@ -33,7 +33,7 @@ const (
 
 type seriesCacheEntry struct {
 	key          string
-	fingerprints map[uint64][]prompb.Label
+	fingerprints map[uint64][]labels.Label
 	expiresAt    time.Time
 }
 
@@ -43,7 +43,7 @@ type seriesCacheEntry struct {
 // Returned maps and their label slices are shared read-only across callers
 // within the same tenant scope and must not be mutated.
 type seriesCache struct {
-	shared     *ttl.Cache[string, map[uint64][]prompb.Label]
+	shared     *ttl.Cache[string, map[uint64][]labels.Label]
 	mu         sync.Mutex
 	entries    map[string]*list.Element
 	order      *list.List // front = MRU, back = LRU (used only when custom clock is injected in tests)
@@ -58,7 +58,7 @@ func newSeriesCache(maxEntries int, cacheTTL time.Duration) *seriesCache {
 		return &seriesCache{maxEntries: maxEntries, ttl: cacheTTL}
 	}
 	return &seriesCache{
-		shared:     ttl.New[string, map[uint64][]prompb.Label](maxEntries, cacheTTL),
+		shared:     ttl.New[string, map[uint64][]labels.Label](maxEntries, cacheTTL),
 		maxEntries: maxEntries,
 		ttl:        cacheTTL,
 	}
@@ -77,7 +77,7 @@ func newSeriesCacheWithClock(maxEntries int, cacheTTL time.Duration, now func() 
 	}
 }
 
-func (c *seriesCache) get(key string) (map[uint64][]prompb.Label, bool) {
+func (c *seriesCache) get(key string) (map[uint64][]labels.Label, bool) {
 	if c == nil || c.maxEntries <= 0 || c.ttl <= 0 {
 		return nil, false
 	}
@@ -104,7 +104,7 @@ func (c *seriesCache) get(key string) (map[uint64][]prompb.Label, bool) {
 	return entry.fingerprints, true
 }
 
-func (c *seriesCache) set(key string, fingerprints map[uint64][]prompb.Label) {
+func (c *seriesCache) set(key string, fingerprints map[uint64][]labels.Label) {
 	if c == nil || c.maxEntries <= 0 || c.ttl <= 0 {
 		return
 	}
@@ -158,8 +158,8 @@ func (c *seriesCache) len() int {
 func (c *seriesCache) getOrLoad(
 	ctx context.Context,
 	key string,
-	load func(context.Context) (map[uint64][]prompb.Label, error),
-) (map[uint64][]prompb.Label, error) {
+	load func(context.Context) (map[uint64][]labels.Label, error),
+) (map[uint64][]labels.Label, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func (c *seriesCache) getOrLoad(
 		if res.Err != nil {
 			return nil, res.Err
 		}
-		return res.Val.(map[uint64][]prompb.Label), nil
+		return res.Val.(map[uint64][]labels.Label), nil
 	}
 }
 
@@ -208,7 +208,7 @@ func buildSeriesCacheKey(
 	start int64,
 	end int64,
 	normalized bool,
-	matchers []*prompb.LabelMatcher,
+	matchers []*labels.Matcher,
 ) string {
 	tenant, claimsOrgID, commentOrgID := tenantScopeParts(ctx)
 
@@ -235,7 +235,7 @@ func buildSeriesCacheKey(
 	writeLenPrefixed(&b, "m", metricName)
 
 	if len(matchers) > 0 {
-		sorted := make([]*prompb.LabelMatcher, len(matchers))
+		sorted := make([]*labels.Matcher, len(matchers))
 		copy(sorted, matchers)
 		sort.Slice(sorted, func(i, j int) bool {
 			if sorted[i].Name != sorted[j].Name {
