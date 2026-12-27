@@ -92,7 +92,9 @@ require (
 	lux.network/log v1.6.5
 	lux.network/metric v1.11.5
 	lux.network/zap v1.2.14
+	github.com/valyala/fasthttp v1.72.0
 	zap-proto.io/fiber/v3 v3.4.2
+	zap-proto.io/http v0.3.14
 	zap-proto.io/zap2pb v0.2.1
 	zap-proto.io/zip v1.37.51
 )
@@ -309,7 +311,6 @@ require (
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
 	github.com/uptrace/opentelemetry-go-extra/otelsql v0.3.2 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
-	github.com/valyala/fasthttp v1.72.0 // indirect
 	github.com/valyala/fastjson v1.6.7 // indirect
 	github.com/vmihailenco/msgpack/v5 v5.4.1 // indirect
 	github.com/vmihailenco/tagparser/v2 v2.0.0 // indirect
@@ -391,7 +392,6 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.3.2 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 	zap-proto.io/go v1.9.5 // indirect
-	zap-proto.io/http v0.3.13 // indirect
 	zap-proto.io/mcp v1.0.7 // indirect
 )
 

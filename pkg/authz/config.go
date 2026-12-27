@@ -24,8 +24,14 @@ type Config struct {
 type IAMConfig struct {
 	// URL is the base URL of the Hanzo IAM API. The enforce endpoints live under
 	// {URL}/v1/iam/enforce and {URL}/v1/iam/batch-enforce; policy endpoints under
-	// {URL}/v1/iam/{add,remove,get}-poli{cy,cies}.
+	// {URL}/v1/iam/{add,remove,get}-poli{cy,cies}. Accepts zap+pq:// / zap+purepq://
+	// endpoints directly in addition to https://.
 	URL string `mapstructure:"url"`
+
+	// ZAPEndpoint is an optional Pure-PQ ZAP endpoint (e.g. zap+pq://iam.zt:9653)
+	// preferred over plaintext HTTP/JSON when set (or via O11Y_IAM_ZAP_URL /
+	// HANZO_IAM_ZAP_URL).
+	ZAPEndpoint string `mapstructure:"zap_endpoint"`
 
 	// EnforcerID is the IAM enforcer id (in "owner/name" form) that holds o11y's
 	// authorization model. It scopes both enforce calls (as enforcerId) and

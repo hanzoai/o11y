@@ -77,7 +77,13 @@ func (p *provider) Start(ctx context.Context) error {
 	}
 	return nil
 }
-func (p *provider) Stop(_ context.Context) error { close(p.stopC); return nil }
+func (p *provider) Stop(_ context.Context) error {
+	if p.iam != nil {
+		p.iam.close()
+	}
+	close(p.stopC)
+	return nil
+}
 func (p *provider) Healthy() <-chan struct{}     { return p.healthy }
 
 // =============================================================================
