@@ -10,11 +10,8 @@ import (
 
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
 // RetryTests returns a map of HTTP status codes to bool indicating whether the notifier should retry or not.
@@ -115,7 +112,7 @@ func DefaultRetryCodes() []int {
 }
 
 // CreateTmpl returns a ready-to-use template.
-func CreateTmpl(t *testing.T) *template.Template {
+func CreateTmpl(t *testing.T) *alerting.Template {
 	tmpl, err := alertmanagertypes.FromGlobs([]string{})
 	require.NoError(t, err)
 	tmpl.ExternalURL, _ = url.Parse("http://am")
@@ -125,12 +122,12 @@ func CreateTmpl(t *testing.T) *template.Template {
 // AssertNotifyLeaksNoSecret calls the Notify() method of the notifier, expects
 // it to fail because the context is canceled by the server and checks that no
 // secret data is leaked in the error message returned by Notify().
-func AssertNotifyLeaksNoSecret(ctx context.Context, t *testing.T, n notify.Notifier, secret ...string) {
+func AssertNotifyLeaksNoSecret(ctx context.Context, t *testing.T, n alerting.Notifier, secret ...string) {
 	t.Helper()
 	require.NotEmpty(t, secret)
 
-	ctx = notify.WithGroupKey(ctx, "1")
-	ok, err := n.Notify(ctx, []*types.Alert{
+	ctx = alerting.WithGroupKey(ctx, "1")
+	ok, err := n.Notify(ctx, []*alerting.Alert{
 		{
 			Alert: model.Alert{
 				Labels: model.LabelSet{

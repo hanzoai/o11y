@@ -4,17 +4,15 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
 // Templater expands user-authored title and body templates against a group
 // of alerts. Implemented by pkg/alertmanager/alertmanagertemplate.
 type Templater interface {
-	Expand(ctx context.Context, req ExpandRequest, alerts []*types.Alert) (*ExpandResult, error)
+	Expand(ctx context.Context, req ExpandRequest, alerts []*alerting.Alert) (*ExpandResult, error)
 }
 
-// ReceiverIntegrationsFunc constructs the notify.Integration list for a
+// ReceiverIntegrationsFunc constructs the alerting.Integration list for a
 // configured receiver.
-type ReceiverIntegrationsFunc = func(nc *Receiver, tmpl *template.Template, logger *slog.Logger, templater Templater) ([]notify.Integration, error)
+type ReceiverIntegrationsFunc = func(nc *Receiver, tmpl *alerting.Template, logger *slog.Logger, templater Templater) ([]alerting.Integration, error)

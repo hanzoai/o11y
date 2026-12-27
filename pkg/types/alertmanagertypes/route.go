@@ -1,13 +1,13 @@
 package alertmanagertypes
 
 import (
-	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
-func NewRouteFromRouteConfig(route *config.Route, cfg RouteConfig) (*config.Route, error) {
+func NewRouteFromRouteConfig(route *alerting.Route, cfg RouteConfig) (*alerting.Route, error) {
 	if route == nil {
-		route = &config.Route{
+		route = &alerting.Route{
 			Receiver:       DefaultReceiverName,
 			GroupByStr:     cfg.GroupByStr,
 			GroupInterval:  (*model.Duration)(&cfg.GroupInterval),
@@ -31,8 +31,8 @@ func NewRouteFromRouteConfig(route *config.Route, cfg RouteConfig) (*config.Rout
 	return route, nil
 }
 
-func NewRouteFromReceiver(receiver *Receiver) (*config.Route, error) {
-	route := &config.Route{Receiver: receiver.Name, Continue: true, Matchers: config.Matchers{noRuleIDMatcher}}
+func NewRouteFromReceiver(receiver *Receiver) (*alerting.Route, error) {
+	route := &alerting.Route{Receiver: receiver.Name, Continue: true, Matchers: alerting.Matchers{noRuleIDMatcher}}
 	if err := route.UnmarshalYAML(func(i interface{}) error { return nil }); err != nil {
 		return nil, err
 	}

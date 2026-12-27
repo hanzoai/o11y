@@ -8,27 +8,23 @@ import (
 	"time"
 
 	"github.com/prometheus/common/model"
-
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
 	"gopkg.in/yaml.v2"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
-
-	"github.com/prometheus/alertmanager/config"
 )
 
-// Receiver embeds upstream config.Receiver to support custom receivers
+// Receiver embeds alerting.Receiver to support custom receivers.
 // To add another native notifier, mirror GoogleChatConfigs here
 // and extend customReceiverConfigs in config.go.
 type Receiver struct {
-	*config.Receiver
+	*alerting.Receiver
 	GoogleChatConfigs []*GoogleChatReceiverConfig `json:"googlechat_configs,omitempty" yaml:"googlechat_configs,omitempty"`
 }
 
 // NewReceiver builds a Receiver from its JSON input, applying each notifier
 // config's per-config defaults via UnmarshalYAML.
 func NewReceiver(input string) (*Receiver, error) {
-	receiver := &Receiver{Receiver: &config.Receiver{}}
+	receiver := &Receiver{Receiver: &alerting.Receiver{}}
 	if err := json.Unmarshal([]byte(input), receiver); err != nil {
 		return nil, err
 	}
@@ -51,13 +47,13 @@ func NewReceiver(input string) (*Receiver, error) {
 	return receiver, nil
 }
 
-func defaultedBaseReceiver(base *config.Receiver) (*config.Receiver, error) {
+func defaultedBaseReceiver(base *alerting.Receiver) (*alerting.Receiver, error) {
 	bytes, err := yaml.Marshal(base)
 	if err != nil {
 		return nil, err
 	}
 
-	withDefaults := &config.Receiver{}
+	withDefaults := &alerting.Receiver{}
 	if err := yaml.Unmarshal(bytes, withDefaults); err != nil {
 		return nil, err
 	}
@@ -83,10 +79,10 @@ func defaultedNotifierConfig[T any](cfg *T) (*T, error) {
 	return out, nil
 }
 
-func TestReceiver(ctx context.Context, receiver *Receiver, receiverIntegrationsFunc ReceiverIntegrationsFunc, config *Config, tmpl *template.Template, logger *slog.Logger, templater Templater, lSet model.LabelSet, alert ...*Alert) error {
-	ctx = notify.WithGroupKey(ctx, fmt.Sprintf("%s-%s-%d", receiver.Name, lSet.Fingerprint(), time.Now().Unix()))
-	ctx = notify.WithGroupLabels(ctx, lSet)
-	ctx = notify.WithReceiverName(ctx, receiver.Name)
+func TestReceiver(ctx context.Context, receiver *Receiver, receiverIntegrationsFunc ReceiverIntegrationsFunc, config *Config, tmpl *alerting.Template, logger *slog.Logger, templater Templater, lSet model.LabelSet, alert ...*Alert) error {
+	ctx = alerting.WithGroupKey(ctx, fmt.Sprintf("%s-%s-%d", receiver.Name, lSet.Fingerprint(), time.Now().Unix()))
+	ctx = alerting.WithGroupLabels(ctx, lSet)
+	ctx = alerting.WithReceiverName(ctx, receiver.Name)
 
 	// We need to create a new config with the same global and route config but empty receivers and routes
 	// This is so that we can call CreateReceiver without worrying about the existing receivers and routes.

@@ -1,7 +1,7 @@
 package alertmanagertemplate
 
 import (
-	"github.com/prometheus/alertmanager/types"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
 )
 
@@ -10,7 +10,7 @@ import (
 // A template is returned only if every alert in the group carries the same
 // value under that key; otherwise the empty string is returned for that slot
 // (which causes Expand to fall back to the channel default).
-func ExtractTemplatesFromAnnotations(alerts []*types.Alert) (titleTemplate, bodyTemplate string) {
+func ExtractTemplatesFromAnnotations(alerts []*alerting.Alert) (titleTemplate, bodyTemplate string) {
 	if len(alerts) == 0 {
 		return "", ""
 	}

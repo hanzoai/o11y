@@ -3,8 +3,7 @@ package alertmanager
 import (
 	"context"
 
-	amConfig "github.com/prometheus/alertmanager/config"
-
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
@@ -75,7 +74,7 @@ type Alertmanager interface {
 	DeleteAllRoutePoliciesByRuleId(ctx context.Context, ruleId string) error
 	UpdateAllRoutePoliciesByRuleId(ctx context.Context, ruleId string, routes []*alertmanagertypes.PostableRoutePolicy) error
 
-	CreateInhibitRules(ctx context.Context, orgID valuer.UUID, rules []amConfig.InhibitRule) error
+	CreateInhibitRules(ctx context.Context, orgID valuer.UUID, rules []alerting.InhibitRule) error
 	DeleteAllInhibitRulesByRuleId(ctx context.Context, orgID valuer.UUID, ruleId string) error
 
 	// Collects stats for the organization.

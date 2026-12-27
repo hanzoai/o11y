@@ -4,8 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/pkg/labels"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
 const (
@@ -16,16 +15,16 @@ const (
 var (
 	// noRuleIDMatcher is a matcher that matches no ruleId.
 	// This is used to ensure that when a new receiver is created, it does not start matching any ruleId.
-	noRuleIDMatcher, _ = labels.NewMatcher(labels.MatchRegexp, RuleIDMatcherName, "-1")
+	noRuleIDMatcher, _ = alerting.NewMatcher(alerting.MatchRegexp, RuleIDMatcherName, "-1")
 )
 
-func addRuleIDToRoute(route *config.Route, ruleID string) error {
-	matcherIdx := slices.IndexFunc(route.Matchers, func(m *labels.Matcher) bool {
+func addRuleIDToRoute(route *alerting.Route, ruleID string) error {
+	matcherIdx := slices.IndexFunc(route.Matchers, func(m *alerting.Matcher) bool {
 		return m.Name == RuleIDMatcherName
 	})
 
 	if matcherIdx == -1 {
-		matcher, err := labels.NewMatcher(labels.MatchRegexp, RuleIDMatcherName, ruleID)
+		matcher, err := alerting.NewMatcher(alerting.MatchRegexp, RuleIDMatcherName, ruleID)
 		if err != nil {
 			return err
 		}
@@ -40,7 +39,7 @@ func addRuleIDToRoute(route *config.Route, ruleID string) error {
 	}
 
 	existingRuleIDs = append(existingRuleIDs, ruleID)
-	newMatcher, err := labels.NewMatcher(labels.MatchRegexp, RuleIDMatcherName, strings.Join(existingRuleIDs, ruleIDMatcherValueSep))
+	newMatcher, err := alerting.NewMatcher(alerting.MatchRegexp, RuleIDMatcherName, strings.Join(existingRuleIDs, ruleIDMatcherValueSep))
 	if err != nil {
 		return err
 	}
@@ -49,8 +48,8 @@ func addRuleIDToRoute(route *config.Route, ruleID string) error {
 	return nil
 }
 
-func removeRuleIDFromRoute(route *config.Route, ruleID string) error {
-	matcherIdx := slices.IndexFunc(route.Matchers, func(m *labels.Matcher) bool { return m.Name == RuleIDMatcherName })
+func removeRuleIDFromRoute(route *alerting.Route, ruleID string) error {
+	matcherIdx := slices.IndexFunc(route.Matchers, func(m *alerting.Matcher) bool { return m.Name == RuleIDMatcherName })
 	if matcherIdx == -1 {
 		return nil
 	}
@@ -67,7 +66,7 @@ func removeRuleIDFromRoute(route *config.Route, ruleID string) error {
 		return nil
 	}
 
-	newMatcher, err := labels.NewMatcher(labels.MatchRegexp, RuleIDMatcherName, strings.Join(existingRuleIDs, ruleIDMatcherValueSep))
+	newMatcher, err := alerting.NewMatcher(alerting.MatchRegexp, RuleIDMatcherName, strings.Join(existingRuleIDs, ruleIDMatcherValueSep))
 	if err != nil {
 		return err
 	}
@@ -76,7 +75,7 @@ func removeRuleIDFromRoute(route *config.Route, ruleID string) error {
 	return nil
 }
 
-func matcherContainsRuleID(matchers config.Matchers, ruleID string) bool {
+func matcherContainsRuleID(matchers alerting.Matchers, ruleID string) bool {
 	for _, matcher := range matchers {
 		if matcher.Matches(ruleID) {
 			return true

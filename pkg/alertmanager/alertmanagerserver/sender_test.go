@@ -7,12 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/alertmanager/nflog"
-	"github.com/prometheus/alertmanager/nflog/nflogpb"
-	"github.com/prometheus/alertmanager/types"
-	"github.com/prometheus/client_golang/prometheus"
 	"github.com/stretchr/testify/require"
 
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes/alertmanagertypestest"
 )
 
@@ -27,16 +24,16 @@ func (l lease) Holds(context.Context) bool { return l.holder.Load().(string) == 
 func replica(t *testing.T, name string, holder *atomic.Value, shared *alertmanagertypestest.StateStore) (*Server, *sender, saving) {
 	t.Helper()
 	srv := &Server{logger: slog.New(slog.DiscardHandler), orgID: "org", stateStore: shared}
-	log, err := nflog.New(nflog.Options{Retention: time.Hour, Metrics: prometheus.NewRegistry(), Logger: slog.New(slog.DiscardHandler)})
+	log, err := alerting.NewNFLog(alerting.NFLogOptions{Retention: time.Hour, Logger: slog.New(slog.DiscardHandler)})
 	require.NoError(t, err)
 	srv.nflog = log
 	g := lease{holder: holder, me: name}
 	return srv, &sender{gate: g, srv: srv}, saving{NotificationLog: log, srv: srv}
 }
 
-func recv() *nflogpb.Receiver { return &nflogpb.Receiver{GroupName: "g", Integration: "webhook"} }
+func recv() *alerting.ReceiverKey { return &alerting.ReceiverKey{GroupName: "g", Integration: "webhook"} }
 
-var alert = []*types.Alert{{}}
+var alert = []*alerting.Alert{{}}
 
 func pass(t *testing.T, s *sender) int {
 	_, out, err := s.Exec(context.Background(), nil, alert...)
@@ -45,8 +42,8 @@ func pass(t *testing.T, s *sender) int {
 }
 
 func sent(t *testing.T, srv *Server) int {
-	es, err := srv.nflog.Query(nflog.QReceiver(recv()), nflog.QGroupKey("k"))
-	if err == nflog.ErrNotFound {
+	es, err := srv.nflog.Query(alerting.QReceiver(recv()), alerting.QGroupKey("k"))
+	if err == alerting.ErrNotFound {
 		return 0
 	}
 	require.NoError(t, err)
@@ -73,7 +70,7 @@ func TestTakeoverDoesNotResend(t *testing.T) {
 	_, a, alog := replica(t, "a", &holder, shared)
 	bsrv, b, _ := replica(t, "b", &holder, shared)
 	require.Equal(t, 1, pass(t, a))
-	require.NoError(t, alog.Log(recv(), "k", []uint64{1}, nil, nil, time.Hour))
+	require.NoError(t, alog.Log(recv(), "k", []uint64{1}, nil, time.Hour))
 	holder.Store("b")
 	require.Equal(t, 1, pass(t, b))
 	require.Equal(t, 1, sent(t, bsrv), "the new holder starts from the old holder's log")

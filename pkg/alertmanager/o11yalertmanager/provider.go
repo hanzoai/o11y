@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	amConfig "github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/common/model"
 
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerstore/sqlalertmanagerstore"
@@ -548,7 +548,7 @@ func (provider *provider) DeleteRoutePolicyByID(ctx context.Context, routeID str
 	return provider.notificationManager.DeleteRoutePolicy(ctx, orgID.String(), routeID)
 }
 
-func (provider *provider) CreateInhibitRules(ctx context.Context, orgID valuer.UUID, rules []amConfig.InhibitRule) error {
+func (provider *provider) CreateInhibitRules(ctx context.Context, orgID valuer.UUID, rules []alerting.InhibitRule) error {
 	config, err := provider.configStore.Get(ctx, orgID.String())
 	if err != nil {
 		return err

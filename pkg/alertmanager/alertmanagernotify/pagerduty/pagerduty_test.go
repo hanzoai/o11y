@@ -22,27 +22,23 @@ import (
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/common/promslog"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alerting"
+	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/notify/test"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
-func newTestTemplater(tmpl *template.Template) alertmanagertypes.Templater {
+func newTestTemplater(tmpl *alerting.Template) alertmanagertypes.Templater {
 	return alertmanagertemplate.New(tmpl, slog.New(slog.DiscardHandler))
 }
 
 func TestPagerDutyRetryV1(t *testing.T) {
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.PagerdutyConfig{
-			ServiceKey: config.Secret("01234567890123456789012345678901"),
+		&alerting.PagerdutyConfig{
+			ServiceKey: alerting.Secret("01234567890123456789012345678901"),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -61,8 +57,8 @@ func TestPagerDutyRetryV1(t *testing.T) {
 func TestPagerDutyRetryV2(t *testing.T) {
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.PagerdutyConfig{
-			RoutingKey: config.Secret("01234567890123456789012345678901"),
+		&alerting.PagerdutyConfig{
+			RoutingKey: alerting.Secret("01234567890123456789012345678901"),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -85,8 +81,8 @@ func TestPagerDutyRedactedURLV1(t *testing.T) {
 	key := "01234567890123456789012345678901"
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.PagerdutyConfig{
-			ServiceKey: config.Secret(key),
+		&alerting.PagerdutyConfig{
+			ServiceKey: alerting.Secret(key),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -106,9 +102,9 @@ func TestPagerDutyRedactedURLV2(t *testing.T) {
 	key := "01234567890123456789012345678901"
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.PagerdutyConfig{
-			URL:        &config.URL{URL: u},
-			RoutingKey: config.Secret(key),
+		&alerting.PagerdutyConfig{
+			URL:        &alerting.URL{URL: u},
+			RoutingKey: alerting.Secret(key),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -132,7 +128,7 @@ func TestPagerDutyV1ServiceKeyFromFile(t *testing.T) {
 
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.PagerdutyConfig{
+		&alerting.PagerdutyConfig{
 			ServiceKeyFile: f.Name(),
 			HTTPConfig:     &commoncfg.HTTPClientConfig{},
 		},
@@ -158,8 +154,8 @@ func TestPagerDutyV2RoutingKeyFromFile(t *testing.T) {
 
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.PagerdutyConfig{
-			URL:            &config.URL{URL: u},
+		&alerting.PagerdutyConfig{
+			URL:            &alerting.URL{URL: u},
 			RoutingKeyFile: f.Name(),
 			HTTPConfig:     &commoncfg.HTTPClientConfig{},
 		},
@@ -186,23 +182,23 @@ func TestPagerDutyTemplating(t *testing.T) {
 
 	for _, tc := range []struct {
 		title string
-		cfg   *config.PagerdutyConfig
+		cfg   *alerting.PagerdutyConfig
 
 		retry  bool
 		errMsg string
 	}{
 		{
 			title: "full-blown legacy message",
-			cfg: &config.PagerdutyConfig{
-				RoutingKey: config.Secret("01234567890123456789012345678901"),
-				Images: []config.PagerdutyImage{
+			cfg: &alerting.PagerdutyConfig{
+				RoutingKey: alerting.Secret("01234567890123456789012345678901"),
+				Images: []alerting.PagerdutyImage{
 					{
 						Src:  "{{ .Status }}",
 						Alt:  "{{ .Status }}",
 						Href: "{{ .Status }}",
 					},
 				},
-				Links: []config.PagerdutyLink{
+				Links: []alerting.PagerdutyLink{
 					{
 						Href: "{{ .Status }}",
 						Text: "{{ .Status }}",
@@ -218,16 +214,16 @@ func TestPagerDutyTemplating(t *testing.T) {
 		},
 		{
 			title: "full-blown legacy message",
-			cfg: &config.PagerdutyConfig{
-				RoutingKey: config.Secret("01234567890123456789012345678901"),
-				Images: []config.PagerdutyImage{
+			cfg: &alerting.PagerdutyConfig{
+				RoutingKey: alerting.Secret("01234567890123456789012345678901"),
+				Images: []alerting.PagerdutyImage{
 					{
 						Src:  "{{ .Status }}",
 						Alt:  "{{ .Status }}",
 						Href: "{{ .Status }}",
 					},
 				},
-				Links: []config.PagerdutyLink{
+				Links: []alerting.PagerdutyLink{
 					{
 						Href: "{{ .Status }}",
 						Text: "{{ .Status }}",
@@ -243,8 +239,8 @@ func TestPagerDutyTemplating(t *testing.T) {
 		},
 		{
 			title: "nested details",
-			cfg: &config.PagerdutyConfig{
-				RoutingKey: config.Secret("01234567890123456789012345678901"),
+			cfg: &alerting.PagerdutyConfig{
+				RoutingKey: alerting.Secret("01234567890123456789012345678901"),
 				Details: map[string]any{
 					"a": map[string]any{
 						"b": map[string]any{
@@ -261,8 +257,8 @@ func TestPagerDutyTemplating(t *testing.T) {
 		},
 		{
 			title: "nested details with template error",
-			cfg: &config.PagerdutyConfig{
-				RoutingKey: config.Secret("01234567890123456789012345678901"),
+			cfg: &alerting.PagerdutyConfig{
+				RoutingKey: alerting.Secret("01234567890123456789012345678901"),
 				Details: map[string]any{
 					"a": map[string]any{
 						"b": map[string]any{
@@ -277,8 +273,8 @@ func TestPagerDutyTemplating(t *testing.T) {
 		},
 		{
 			title: "details with templating errors",
-			cfg: &config.PagerdutyConfig{
-				RoutingKey: config.Secret("01234567890123456789012345678901"),
+			cfg: &alerting.PagerdutyConfig{
+				RoutingKey: alerting.Secret("01234567890123456789012345678901"),
 				Details: map[string]any{
 					"firing":       `{{ .Alerts.Firing | toJson`,
 					"resolved":     `{{ .Alerts.Resolved | toJson }}`,
@@ -290,37 +286,37 @@ func TestPagerDutyTemplating(t *testing.T) {
 		},
 		{
 			title: "v2 message with templating errors",
-			cfg: &config.PagerdutyConfig{
-				RoutingKey: config.Secret("01234567890123456789012345678901"),
+			cfg: &alerting.PagerdutyConfig{
+				RoutingKey: alerting.Secret("01234567890123456789012345678901"),
 				Severity:   "{{ ",
 			},
 			errMsg: "failed to template",
 		},
 		{
 			title: "v1 message with templating errors",
-			cfg: &config.PagerdutyConfig{
-				ServiceKey: config.Secret("01234567890123456789012345678901"),
+			cfg: &alerting.PagerdutyConfig{
+				ServiceKey: alerting.Secret("01234567890123456789012345678901"),
 				Client:     "{{ ",
 			},
 			errMsg: "failed to template",
 		},
 		{
 			title: "routing key cannot be empty",
-			cfg: &config.PagerdutyConfig{
-				RoutingKey: config.Secret(`{{ "" }}`),
+			cfg: &alerting.PagerdutyConfig{
+				RoutingKey: alerting.Secret(`{{ "" }}`),
 			},
 			errMsg: "routing key cannot be empty",
 		},
 		{
 			title: "service_key cannot be empty",
-			cfg: &config.PagerdutyConfig{
-				ServiceKey: config.Secret(`{{ "" }}`),
+			cfg: &alerting.PagerdutyConfig{
+				ServiceKey: alerting.Secret(`{{ "" }}`),
 			},
 			errMsg: "service key cannot be empty",
 		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			tc.cfg.URL = &config.URL{URL: u}
+			tc.cfg.URL = &alerting.URL{URL: u}
 			tc.cfg.HTTPConfig = &commoncfg.HTTPClientConfig{}
 			tmpl := test.CreateTmpl(t)
 			pd, err := New(tc.cfg, tmpl, promslog.NewNopLogger(), newTestTemplater(tmpl))
@@ -330,9 +326,9 @@ func TestPagerDutyTemplating(t *testing.T) {
 			}
 
 			ctx := context.Background()
-			ctx = notify.WithGroupKey(ctx, "1")
+			ctx = alerting.WithGroupKey(ctx, "1")
 
-			ok, err := pd.Notify(ctx, []*types.Alert{
+			ok, err := pd.Notify(ctx, []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -415,8 +411,8 @@ func TestEventSizeEnforcement(t *testing.T) {
 
 	tmpl := test.CreateTmpl(t)
 	notifierV1, err := New(
-		&config.PagerdutyConfig{
-			ServiceKey: config.Secret("01234567890123456789012345678901"),
+		&alerting.PagerdutyConfig{
+			ServiceKey: alerting.Secret("01234567890123456789012345678901"),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -439,8 +435,8 @@ func TestEventSizeEnforcement(t *testing.T) {
 	}
 
 	notifierV2, err := New(
-		&config.PagerdutyConfig{
-			RoutingKey: config.Secret("01234567890123456789012345678901"),
+		&alerting.PagerdutyConfig{
+			RoutingKey: alerting.Secret("01234567890123456789012345678901"),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -464,7 +460,7 @@ func TestPagerDutyEmptySrcHref(t *testing.T) {
 		Links       []pagerDutyLink
 	}
 
-	images := []config.PagerdutyImage{
+	images := []alerting.PagerdutyImage{
 		{
 			Src:  "",
 			Alt:  "Empty src",
@@ -482,7 +478,7 @@ func TestPagerDutyEmptySrcHref(t *testing.T) {
 		},
 	}
 
-	links := []config.PagerdutyLink{
+	links := []alerting.PagerdutyLink{
 		{
 			Href: "",
 			Text: "Empty href",
@@ -552,10 +548,10 @@ func TestPagerDutyEmptySrcHref(t *testing.T) {
 	url, err := url.Parse(server.URL)
 	require.NoError(t, err)
 
-	pagerDutyConfig := config.PagerdutyConfig{
+	pagerDutyConfig := alerting.PagerdutyConfig{
 		HTTPConfig: &commoncfg.HTTPClientConfig{},
-		RoutingKey: config.Secret("01234567890123456789012345678901"),
-		URL:        &config.URL{URL: url},
+		RoutingKey: alerting.Secret("01234567890123456789012345678901"),
+		URL:        &alerting.URL{URL: url},
 		Images:     images,
 		Links:      links,
 	}
@@ -565,9 +561,9 @@ func TestPagerDutyEmptySrcHref(t *testing.T) {
 	require.NoError(t, err)
 
 	ctx := context.Background()
-	ctx = notify.WithGroupKey(ctx, "1")
+	ctx = alerting.WithGroupKey(ctx, "1")
 
-	_, err = pagerDuty.Notify(ctx, []*types.Alert{
+	_, err = pagerDuty.Notify(ctx, []*alerting.Alert{
 		{
 			Alert: model.Alert{
 				Labels: model.LabelSet{
@@ -621,10 +617,10 @@ func TestPagerDutyTimeout(t *testing.T) {
 			u, err := url.Parse(srv.URL)
 			require.NoError(t, err)
 
-			cfg := config.PagerdutyConfig{
+			cfg := alerting.PagerdutyConfig{
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
-				RoutingKey: config.Secret("01234567890123456789012345678901"),
-				URL:        &config.URL{URL: u},
+				RoutingKey: alerting.Secret("01234567890123456789012345678901"),
+				URL:        &alerting.URL{URL: u},
 				Timeout:    tt.timeout,
 			}
 
@@ -633,8 +629,8 @@ func TestPagerDutyTimeout(t *testing.T) {
 			require.NoError(t, err)
 
 			ctx := context.Background()
-			ctx = notify.WithGroupKey(ctx, "1")
-			alert := &types.Alert{
+			ctx = alerting.WithGroupKey(ctx, "1")
+			alert := &alerting.Alert{
 				Alert: model.Alert{
 					Labels: model.LabelSet{
 						"lbl1": "val1",
@@ -652,7 +648,7 @@ func TestPagerDutyTimeout(t *testing.T) {
 func TestRenderDetails(t *testing.T) {
 	type args struct {
 		details map[string]any
-		data    *template.Data
+		data    *alerting.TemplateData
 	}
 	tests := []struct {
 		name    string
@@ -667,7 +663,7 @@ func TestRenderDetails(t *testing.T) {
 					"a": "{{ .Status }}",
 					"b": "String",
 				},
-				data: &template.Data{
+				data: &alerting.TemplateData{
 					Status: "Flat",
 				},
 			},
@@ -683,7 +679,7 @@ func TestRenderDetails(t *testing.T) {
 				details: map[string]any{
 					"a": "{{ .Status",
 				},
-				data: &template.Data{
+				data: &alerting.TemplateData{
 					Status: "Error",
 				},
 			},
@@ -701,7 +697,7 @@ func TestRenderDetails(t *testing.T) {
 						},
 					},
 				},
-				data: &template.Data{
+				data: &alerting.TemplateData{
 					Status: "Nested",
 				},
 			},
@@ -725,7 +721,7 @@ func TestRenderDetails(t *testing.T) {
 						},
 					},
 				},
-				data: &template.Data{
+				data: &alerting.TemplateData{
 					Status: "Error",
 				},
 			},
@@ -743,15 +739,15 @@ func TestRenderDetails(t *testing.T) {
 						"num_resolved": "{{ len .Alerts.Resolved }}",
 					},
 				},
-				data: &template.Data{
-					Alerts: template.Alerts{
+				data: &alerting.TemplateData{
+					Alerts: alerting.TemplateAlerts{
 						{
 							Status: "firing",
-							Annotations: template.KV{
+							Annotations: alerting.KV{
 								"annotation1": "value1",
 								"annotation2": "value2",
 							},
-							Labels: template.KV{
+							Labels: alerting.KV{
 								"alertname": "Firing1",
 								"label1":    "value1",
 								"label2":    "value2",
@@ -763,11 +759,11 @@ func TestRenderDetails(t *testing.T) {
 						},
 						{
 							Status: "firing",
-							Annotations: template.KV{
+							Annotations: alerting.KV{
 								"annotation1": "value1",
 								"annotation2": "value2",
 							},
-							Labels: template.KV{
+							Labels: alerting.KV{
 								"alertname": "Firing2",
 								"label1":    "value1",
 								"label2":    "value2",
@@ -779,11 +775,11 @@ func TestRenderDetails(t *testing.T) {
 						},
 						{
 							Status: "resolved",
-							Annotations: template.KV{
+							Annotations: alerting.KV{
 								"annotation1": "value1",
 								"annotation2": "value2",
 							},
-							Labels: template.KV{
+							Labels: alerting.KV{
 								"alertname": "Resolved1",
 								"label1":    "value1",
 								"label2":    "value2",
@@ -795,11 +791,11 @@ func TestRenderDetails(t *testing.T) {
 						},
 						{
 							Status: "resolved",
-							Annotations: template.KV{
+							Annotations: alerting.KV{
 								"annotation1": "value1",
 								"annotation2": "value2",
 							},
-							Labels: template.KV{
+							Labels: alerting.KV{
 								"alertname": "Resolved2",
 								"label1":    "value1",
 								"label2":    "value2",
@@ -893,7 +889,7 @@ func TestRenderDetails(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			n := &Notifier{
-				conf: &config.PagerdutyConfig{
+				conf: &alerting.PagerdutyConfig{
 					Details: tt.args.details,
 				},
 				tmpl: test.CreateTmpl(t),
@@ -911,16 +907,16 @@ func TestRenderDetails(t *testing.T) {
 func TestPrepareContent(t *testing.T) {
 	prepareContext := func() context.Context {
 		ctx := context.Background()
-		ctx = notify.WithGroupKey(ctx, "1")
-		ctx = notify.WithReceiverName(ctx, "test-receiver")
-		ctx = notify.WithGroupLabels(ctx, model.LabelSet{"alertname": "HighCPU for Payment service"})
+		ctx = alerting.WithGroupKey(ctx, "1")
+		ctx = alerting.WithReceiverName(ctx, "test-receiver")
+		ctx = alerting.WithGroupLabels(ctx, model.LabelSet{"alertname": "HighCPU for Payment service"})
 		return ctx
 	}
 	t.Run("default template uses go text template config for title", func(t *testing.T) {
 		tmpl := test.CreateTmpl(t)
 		notifier, err := New(
-			&config.PagerdutyConfig{
-				RoutingKey:  config.Secret("01234567890123456789012345678901"),
+			&alerting.PagerdutyConfig{
+				RoutingKey:  alerting.Secret("01234567890123456789012345678901"),
 				HTTPConfig:  &commoncfg.HTTPClientConfig{},
 				Description: `{{ .CommonLabels.alertname }} ({{ .Status | toUpper }})`,
 			},
@@ -932,7 +928,7 @@ func TestPrepareContent(t *testing.T) {
 
 		ctx := prepareContext()
 
-		alerts := []*types.Alert{
+		alerts := []*alerting.Alert{
 			{
 				Alert: model.Alert{
 					Labels:   model.LabelSet{"alertname": "HighCPU for Payment service"},
@@ -950,8 +946,8 @@ func TestPrepareContent(t *testing.T) {
 	t.Run("custom template uses $variable annotation for title", func(t *testing.T) {
 		tmpl := test.CreateTmpl(t)
 		notifier, err := New(
-			&config.PagerdutyConfig{
-				RoutingKey: config.Secret("01234567890123456789012345678901"),
+			&alerting.PagerdutyConfig{
+				RoutingKey: alerting.Secret("01234567890123456789012345678901"),
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
 			},
 			tmpl,
@@ -962,7 +958,7 @@ func TestPrepareContent(t *testing.T) {
 
 		ctx := prepareContext()
 
-		alerts := []*types.Alert{
+		alerts := []*alerting.Alert{
 			{
 				Alert: model.Alert{
 					Labels: model.LabelSet{

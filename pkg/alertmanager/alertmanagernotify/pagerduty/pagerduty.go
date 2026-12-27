@@ -18,14 +18,10 @@ import (
 	"github.com/alecthomas/units"
 	commoncfg "github.com/prometheus/common/config"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
 const (
@@ -42,18 +38,18 @@ const (
 
 // Notifier implements a Notifier for PagerDuty notifications.
 type Notifier struct {
-	conf      *config.PagerdutyConfig
-	tmpl      *template.Template
+	conf      *alerting.PagerdutyConfig
+	tmpl      *alerting.Template
 	logger    *slog.Logger
 	apiV1     string // for tests.
 	client    *http.Client
-	retrier   *notify.Retrier
+	retrier   *alerting.Retrier
 	templater alertmanagertypes.Templater
 }
 
 // New returns a new PagerDuty notifier.
-func New(c *config.PagerdutyConfig, t *template.Template, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
-	client, err := notify.NewClientWithTracing(*c.HTTPConfig, Integration, httpOpts...)
+func New(c *alerting.PagerdutyConfig, t *alerting.Template, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
+	client, err := alerting.NewClient(*c.HTTPConfig, Integration, httpOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -62,11 +58,11 @@ func New(c *config.PagerdutyConfig, t *template.Template, l *slog.Logger, templa
 		n.apiV1 = "https://events.pagerduty.com/generic/2010-04-15/create_event.json"
 		// Retrying can solve the issue on 403 (rate limiting) and 5xx response codes.
 		// https://developer.pagerduty.com/docs/events-api-v1-overview#api-response-codes--retry-logic
-		n.retrier = &notify.Retrier{RetryCodes: []int{http.StatusForbidden}, CustomDetailsFunc: errDetails}
+		n.retrier = &alerting.Retrier{RetryCodes: []int{http.StatusForbidden}, CustomDetailsFunc: errDetails}
 	} else {
 		// Retrying can solve the issue on 429 (rate limiting) and 5xx response codes.
 		// https://developer.pagerduty.com/docs/events-api-v2-overview#response-codes--retry-logic
-		n.retrier = &notify.Retrier{RetryCodes: []int{http.StatusTooManyRequests}, CustomDetailsFunc: errDetails}
+		n.retrier = &alerting.Retrier{RetryCodes: []int{http.StatusTooManyRequests}, CustomDetailsFunc: errDetails}
 	}
 	return n, nil
 }
@@ -143,15 +139,15 @@ func (n *Notifier) encodeMessage(ctx context.Context, msg *pagerDutyMessage) (by
 func (n *Notifier) notifyV1(
 	ctx context.Context,
 	eventType string,
-	key notify.Key,
-	data *template.Data,
+	key alerting.Key,
+	data *alerting.TemplateData,
 	details map[string]any,
 	title string,
 ) (bool, error) {
 	var tmplErr error
-	tmpl := notify.TmplText(n.tmpl, data, &tmplErr)
+	tmpl := alerting.TmplText(n.tmpl, data, &tmplErr)
 
-	description, truncated := notify.TruncateInRunes(title, maxV1DescriptionLenRunes)
+	description, truncated := alerting.TruncateInRunes(title, maxV1DescriptionLenRunes)
 	if truncated {
 		n.logger.WarnContext(ctx, "Truncated description", slog.Any("key", key), slog.Int("max_runes", maxV1DescriptionLenRunes))
 	}
@@ -192,11 +188,11 @@ func (n *Notifier) notifyV1(
 		return false, err
 	}
 
-	resp, err := notify.PostJSON(ctx, n.client, n.apiV1, &encodedMsg) //nolint:bodyclose
+	resp, err := alerting.PostJSON(ctx, n.client, n.apiV1, &encodedMsg) //nolint:bodyclose
 	if err != nil {
 		return true, errors.WrapInternalf(err, errors.CodeInternal, "failed to post message to PagerDuty v1")
 	}
-	defer notify.Drain(resp)
+	defer alerting.Drain(resp)
 
 	return n.retrier.Check(resp.StatusCode, resp.Body)
 }
@@ -204,19 +200,19 @@ func (n *Notifier) notifyV1(
 func (n *Notifier) notifyV2(
 	ctx context.Context,
 	eventType string,
-	key notify.Key,
-	data *template.Data,
+	key alerting.Key,
+	data *alerting.TemplateData,
 	details map[string]any,
 	title string,
 ) (bool, error) {
 	var tmplErr error
-	tmpl := notify.TmplText(n.tmpl, data, &tmplErr)
+	tmpl := alerting.TmplText(n.tmpl, data, &tmplErr)
 
 	if n.conf.Severity == "" {
 		n.conf.Severity = "error"
 	}
 
-	summary, truncated := notify.TruncateInRunes(title, maxV2SummaryLenRunes)
+	summary, truncated := alerting.TruncateInRunes(title, maxV2SummaryLenRunes)
 	if truncated {
 		n.logger.WarnContext(ctx, "Truncated summary", slog.Any("key", key), slog.Int("max_runes", maxV2SummaryLenRunes))
 	}
@@ -286,15 +282,15 @@ func (n *Notifier) notifyV2(
 		return false, err
 	}
 
-	resp, err := notify.PostJSON(ctx, n.client, n.conf.URL.String(), &encodedMsg) //nolint:bodyclose
+	resp, err := alerting.PostJSON(ctx, n.client, n.conf.URL.String(), &encodedMsg) //nolint:bodyclose
 	if err != nil {
 		return true, errors.WrapInternalf(err, errors.CodeInternal, "failed to post message to PagerDuty")
 	}
-	defer notify.Drain(resp)
+	defer alerting.Drain(resp)
 
 	retry, err := n.retrier.Check(resp.StatusCode, resp.Body)
 	if err != nil {
-		return retry, notify.NewErrorWithReason(notify.GetFailureReasonFromStatusCode(resp.StatusCode), err)
+		return retry, alerting.NewErrorWithReason(alerting.GetFailureReasonFromStatusCode(resp.StatusCode), err)
 	}
 	return retry, err
 }
@@ -303,7 +299,7 @@ func (n *Notifier) notifyV2(
 // we care about — the description/summary field is what users see as the
 // incident headline, so we feed the configured Description as the default
 // title template and ignore any custom body_template entirely.
-func (n *Notifier) prepareTitle(ctx context.Context, alerts []*types.Alert) (string, error) {
+func (n *Notifier) prepareTitle(ctx context.Context, alerts []*alerting.Alert) (string, error) {
 	customTitle, _ := alertmanagertemplate.ExtractTemplatesFromAnnotations(alerts)
 	result, err := n.templater.Expand(ctx, alertmanagertypes.ExpandRequest{
 		TitleTemplate:        customTitle,
@@ -316,8 +312,8 @@ func (n *Notifier) prepareTitle(ctx context.Context, alerts []*types.Alert) (str
 }
 
 // Notify implements the Notifier interface.
-func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error) {
-	key, err := notify.ExtractGroupKey(ctx)
+func (n *Notifier) Notify(ctx context.Context, as ...*alerting.Alert) (bool, error) {
+	key, err := alerting.ExtractGroupKey(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -330,8 +326,8 @@ func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error)
 	}
 
 	var (
-		alerts    = types.Alerts(as...)
-		data      = notify.GetTemplateData(ctx, n.tmpl, as, logger)
+		alerts    = alerting.Alerts(as...)
+		data      = alerting.GetTemplateData(ctx, n.tmpl, as, logger)
 		eventType = pagerDutyEventTrigger
 	)
 
@@ -384,11 +380,11 @@ func errDetails(status int, body io.Reader) string {
 }
 
 func (n *Notifier) renderDetails(
-	data *template.Data,
+	data *alerting.TemplateData,
 ) (map[string]any, error) {
 	var (
 		tmplTextErr  error
-		tmplText     = notify.TmplText(n.tmpl, data, &tmplTextErr)
+		tmplText     = alerting.TmplText(n.tmpl, data, &tmplTextErr)
 		tmplTextFunc = func(tmpl string) (string, error) {
 			return tmplText(tmpl), tmplTextErr
 		}
@@ -396,7 +392,7 @@ func (n *Notifier) renderDetails(
 	var err error
 	rendered := make(map[string]any, len(n.conf.Details))
 	for k, v := range n.conf.Details {
-		rendered[k], err = template.DeepCopyWithTemplate(v, tmplTextFunc)
+		rendered[k], err = alerting.DeepCopyWithTemplate(v, tmplTextFunc)
 		if err != nil {
 			return nil, err
 		}

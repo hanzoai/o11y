@@ -10,11 +10,9 @@ import (
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/require"
 	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
-
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/types"
 )
 
 // testSetup returns an AlertTemplater and a context pre-populated with group key,
@@ -23,14 +21,14 @@ func testSetup(t *testing.T) (alertmanagertypes.Templater, context.Context) {
 	t.Helper()
 	tmpl := test.CreateTmpl(t)
 	ctx := context.Background()
-	ctx = notify.WithGroupKey(ctx, "test-group")
-	ctx = notify.WithReceiverName(ctx, "slack")
-	ctx = notify.WithGroupLabels(ctx, model.LabelSet{"alertname": "TestAlert", "severity": "critical"})
+	ctx = alerting.WithGroupKey(ctx, "test-group")
+	ctx = alerting.WithReceiverName(ctx, "slack")
+	ctx = alerting.WithGroupLabels(ctx, model.LabelSet{"alertname": "TestAlert", "severity": "critical"})
 	logger := slog.New(slog.DiscardHandler)
 	return New(tmpl, logger), ctx
 }
 
-func createAlert(labels, annotations map[string]string, isFiring bool) *types.Alert {
+func createAlert(labels, annotations map[string]string, isFiring bool) *alerting.Alert {
 	ls := model.LabelSet{}
 	for k, v := range labels {
 		ls[model.LabelName(k)] = model.LabelValue(v)
@@ -47,7 +45,7 @@ func createAlert(labels, annotations map[string]string, isFiring bool) *types.Al
 		startsAt = startsAt.Add(-2 * time.Hour)
 		endsAt = startsAt.Add(-time.Hour)
 	}
-	return &types.Alert{Alert: model.Alert{Labels: ls, Annotations: ann, StartsAt: startsAt, EndsAt: endsAt}}
+	return &alerting.Alert{Alert: model.Alert{Labels: ls, Annotations: ann, StartsAt: startsAt, EndsAt: endsAt}}
 }
 
 func TestExpandTemplates(t *testing.T) {
@@ -55,7 +53,7 @@ func TestExpandTemplates(t *testing.T) {
 
 	tests := []struct {
 		name              string
-		alerts            []*types.Alert
+		alerts            []*alerting.Alert
 		input             alertmanagertypes.ExpandRequest
 		wantTitle         string
 		wantBody          []string
@@ -67,7 +65,7 @@ func TestExpandTemplates(t *testing.T) {
 			// High request throughput on a service — service is a custom label.
 			// $labels.service extracts the label value; $annotations.description pulls the annotation.
 			name: "new template: high request throughput for a service",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				createAlert(
 					map[string]string{
 						ruletypes.LabelAlertName:    "HighRequestThroughput",
@@ -98,7 +96,7 @@ Description: Request rate exceeded 10k/s`},
 			// Disk usage alert using old Go template syntax throughout.
 			// No custom templates — both title and body use the default fallback path.
 			name: "old template: disk usage high on database host",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				createAlert(
 					map[string]string{ruletypes.LabelAlertName: "DiskUsageHigh",
 						ruletypes.LabelSeverityName: "critical",
@@ -161,7 +159,7 @@ Description: Request rate exceeded 10k/s`},
 			// Pod crash loop on multiple pods — body is expanded once per alert
 			// and joined with "\n\n", with the pod name pulled from labels.
 			name: "new template: pod crash loop on multiple pods, body per-alert",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				createAlert(map[string]string{ruletypes.LabelAlertName: "PodCrashLoop", "pod": "api-worker-1"}, nil, true),
 				createAlert(map[string]string{ruletypes.LabelAlertName: "PodCrashLoop", "pod": "api-worker-2"}, nil, true),
 				createAlert(map[string]string{ruletypes.LabelAlertName: "PodCrashLoop", "pod": "api-worker-3"}, nil, true),
@@ -178,7 +176,7 @@ Description: Request rate exceeded 10k/s`},
 			// Incident partially resolved — one service still down, one recovered.
 			// Title shows the aggregate counts; body shows per-service status.
 			name: "new template: service degradation with mixed firing and resolved alerts",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				createAlert(map[string]string{ruletypes.LabelAlertName: "ServiceDown", "service": "auth-service"}, nil, true),
 				createAlert(map[string]string{ruletypes.LabelAlertName: "ServiceDown", "service": "payment-service"}, nil, false),
 			},
@@ -194,7 +192,7 @@ Description: Request rate exceeded 10k/s`},
 			// $environment is not a known AlertData or NotificationTemplateData field,
 			// so it lands in MissingVars and renders as "<no value>" in the output.
 			name: "missing vars: unknown $environment variable in title",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				createAlert(map[string]string{ruletypes.LabelAlertName: "HighCPU", ruletypes.LabelSeverityName: "critical"}, nil, true),
 			},
 			input: alertmanagertypes.ExpandRequest{
@@ -208,7 +206,7 @@ Description: Request rate exceeded 10k/s`},
 			// $runbook_url is not a known field — someone tried to embed a runbook link
 			// directly as a variable instead of via annotations.
 			name: "missing vars: unknown $runbook_url variable in body",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				createAlert(map[string]string{ruletypes.LabelAlertName: "PodOOMKilled", ruletypes.LabelSeverityName: "warning"}, nil, true),
 			},
 			input: alertmanagertypes.ExpandRequest{
@@ -220,7 +218,7 @@ Description: Request rate exceeded 10k/s`},
 		{
 			// Both title and body use unknown variables; MissingVars is the union of both.
 			name: "missing vars: unknown variables in both title and body",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				createAlert(map[string]string{ruletypes.LabelAlertName: "HighMemory", ruletypes.LabelSeverityName: "critical"}, nil, true),
 			},
 			input: alertmanagertypes.ExpandRequest{
@@ -235,7 +233,7 @@ Description: Request rate exceeded 10k/s`},
 			// Custom title template that expands to only whitespace triggers the fallback,
 			// so the default title template is used instead.
 			name: "fallback: whitespace-only custom title falls back to default",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				createAlert(map[string]string{ruletypes.LabelAlertName: "HighCPU", ruletypes.LabelSeverityName: "critical"}, nil, false),
 			},
 			input: alertmanagertypes.ExpandRequest{
@@ -249,7 +247,7 @@ Description: Request rate exceeded 10k/s`},
 		},
 		{
 			name: "using non-existing function in template",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				createAlert(map[string]string{ruletypes.LabelAlertName: "HighCPU", ruletypes.LabelSeverityName: "critical"}, nil, true),
 			},
 			input: alertmanagertypes.ExpandRequest{

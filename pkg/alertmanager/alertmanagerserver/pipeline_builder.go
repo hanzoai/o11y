@@ -17,96 +17,69 @@ package alertmanagerserver
 import (
 	"time"
 
-	"github.com/prometheus/alertmanager/featurecontrol"
-	"github.com/prometheus/alertmanager/inhibit"
-	"github.com/prometheus/alertmanager/nflog/nflogpb"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/silence"
-	"github.com/prometheus/alertmanager/timeinterval"
-	"github.com/prometheus/alertmanager/types"
-	"github.com/prometheus/client_golang/prometheus"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
-// pipelineBuilder is a local copy of notify.PipelineBuilder that injects
-// the maintenance mute stage immediately before the receiver stage.
+// pipelineBuilder constructs the notification stage pipeline for each receiver,
+// injecting the maintenance mute stage immediately before receiver dispatch.
 //
-// We maintain our own copy so we can control exactly where in the pipeline
-// the maintenance stage runs (between the silence stage and the receiver),
-// which is not possible by wrapping the output of the upstream builder.
-//
-// Upstream pipeline order:
-// GossipSettle → Inhibit → TimeActive → TimeMute → Silence → [mms] → Receiver.
-type pipelineBuilder struct {
-	metrics *notify.Metrics
-	ff      featurecontrol.Flagger
+// Pipeline order:
+// [first (HA gate)] -> Inhibit -> TimeActive -> TimeMute -> Silence -> Maintenance -> Receiver.
+type pipelineBuilder struct{}
+
+func newPipelineBuilder() *pipelineBuilder {
+	return &pipelineBuilder{}
 }
 
-func newPipelineBuilder(
-	r prometheus.Registerer,
-	ff featurecontrol.Flagger,
-) *pipelineBuilder {
-	return &pipelineBuilder{
-		metrics: notify.NewMetrics(r, ff),
-		ff:      ff,
-	}
-}
-
-// New returns a map of receivers to Stages, mirroring notify.PipelineBuilder.New
-// but inserting a maintenanceMuteStage between the silence stage and the receiver.
 func (pb *pipelineBuilder) New(
-	receivers map[string][]notify.Integration,
+	receivers map[string][]alerting.Integration,
 	wait func() time.Duration,
-	inhibitor *inhibit.Inhibitor,
-	silencer *silence.Silencer,
-	intervener *timeinterval.Intervener,
-	marker types.GroupMarker,
+	inhibitor *alerting.Inhibitor,
+	silencer *alerting.Silencer,
+	intervener *alerting.Intervener,
+	marker alerting.GroupMarker,
 	muter *MaintenanceMuter,
-	notificationLog notify.NotificationLog,
-	peer notify.Peer,
-	first notify.Stage,
-) notify.RoutingStage {
-	rs := make(notify.RoutingStage, len(receivers))
+	notificationLog alerting.NotificationLog,
+	first alerting.Stage,
+) alerting.RoutingStage {
+	rs := make(alerting.RoutingStage, len(receivers))
 
-	ms := notify.NewGossipSettleStage(peer)
-	is := notify.NewMuteStage(inhibitor, pb.metrics)
-	tas := notify.NewTimeActiveStage(intervener, marker, pb.metrics)
-	tms := notify.NewTimeMuteStage(intervener, marker, pb.metrics)
-	ss := notify.NewMuteStage(silencer, pb.metrics)
-	mms := notify.NewMuteStage(muter, pb.metrics)
+	is := alerting.NewMuteStage(inhibitor)
+	tas := alerting.NewTimeActiveStage(intervener, marker)
+	tms := alerting.NewTimeMuteStage(intervener, marker)
+	ss := alerting.NewMuteStage(silencer)
+	mms := alerting.NewMuteStage(muter)
 
 	for name := range receivers {
-		stages := notify.MultiStage{ms, is, tas, tms, ss, mms}
+		stages := alerting.MultiStage{is, tas, tms, ss, mms}
 		if first != nil {
-			stages = append(notify.MultiStage{first}, stages...)
+			stages = append(alerting.MultiStage{first}, stages...)
 		}
-		stages = append(stages, createReceiverStage(name, receivers[name], wait, notificationLog, pb.metrics))
+		stages = append(stages, createReceiverStage(name, receivers[name], wait, notificationLog))
 		rs[name] = stages
 	}
 
-	pb.metrics.InitializeFor(receivers)
 	return rs
 }
 
-// createReceiverStage is a copy of notify.createReceiverStage (unexported upstream).
 func createReceiverStage(
 	name string,
-	integrations []notify.Integration,
+	integrations []alerting.Integration,
 	wait func() time.Duration,
-	notificationLog notify.NotificationLog,
-	metrics *notify.Metrics,
-) notify.Stage {
-	var fs notify.FanoutStage
+	notificationLog alerting.NotificationLog,
+) alerting.Stage {
+	var fs alerting.FanoutStage
 	for i := range integrations {
-		recv := &nflogpb.Receiver{
+		recv := &alerting.ReceiverKey{
 			GroupName:   name,
 			Integration: integrations[i].Name(),
 			Idx:         uint32(integrations[i].Index()),
 		}
-		var s notify.MultiStage
-		s = append(s, notify.NewWaitStage(wait))
-		s = append(s, notify.NewDedupStage(&integrations[i], notificationLog, recv))
-		s = append(s, notify.NewRetryStage(integrations[i], name, metrics))
-		s = append(s, notify.NewSetNotifiesStage(notificationLog, recv))
+		var s alerting.MultiStage
+		s = append(s, alerting.NewWaitStage(wait))
+		s = append(s, alerting.NewDedupStage(&integrations[i], notificationLog, recv))
+		s = append(s, alerting.NewRetryStage(integrations[i], name))
+		s = append(s, alerting.NewSetNotifiesStage(notificationLog, recv))
 		fs = append(fs, s)
 	}
 	return fs

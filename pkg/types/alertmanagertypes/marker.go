@@ -1,10 +1,10 @@
 package alertmanagertypes
 
 import (
-	"github.com/prometheus/alertmanager/types"
 	"github.com/prometheus/client_golang/prometheus"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
-func NewMarker(r prometheus.Registerer) *types.MemMarker {
-	return types.NewMarker(r)
+func NewMarker(_ prometheus.Registerer) *alerting.MemMarker {
+	return alerting.NewMarker()
 }

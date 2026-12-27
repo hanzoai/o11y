@@ -8,33 +8,28 @@ import (
 	"sync"
 	"time"
 
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 
-	"github.com/prometheus/alertmanager/dispatch"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/pkg/labels"
-	"github.com/prometheus/alertmanager/provider"
-	"github.com/prometheus/alertmanager/store"
-	"github.com/prometheus/alertmanager/types"
 	"github.com/prometheus/common/model"
 )
 
 // Dispatcher sorts incoming alerts into aggregation groups and
 // assigns the correct notifiers to each.
 type Dispatcher struct {
-	route   *dispatch.Route
-	alerts  provider.Alerts
-	stage   notify.Stage
-	marker  types.GroupMarker
+	route   *alerting.DispatchRoute
+	alerts  alerting.AlertsProvider
+	stage   alerting.Stage
+	marker  alerting.GroupMarker
 	metrics *DispatcherMetrics
 	limits  Limits
 
 	timeout func(time.Duration) time.Duration
 
 	mtx                sync.RWMutex
-	aggrGroupsPerRoute map[*dispatch.Route]map[model.Fingerprint]*aggrGroup
+	aggrGroupsPerRoute map[*alerting.DispatchRoute]map[model.Fingerprint]*aggrGroup
 	aggrGroupsNum      int
 
 	done   chan struct{}
@@ -44,18 +39,18 @@ type Dispatcher struct {
 	logger              *slog.Logger
 	notificationManager nfmanager.NotificationManager
 	orgID               string
-	receiverRoutes      map[string]*dispatch.Route
+	receiverRoutes      map[string]*alerting.DispatchRoute
 }
 
 // We use the upstream Limits interface from Prometheus.
-type Limits = dispatch.Limits
+type Limits = alerting.Limits
 
 // NewDispatcher returns a new Dispatcher.
 func NewDispatcher(
-	ap provider.Alerts,
-	r *dispatch.Route,
-	s notify.Stage,
-	mk types.GroupMarker,
+	ap alerting.AlertsProvider,
+	r *alerting.DispatchRoute,
+	s alerting.Stage,
+	mk alerting.GroupMarker,
 	to func(time.Duration) time.Duration,
 	lim Limits,
 	l *slog.Logger,
@@ -88,8 +83,8 @@ func (d *Dispatcher) Run() {
 	d.done = make(chan struct{})
 
 	d.mtx.Lock()
-	d.aggrGroupsPerRoute = map[*dispatch.Route]map[model.Fingerprint]*aggrGroup{}
-	d.receiverRoutes = map[string]*dispatch.Route{}
+	d.aggrGroupsPerRoute = map[*alerting.DispatchRoute]map[model.Fingerprint]*aggrGroup{}
+	d.receiverRoutes = map[string]*alerting.DispatchRoute{}
 	d.aggrGroupsNum = 0
 	d.metrics.aggrGroups.Set(0)
 	d.ctx, d.cancel = context.WithCancel(context.Background())
@@ -99,7 +94,7 @@ func (d *Dispatcher) Run() {
 	close(d.done)
 }
 
-func (d *Dispatcher) run(it provider.AlertIterator) {
+func (d *Dispatcher) run(it alerting.AlertIterator) {
 	maintenance := time.NewTicker(30 * time.Second)
 	defer maintenance.Stop()
 
@@ -163,7 +158,7 @@ func (d *Dispatcher) doMaintenance() {
 
 // AlertGroup represents how alerts exist within an aggrGroup.
 type AlertGroup struct {
-	Alerts   types.AlertSlice
+	Alerts   alerting.AlertSlice
 	Labels   model.LabelSet
 	Receiver string
 	GroupKey string
@@ -183,7 +178,7 @@ func (ag AlertGroups) Less(i, j int) bool {
 func (ag AlertGroups) Len() int { return len(ag) }
 
 // Groups returns a slice of AlertGroups from the dispatcher's internal state.
-func (d *Dispatcher) Groups(routeFilter func(*dispatch.Route) bool, alertFilter func(*types.Alert, time.Time) bool) (AlertGroups, map[model.Fingerprint][]string) {
+func (d *Dispatcher) Groups(routeFilter func(*alerting.DispatchRoute) bool, alertFilter func(*alerting.Alert, time.Time) bool) (AlertGroups, map[model.Fingerprint][]string) {
 	groups := AlertGroups{}
 
 	d.mtx.RLock()
@@ -211,7 +206,7 @@ func (d *Dispatcher) Groups(routeFilter func(*dispatch.Route) bool, alertFilter 
 			}
 
 			alerts := ag.alerts.List()
-			filteredAlerts := make([]*types.Alert, 0, len(alerts))
+			filteredAlerts := make([]*alerting.Alert, 0, len(alerts))
 			for _, a := range alerts {
 				if !alertFilter(a, now) {
 					continue
@@ -269,12 +264,12 @@ func (d *Dispatcher) Stop() {
 // notifyFunc is a function that performs notification for the alert
 // with the given fingerprint. It aborts on context cancelation.
 // Returns false iff notifying failed.
-type notifyFunc func(context.Context, ...*types.Alert) bool
+type notifyFunc func(context.Context, ...*alerting.Alert) bool
 
 // processAlert determines in which aggregation group the alert falls
 // and inserts it.
 // no data alert will only have ruleId and no data label.
-func (d *Dispatcher) processAlert(alert *types.Alert, route *dispatch.Route) {
+func (d *Dispatcher) processAlert(alert *alerting.Alert, route *alerting.DispatchRoute) {
 	ruleId := getRuleIDFromAlert(alert)
 	config, err := d.notificationManager.GetNotificationConfig(d.orgID, ruleId)
 	if err != nil {
@@ -326,10 +321,10 @@ func (d *Dispatcher) processAlert(alert *types.Alert, route *dispatch.Route) {
 	// alert is already there.
 	ag.insert(alert)
 
-	go ag.run(func(ctx context.Context, alerts ...*types.Alert) bool {
+	go ag.run(func(ctx context.Context, alerts ...*alerting.Alert) bool {
 		_, _, err := d.stage.Exec(ctx, d.logger, alerts...)
 		if err != nil {
-			receiverName, _ := notify.ReceiverName(ctx)
+			receiverName, _ := alerting.ReceiverName(ctx)
 			logger := d.logger.With(
 				slog.String("receiver", receiverName),
 				slog.Int("num_alerts", len(alerts)),
@@ -353,12 +348,12 @@ func (d *Dispatcher) processAlert(alert *types.Alert, route *dispatch.Route) {
 // It emits notifications in the specified intervals.
 type aggrGroup struct {
 	labels   model.LabelSet
-	opts     *dispatch.RouteOpts
+	opts     *alerting.RouteOpts
 	logger   *slog.Logger
 	routeID  string
 	routeKey string
 
-	alerts  *store.Alerts
+	alerts  *alerting.AlertStore
 	ctx     context.Context
 	cancel  func()
 	done    chan struct{}
@@ -370,7 +365,7 @@ type aggrGroup struct {
 }
 
 // newAggrGroup returns a new aggregation group.
-func newAggrGroup(ctx context.Context, labels model.LabelSet, r *dispatch.Route, to func(time.Duration) time.Duration, logger *slog.Logger, renotify time.Duration) *aggrGroup {
+func newAggrGroup(ctx context.Context, labels model.LabelSet, r *alerting.DispatchRoute, to func(time.Duration) time.Duration, logger *slog.Logger, renotify time.Duration) *aggrGroup {
 	if to == nil {
 		to = func(d time.Duration) time.Duration { return d }
 	}
@@ -383,7 +378,7 @@ func newAggrGroup(ctx context.Context, labels model.LabelSet, r *dispatch.Route,
 		routeKey: r.Key(),
 		opts:     &opts,
 		timeout:  to,
-		alerts:   store.NewAlerts(),
+		alerts:   alerting.NewAlertStore(),
 		done:     make(chan struct{}),
 	}
 	ag.ctx, ag.cancel = context.WithCancel(ctx)
@@ -424,16 +419,16 @@ func (ag *aggrGroup) run(nf notifyFunc) {
 			// point of time reference for the subsequent notification pipeline.
 			// Calculating the current time directly is prone to flaky behavior,
 			// which usually only becomes apparent in tests.
-			ctx = notify.WithNow(ctx, now)
+			ctx = alerting.WithNow(ctx, now)
 
 			// Populate context with information needed along the pipeline.
-			ctx = notify.WithGroupKey(ctx, ag.GroupKey())
-			ctx = notify.WithGroupLabels(ctx, ag.labels)
-			ctx = notify.WithReceiverName(ctx, ag.opts.Receiver)
-			ctx = notify.WithRepeatInterval(ctx, ag.opts.RepeatInterval)
-			ctx = notify.WithMuteTimeIntervals(ctx, ag.opts.MuteTimeIntervals)
-			ctx = notify.WithActiveTimeIntervals(ctx, ag.opts.ActiveTimeIntervals)
-			ctx = notify.WithRouteID(ctx, ag.routeID)
+			ctx = alerting.WithGroupKey(ctx, ag.GroupKey())
+			ctx = alerting.WithGroupLabels(ctx, ag.labels)
+			ctx = alerting.WithReceiverName(ctx, ag.opts.Receiver)
+			ctx = alerting.WithRepeatInterval(ctx, ag.opts.RepeatInterval)
+			ctx = alerting.WithMuteTimeIntervals(ctx, ag.opts.MuteTimeIntervals)
+			ctx = alerting.WithActiveTimeIntervals(ctx, ag.opts.ActiveTimeIntervals)
+			ctx = alerting.WithRouteID(ctx, ag.routeID)
 
 			// Wait the configured interval before calling flush again.
 			ag.mtx.Lock()
@@ -441,7 +436,7 @@ func (ag *aggrGroup) run(nf notifyFunc) {
 			ag.hasFlushed = true
 			ag.mtx.Unlock()
 
-			ag.flush(func(alerts ...*types.Alert) bool {
+			ag.flush(func(alerts ...*alerting.Alert) bool {
 				return nf(ctx, alerts...)
 			})
 
@@ -461,7 +456,7 @@ func (ag *aggrGroup) stop() {
 }
 
 // insert inserts the alert into the aggregation group.
-func (ag *aggrGroup) insert(alert *types.Alert) {
+func (ag *aggrGroup) insert(alert *alerting.Alert) {
 	if err := ag.alerts.Set(alert); err != nil {
 		ag.logger.ErrorContext(ag.ctx, "error on set alert", errors.Attr(err))
 	}
@@ -480,15 +475,15 @@ func (ag *aggrGroup) empty() bool {
 }
 
 // flush sends notifications for all new alerts.
-func (ag *aggrGroup) flush(notify func(...*types.Alert) bool) {
+func (ag *aggrGroup) flush(notify func(...*alerting.Alert) bool) {
 	if ag.empty() {
 		return
 	}
 
 	var (
 		alerts        = ag.alerts.List()
-		alertsSlice   = make(types.AlertSlice, 0, len(alerts))
-		resolvedSlice = make(types.AlertSlice, 0, len(alerts))
+		alertsSlice   = make(alerting.AlertSlice, 0, len(alerts))
+		resolvedSlice = make(alerting.AlertSlice, 0, len(alerts))
 		now           = time.Now()
 	)
 	for _, alert := range alerts {
@@ -521,7 +516,7 @@ type unlimitedLimits struct{}
 
 func (u *unlimitedLimits) MaxNumberOfAggregationGroups() int { return 0 }
 
-func getRuleIDFromAlert(alert *types.Alert) string {
+func getRuleIDFromAlert(alert *alerting.Alert) string {
 	for name, value := range alert.Labels {
 		if string(name) == "ruleId" {
 			return string(value)
@@ -530,7 +525,7 @@ func getRuleIDFromAlert(alert *types.Alert) string {
 	return ""
 }
 
-func deepCopyRouteOpts(opts dispatch.RouteOpts, renotify time.Duration) dispatch.RouteOpts {
+func deepCopyRouteOpts(opts alerting.RouteOpts, renotify time.Duration) alerting.RouteOpts {
 	newOpts := opts
 
 	if opts.GroupBy != nil {
@@ -557,7 +552,7 @@ func deepCopyRouteOpts(opts dispatch.RouteOpts, renotify time.Duration) dispatch
 	return newOpts
 }
 
-func getGroupLabels(alert *types.Alert, groups map[model.LabelName]struct{}, groupByAll bool) model.LabelSet {
+func getGroupLabels(alert *alerting.Alert, groups map[model.LabelName]struct{}, groupByAll bool) model.LabelSet {
 	groupLabels := model.LabelSet{}
 	for ln, lv := range alert.Labels {
 		if _, ok := groups[ln]; ok || groupByAll {
@@ -567,23 +562,23 @@ func getGroupLabels(alert *types.Alert, groups map[model.LabelName]struct{}, gro
 	return groupLabels
 }
 
-func (d *Dispatcher) getOrCreateRoute(receiver string) *dispatch.Route {
+func (d *Dispatcher) getOrCreateRoute(receiver string) *alerting.DispatchRoute {
 	d.mtx.Lock()
 	defer d.mtx.Unlock()
 	if route, exists := d.receiverRoutes[receiver]; exists {
 		return route
 	}
-	route := &dispatch.Route{
-		RouteOpts: dispatch.RouteOpts{
+	route := &alerting.DispatchRoute{
+		RouteOpts: alerting.RouteOpts{
 			Receiver:      receiver,
 			GroupWait:     d.route.RouteOpts.GroupWait,
 			GroupInterval: d.route.RouteOpts.GroupInterval,
 			GroupByAll:    false,
 		},
-		Matchers: labels.Matchers{{
+		Matchers: alerting.Matchers{{
 			Name:  "__receiver__",
 			Value: receiver,
-			Type:  labels.MatchEqual,
+			Type:  alerting.MatchEqual,
 		}},
 	}
 	d.receiverRoutes[receiver] = route

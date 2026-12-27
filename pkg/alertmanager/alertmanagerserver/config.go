@@ -4,8 +4,8 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 )
 
@@ -85,7 +85,7 @@ func NewConfig() Config {
 			ResolveTimeout: model.Duration(5 * time.Minute),
 			SMTPHello:      "localhost",
 			SMTPFrom:       "alertmanager@o11y.io",
-			SMTPSmarthost:  config.HostPort{Host: "localhost", Port: "25"},
+			SMTPSmarthost:  alerting.HostPort{Host: "localhost", Port: "25"},
 			SMTPRequireTLS: true,
 		},
 		Route: alertmanagertypes.RouteConfig{

@@ -12,13 +12,12 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/go-openapi/strfmt"
-	"github.com/prometheus/alertmanager/api/v2/models"
-	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/client_golang/prometheus"
 	commoncfg "github.com/prometheus/common/config"
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerstore/sqlalertmanagerstore"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager/nfmanagertest"
 	"hanzo.ai/o11y/pkg/factory/factorytest"
@@ -75,12 +74,12 @@ func TestServerTestReceiverTypeWebhook(t *testing.T) {
 	webhookURL, err := url.Parse("http://" + webhookListener.Addr().String() + "/webhook")
 	require.NoError(t, err)
 
-	err = server.TestReceiver(context.Background(), &alertmanagertypes.Receiver{Receiver: &config.Receiver{
+	err = server.TestReceiver(context.Background(), &alertmanagertypes.Receiver{Receiver: &alerting.Receiver{
 		Name: "test-receiver",
-		WebhookConfigs: []*config.WebhookConfig{
+		WebhookConfigs: []*alerting.WebhookConfig{
 			{
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
-				URL:        config.SecretTemplateURL(webhookURL.String()),
+				URL:        alerting.SecretTemplateURL(webhookURL.String()),
 			},
 		},
 	}})
@@ -101,12 +100,12 @@ func TestServerPutAlerts(t *testing.T) {
 	amConfig, err := alertmanagertypes.NewDefaultConfig(srvCfg.Global, srvCfg.Route, "1")
 	require.NoError(t, err)
 
-	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &config.Receiver{
+	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &alerting.Receiver{
 		Name: "test-receiver",
-		WebhookConfigs: []*config.WebhookConfig{
+		WebhookConfigs: []*alerting.WebhookConfig{
 			{
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
-				URL:        config.SecretTemplateURL("http://localhost/test-receiver"),
+				URL:        alerting.SecretTemplateURL("http://localhost/test-receiver"),
 			},
 		},
 	}}))
@@ -115,12 +114,12 @@ func TestServerPutAlerts(t *testing.T) {
 
 	require.NoError(t, server.PutAlerts(context.Background(), alertmanagertypes.PostableAlerts{
 		{
-			Annotations: models.LabelSet{"alertname": "test-alert"},
+			Annotations: alerting.LabelSet{"alertname": "test-alert"},
 			StartsAt:    strfmt.DateTime(time.Now().Add(-time.Hour)),
 			EndsAt:      strfmt.DateTime(time.Now().Add(time.Hour)),
-			Alert: models.Alert{
+			Alert: alerting.APIAlert{
 				GeneratorURL: "http://localhost:8080/test-alert",
-				Labels:       models.LabelSet{"alertname": "test-alert"},
+				Labels:       alerting.LabelSet{"alertname": "test-alert"},
 			},
 		},
 	}))
@@ -181,22 +180,22 @@ func TestServerTestAlert(t *testing.T) {
 	webhook2URL, err := url.Parse("http://" + webhook2Listener.Addr().String() + "/webhook")
 	require.NoError(t, err)
 
-	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &config.Receiver{
+	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &alerting.Receiver{
 		Name: "receiver-1",
-		WebhookConfigs: []*config.WebhookConfig{
+		WebhookConfigs: []*alerting.WebhookConfig{
 			{
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
-				URL:        config.SecretTemplateURL(webhook1URL.String()),
+				URL:        alerting.SecretTemplateURL(webhook1URL.String()),
 			},
 		},
 	}}))
 
-	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &config.Receiver{
+	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &alerting.Receiver{
 		Name: "receiver-2",
-		WebhookConfigs: []*config.WebhookConfig{
+		WebhookConfigs: []*alerting.WebhookConfig{
 			{
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
-				URL:        config.SecretTemplateURL(webhook2URL.String()),
+				URL:        alerting.SecretTemplateURL(webhook2URL.String()),
 			},
 		},
 	}}))
@@ -210,17 +209,17 @@ func TestServerTestAlert(t *testing.T) {
 
 	// Test with multiple alerts going to different receivers
 	alert1 := &alertmanagertypes.PostableAlert{
-		Annotations: models.LabelSet{"alertname": "test-alert-1"},
+		Annotations: alerting.LabelSet{"alertname": "test-alert-1"},
 		StartsAt:    strfmt.DateTime(time.Now()),
-		Alert: models.Alert{
-			Labels: models.LabelSet{"alertname": "test-alert-1", "severity": "critical"},
+		Alert: alerting.APIAlert{
+			Labels: alerting.LabelSet{"alertname": "test-alert-1", "severity": "critical"},
 		},
 	}
 	alert2 := &alertmanagertypes.PostableAlert{
-		Annotations: models.LabelSet{"alertname": "test-alert-2"},
+		Annotations: alerting.LabelSet{"alertname": "test-alert-2"},
 		StartsAt:    strfmt.DateTime(time.Now()),
-		Alert: models.Alert{
-			Labels: models.LabelSet{"alertname": "test-alert-2", "severity": "warning"},
+		Alert: alerting.APIAlert{
+			Labels: alerting.LabelSet{"alertname": "test-alert-2", "severity": "warning"},
 		},
 	}
 
@@ -273,22 +272,22 @@ func TestServerTestAlertContinuesOnFailure(t *testing.T) {
 	webhookURL, err := url.Parse("http://" + webhookListener.Addr().String() + "/webhook")
 	require.NoError(t, err)
 
-	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &config.Receiver{
+	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &alerting.Receiver{
 		Name: "working-receiver",
-		WebhookConfigs: []*config.WebhookConfig{
+		WebhookConfigs: []*alerting.WebhookConfig{
 			{
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
-				URL:        config.SecretTemplateURL(webhookURL.String()),
+				URL:        alerting.SecretTemplateURL(webhookURL.String()),
 			},
 		},
 	}}))
 
-	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &config.Receiver{
+	require.NoError(t, amConfig.CreateReceiver(&alertmanagertypes.Receiver{Receiver: &alerting.Receiver{
 		Name: "failing-receiver",
-		WebhookConfigs: []*config.WebhookConfig{
+		WebhookConfigs: []*alerting.WebhookConfig{
 			{
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
-				URL:        config.SecretTemplateURL("http://localhost:1/webhook"),
+				URL:        alerting.SecretTemplateURL("http://localhost:1/webhook"),
 			},
 		},
 	}}))
@@ -300,10 +299,10 @@ func TestServerTestAlertContinuesOnFailure(t *testing.T) {
 	}()
 
 	alert := &alertmanagertypes.PostableAlert{
-		Annotations: models.LabelSet{"alertname": "test-alert"},
+		Annotations: alerting.LabelSet{"alertname": "test-alert"},
 		StartsAt:    strfmt.DateTime(time.Now()),
-		Alert: models.Alert{
-			Labels: models.LabelSet{"alertname": "test-alert"},
+		Alert: alerting.APIAlert{
+			Labels: alerting.LabelSet{"alertname": "test-alert"},
 		},
 	}
 

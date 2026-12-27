@@ -8,37 +8,38 @@ import (
 	"sort"
 	"time"
 
-	"github.com/go-openapi/runtime/middleware"
-	v2 "github.com/prometheus/alertmanager/api/v2"
-	"github.com/prometheus/alertmanager/api/v2/models"
-	"github.com/prometheus/alertmanager/api/v2/restapi/operations/alert"
-	"github.com/prometheus/alertmanager/dispatch"
-	"github.com/prometheus/alertmanager/matcher/compat"
-	"github.com/prometheus/alertmanager/pkg/labels"
-	"github.com/prometheus/alertmanager/provider"
-	"github.com/prometheus/alertmanager/types"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
 )
 
 type (
-	// An alias for the Alert type from the alertmanager package.
-	AlertModel = models.Alert
+	// AlertModel is the core wire alert representation.
+	AlertModel = alerting.APIAlert
 
-	// An alias for the Alert type from the alertmanager package.
-	Alert = types.Alert
+	// Alert is the internal alert representation.
+	Alert = alerting.Alert
 
-	AlertSlice = types.AlertSlice
+	AlertSlice = alerting.AlertSlice
 
-	PostableAlert = models.PostableAlert
+	PostableAlert = alerting.PostableAlert
 
-	PostableAlerts = models.PostableAlerts
+	PostableAlerts = alerting.PostableAlerts
 
-	// An alias for the GettableAlert type from the alertmanager package.
-	GettableAlert = models.GettableAlert
+	// GettableAlert is the wire alert returned by GET /alerts.
+	GettableAlert = alerting.GettableAlert
 
-	// A slice of GettableAlert.
-	GettableAlerts = models.GettableAlerts
+	// GettableAlerts is a slice of GettableAlert.
+	GettableAlerts = alerting.GettableAlerts
+
+	// GetAlertsParams holds GET /alerts query filters.
+	GetAlertsParams = alerting.GetAlertsParams
+
+	// InhibitRule suppresses target alerts while matching source alerts are active.
+	InhibitRule = alerting.InhibitRule
+
+	// Matchers is a slice of label matchers.
+	Matchers = alerting.Matchers
 )
 
 const (
@@ -47,16 +48,16 @@ const (
 
 type DeprecatedGettableAlert struct {
 	*model.Alert
-	Status      types.AlertStatus `json:"status"`
-	Receivers   []string          `json:"receivers"`
-	Fingerprint string            `json:"fingerprint"`
+	Status      alerting.AlertStatus `json:"status"`
+	Receivers   []string             `json:"receivers"`
+	Fingerprint string               `json:"fingerprint"`
 }
 
 type DeprecatedGettableAlerts = []*DeprecatedGettableAlert
 
-// An alias for the GettableAlertsParams type from the alertmanager package.
+// GettableAlertsParams holds query parameters for GET /alerts.
 type GettableAlertsParams struct {
-	alert.GetAlertsParams
+	alerting.GetAlertsParams
 	RawQuery string
 }
 
@@ -71,14 +72,14 @@ func NewDeprecatedGettableAlertsFromGettableAlerts(gettableAlerts GettableAlerts
 
 		deprecatedGettableAlerts = append(deprecatedGettableAlerts, &DeprecatedGettableAlert{
 			Alert: &model.Alert{
-				Labels:       v2.APILabelSetToModelLabelSet(gettableAlert.Labels),
-				Annotations:  v2.APILabelSetToModelLabelSet(gettableAlert.Annotations),
+				Labels:       alerting.APILabelSetToModelLabelSet(gettableAlert.Labels),
+				Annotations:  alerting.APILabelSetToModelLabelSet(gettableAlert.Annotations),
 				StartsAt:     time.Time(*gettableAlert.StartsAt),
 				EndsAt:       time.Time(*gettableAlert.EndsAt),
 				GeneratorURL: string(gettableAlert.GeneratorURL),
 			},
-			Status: types.AlertStatus{
-				State:       types.AlertState(*gettableAlert.Status.State),
+			Status: alerting.AlertStatus{
+				State:       alerting.AlertState(*gettableAlert.Status.State),
 				SilencedBy:  gettableAlert.Status.SilencedBy,
 				InhibitedBy: gettableAlert.Status.InhibitedBy,
 			},
@@ -91,8 +92,8 @@ func NewDeprecatedGettableAlertsFromGettableAlerts(gettableAlerts GettableAlerts
 }
 
 // Converts a slice of PostableAlert to a slice of Alert.
-func NewAlertsFromPostableAlerts(ctx context.Context, postableAlerts PostableAlerts, resolveTimeout time.Duration, now time.Time) ([]*types.Alert, []error) {
-	alerts := v2.OpenAPIAlertsToAlerts(ctx, postableAlerts)
+func NewAlertsFromPostableAlerts(ctx context.Context, postableAlerts PostableAlerts, resolveTimeout time.Duration, now time.Time) ([]*alerting.Alert, []error) {
+	alerts := alerting.OpenAPIAlertsToAlerts(ctx, postableAlerts)
 
 	for _, alert := range alerts {
 		alert.UpdatedAt = now
@@ -114,7 +115,7 @@ func NewAlertsFromPostableAlerts(ctx context.Context, postableAlerts PostableAle
 	}
 
 	// Make a best effort to insert all alerts that are valid.
-	validAlerts := make([]*types.Alert, 0, len(alerts))
+	validAlerts := make([]*alerting.Alert, 0, len(alerts))
 	var errs []error
 	for _, a := range alerts {
 		for k, v := range a.Labels {
@@ -153,8 +154,8 @@ func NewTestAlert(receiver *Receiver, startsAt time.Time, updatedAt time.Time) *
 }
 
 func NewGettableAlertsParams(req *http.Request) (GettableAlertsParams, error) {
-	params := alert.NewGetAlertsParams()
-	err := (&params).BindRequest(req, &middleware.MatchedRoute{})
+	params := alerting.NewGetAlertsParams()
+	err := (&params).BindRequest(req)
 	if err != nil {
 		return GettableAlertsParams{}, err
 	}
@@ -166,9 +167,9 @@ func NewGettableAlertsParams(req *http.Request) (GettableAlertsParams, error) {
 }
 
 func NewGettableAlertsFromAlertProvider(
-	alerts provider.Alerts,
+	alerts alerting.AlertsProvider,
 	cfg *Config,
-	getAlertStatusFunc func(model.Fingerprint) types.AlertStatus,
+	getAlertStatusFunc func(model.Fingerprint) alerting.AlertStatus,
 	setAlertStatusFunc func(model.LabelSet),
 	mutedByFunc func(model.LabelSet) []string,
 	params GettableAlertsParams,
@@ -206,7 +207,7 @@ func NewGettableAlertsFromAlertProvider(
 			continue
 		}
 
-		routes := dispatch.NewRoute(cfg.alertmanagerConfig.Route, nil).Match(alertData.Labels)
+		routes := alerting.NewDispatchRoute(cfg.alertmanagerConfig.Route, nil).Match(alertData.Labels)
 		receivers := make([]string, 0, len(routes))
 		for _, r := range routes {
 			receivers = append(receivers, r.RouteOpts.Receiver)
@@ -220,7 +221,7 @@ func NewGettableAlertsFromAlertProvider(
 			continue
 		}
 
-		alert := v2.AlertToOpenAPIAlert(alertData, getAlertStatusFunc(alertData.Fingerprint()), receivers, mutedByFunc(alertData.Labels))
+		alert := alerting.AlertToOpenAPIAlert(alertData, getAlertStatusFunc(alertData.Fingerprint()), receivers, mutedByFunc(alertData.Labels))
 
 		res = append(res, alert)
 	}
@@ -233,14 +234,14 @@ func NewGettableAlertsFromAlertProvider(
 }
 
 func alertFilter(
-	getAlertStatusFunc func(model.Fingerprint) types.AlertStatus,
+	getAlertStatusFunc func(model.Fingerprint) alerting.AlertStatus,
 	setAlertStatusFunc func(model.LabelSet),
-	matchers []*labels.Matcher,
+	matchers []*alerting.Matcher,
 	silenced bool,
 	inhibited bool,
 	active bool,
-) func(a *types.Alert, now time.Time) bool {
-	return func(a *types.Alert, now time.Time) bool {
+) func(a *alerting.Alert, now time.Time) bool {
+	return func(a *alerting.Alert, now time.Time) bool {
 		if !a.EndsAt.IsZero() && a.EndsAt.Before(now) {
 			return false
 		}
@@ -251,7 +252,7 @@ func alertFilter(
 		// Get alert's current status after seeing if it is suppressed.
 		status := getAlertStatusFunc(a.Fingerprint())
 
-		if !active && status.State == types.AlertStateActive {
+		if !active && status.State == alerting.AlertStateActive {
 			return false
 		}
 
@@ -267,10 +268,10 @@ func alertFilter(
 	}
 }
 
-func parseFilter(filter []string) ([]*labels.Matcher, error) {
-	matchers := make([]*labels.Matcher, 0, len(filter))
+func parseFilter(filter []string) ([]*alerting.Matcher, error) {
+	matchers := make([]*alerting.Matcher, 0, len(filter))
 	for _, matcherString := range filter {
-		matcher, err := compat.Matcher(matcherString, "api")
+		matcher, err := alerting.ParseMatcher(matcherString)
 		if err != nil {
 			return nil, err
 		}
@@ -280,7 +281,7 @@ func parseFilter(filter []string) ([]*labels.Matcher, error) {
 	return matchers, nil
 }
 
-func alertMatchesFilterLabels(a *model.Alert, matchers []*labels.Matcher) bool {
+func alertMatchesFilterLabels(a *model.Alert, matchers []*alerting.Matcher) bool {
 	sms := make(map[string]string)
 	for name, value := range a.Labels {
 		sms[string(name)] = string(value)
@@ -289,11 +290,11 @@ func alertMatchesFilterLabels(a *model.Alert, matchers []*labels.Matcher) bool {
 	return matchFilterLabels(matchers, sms)
 }
 
-func matchFilterLabels(matchers []*labels.Matcher, sms map[string]string) bool {
+func matchFilterLabels(matchers []*alerting.Matcher, sms map[string]string) bool {
 	for _, m := range matchers {
 		v, prs := sms[m.Name]
 		switch m.Type {
-		case labels.MatchNotRegexp, labels.MatchNotEqual:
+		case alerting.MatchNotRegexp, alerting.MatchNotEqual:
 			if m.Value == "" && prs {
 				continue
 			}
@@ -323,7 +324,7 @@ func receiversMatchFilter(receivers []string, filter *regexp.Regexp) bool {
 	return false
 }
 
-func NoDataAlert(alert *types.Alert) bool {
+func NoDataAlert(alert *alerting.Alert) bool {
 	if _, ok := alert.Labels[NoDataLabel]; ok {
 		return true
 	} else {

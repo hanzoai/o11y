@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/assert"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
 func TestNewConfigFromChannels(t *testing.T) {
@@ -206,7 +206,7 @@ func TestNewConfigFromChannels(t *testing.T) {
 					ResolveTimeout: model.Duration(5 * time.Minute),
 					SMTPHello:      "localhost",
 					SMTPFrom:       "alerts@example.com",
-					SMTPSmarthost:  config.HostPort{Host: "smtp.example.com", Port: "587"},
+					SMTPSmarthost:  alerting.HostPort{Host: "smtp.example.com", Port: "587"},
 					SMTPRequireTLS: true,
 				},
 				RouteConfig{
@@ -240,13 +240,13 @@ func TestNewConfigFromChannels(t *testing.T) {
 func TestNewChannelFromReceiver(t *testing.T) {
 	testCases := []struct {
 		name     string
-		receiver config.Receiver
+		receiver alerting.Receiver
 		expected *Channel
 		pass     bool
 	}{
 		{
 			name: "InvalidReceiver_OnlyName",
-			receiver: config.Receiver{
+			receiver: alerting.Receiver{
 				Name: "test-receiver",
 			},
 			expected: nil,
@@ -254,7 +254,7 @@ func TestNewChannelFromReceiver(t *testing.T) {
 		},
 		{
 			name: "InvalidReceiver_DefaultReceiver",
-			receiver: config.Receiver{
+			receiver: alerting.Receiver{
 				Name: DefaultReceiverName,
 			},
 			expected: nil,
@@ -262,13 +262,13 @@ func TestNewChannelFromReceiver(t *testing.T) {
 		},
 		{
 			name: "ValidReceiver_Slack",
-			receiver: config.Receiver{
+			receiver: alerting.Receiver{
 				Name: "test-receiver",
-				SlackConfigs: []*config.SlackConfig{
+				SlackConfigs: []*alerting.SlackConfig{
 					{
 						Channel: "#alerts",
-						APIURL:  &config.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
-						NotifierConfig: config.NotifierConfig{
+						APIURL:  &alerting.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
+						NotifierConfig: alerting.NotifierConfig{
 							VSendResolved: true,
 						},
 					},
@@ -309,10 +309,10 @@ func TestNewChannelFromReceiverGoogleChat(t *testing.T) {
 	}
 
 	receiver := &Receiver{
-		Receiver: &config.Receiver{Name: "googlechat-receiver"},
+		Receiver: &alerting.Receiver{Name: "googlechat-receiver"},
 		GoogleChatConfigs: []*GoogleChatReceiverConfig{
 			{
-				WebhookURL: &config.SecretURL{URL: webhookURL},
+				WebhookURL: &alerting.SecretURL{URL: webhookURL},
 				Title:      "Alert",
 				Text:       "Body",
 			},

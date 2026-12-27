@@ -5,15 +5,15 @@ import (
 	"encoding/base64"
 	"time"
 
-	"github.com/prometheus/alertmanager/cluster"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/valuer"
 )
 
-// State is the type alias for the State type from the alertmanager package.
-type State = cluster.State
+// State is the serializable alerting state (silences, nflog).
+type State = alerting.State
 
 var (
 	// SilenceStateName is the name of the silence state.

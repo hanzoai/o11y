@@ -20,18 +20,14 @@ import (
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/common/promslog"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alerting"
+	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
-	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
 )
 
-func newTestTemplater(tmpl *template.Template) alertmanagertypes.Templater {
+func newTestTemplater(tmpl *alerting.Template) alertmanagertypes.Templater {
 	return alertmanagertemplate.New(tmpl, slog.New(slog.DiscardHandler))
 }
 
@@ -41,8 +37,8 @@ var testWebhookURL, _ = url.Parse("https://example.westeurope.logic.azure.com:44
 func TestMSTeamsV2Retry(t *testing.T) {
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.MSTeamsV2Config{
-			WebhookURL: &config.SecretURL{URL: testWebhookURL},
+		&alerting.MSTeamsV2Config{
+			WebhookURL: &alerting.SecretURL{URL: testWebhookURL},
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -63,7 +59,7 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 		name            string
 		statusCode      int
 		responseContent string
-		expectedReason  notify.Reason
+		expectedReason  alerting.Reason
 		noError         bool
 	}{
 		{
@@ -77,8 +73,8 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			tmpl := test.CreateTmpl(t)
 			notifier, err := New(
-				&config.MSTeamsV2Config{
-					WebhookURL: &config.SecretURL{URL: testWebhookURL},
+				&alerting.MSTeamsV2Config{
+					WebhookURL: &alerting.SecretURL{URL: testWebhookURL},
 					HTTPConfig: &commoncfg.HTTPClientConfig{},
 				},
 				tmpl,
@@ -96,9 +92,9 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 				return resp.Result(), nil
 			}
 			ctx := context.Background()
-			ctx = notify.WithGroupKey(ctx, "1")
+			ctx = alerting.WithGroupKey(ctx, "1")
 
-			alert1 := &types.Alert{
+			alert1 := &alerting.Alert{
 				Alert: model.Alert{
 					StartsAt: time.Now(),
 					EndsAt:   time.Now().Add(time.Hour),
@@ -108,7 +104,7 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 			if tt.noError {
 				require.NoError(t, err)
 			} else {
-				var reasonError *notify.ErrorWithReason
+				var reasonError *alerting.ErrorWithReason
 				require.ErrorAs(t, err, &reasonError)
 				require.Equal(t, tt.expectedReason, reasonError.Reason)
 			}
@@ -130,7 +126,7 @@ func TestMSTeamsV2Templating(t *testing.T) {
 
 	for _, tc := range []struct {
 		title     string
-		cfg       *config.MSTeamsV2Config
+		cfg       *alerting.MSTeamsV2Config
 		titleLink string
 
 		retry  bool
@@ -138,7 +134,7 @@ func TestMSTeamsV2Templating(t *testing.T) {
 	}{
 		{
 			title: "full-blown message",
-			cfg: &config.MSTeamsV2Config{
+			cfg: &alerting.MSTeamsV2Config{
 				Title: `{{ template "msteams.default.title" . }}`,
 				Text:  `{{ template "msteams.default.text" . }}`,
 			},
@@ -147,7 +143,7 @@ func TestMSTeamsV2Templating(t *testing.T) {
 		},
 		{
 			title: "title with templating errors",
-			cfg: &config.MSTeamsV2Config{
+			cfg: &alerting.MSTeamsV2Config{
 				Title: "{{ ",
 			},
 			titleLink: `{{ template "msteamsv2.default.titleLink" . }}`,
@@ -155,7 +151,7 @@ func TestMSTeamsV2Templating(t *testing.T) {
 		},
 		{
 			title: "message with title link templating errors",
-			cfg: &config.MSTeamsV2Config{
+			cfg: &alerting.MSTeamsV2Config{
 				Title: `{{ template "msteams.default.title" . }}`,
 				Text:  `{{ template "msteams.default.text" . }}`,
 			},
@@ -164,16 +160,16 @@ func TestMSTeamsV2Templating(t *testing.T) {
 		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			tc.cfg.WebhookURL = &config.SecretURL{URL: u}
+			tc.cfg.WebhookURL = &alerting.SecretURL{URL: u}
 			tc.cfg.HTTPConfig = &commoncfg.HTTPClientConfig{}
 			tmpl := test.CreateTmpl(t)
 			pd, err := New(tc.cfg, tmpl, tc.titleLink, promslog.NewNopLogger(), newTestTemplater(tmpl))
 			require.NoError(t, err)
 
 			ctx := context.Background()
-			ctx = notify.WithGroupKey(ctx, "1")
+			ctx = alerting.WithGroupKey(ctx, "1")
 
-			ok, err := pd.Notify(ctx, []*types.Alert{
+			ok, err := pd.Notify(ctx, []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -202,8 +198,8 @@ func TestMSTeamsV2RedactedURL(t *testing.T) {
 	secret := "secret"
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.MSTeamsV2Config{
-			WebhookURL: &config.SecretURL{URL: u},
+		&alerting.MSTeamsV2Config{
+			WebhookURL: &alerting.SecretURL{URL: u},
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -220,8 +216,8 @@ func TestPrepareContent(t *testing.T) {
 	t.Run("default template - firing alerts", func(t *testing.T) {
 		tmpl := test.CreateTmpl(t)
 		notifier, err := New(
-			&config.MSTeamsV2Config{
-				WebhookURL: &config.SecretURL{URL: testWebhookURL},
+			&alerting.MSTeamsV2Config{
+				WebhookURL: &alerting.SecretURL{URL: testWebhookURL},
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
 				Title:      "Alertname: {{ .CommonLabels.alertname }}",
 			},
@@ -233,9 +229,9 @@ func TestPrepareContent(t *testing.T) {
 		require.NoError(t, err)
 
 		ctx := context.Background()
-		ctx = notify.WithGroupKey(ctx, "1")
+		ctx = alerting.WithGroupKey(ctx, "1")
 
-		alerts := []*types.Alert{
+		alerts := []*alerting.Alert{
 			{
 				Alert: model.Alert{
 					Labels: model.LabelSet{"alertname": "test"},
@@ -263,8 +259,8 @@ func TestPrepareContent(t *testing.T) {
 	t.Run("custom template - per-alert color", func(t *testing.T) {
 		tmpl := test.CreateTmpl(t)
 		notifier, err := New(
-			&config.MSTeamsV2Config{
-				WebhookURL: &config.SecretURL{URL: testWebhookURL},
+			&alerting.MSTeamsV2Config{
+				WebhookURL: &alerting.SecretURL{URL: testWebhookURL},
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
 			},
 			tmpl,
@@ -275,9 +271,9 @@ func TestPrepareContent(t *testing.T) {
 		require.NoError(t, err)
 
 		ctx := context.Background()
-		ctx = notify.WithGroupKey(ctx, "1")
+		ctx = alerting.WithGroupKey(ctx, "1")
 
-		alerts := []*types.Alert{
+		alerts := []*alerting.Alert{
 			{
 				Alert: model.Alert{
 					Labels: model.LabelSet{"alertname": "test1"},
@@ -329,7 +325,7 @@ func TestMSTeamsV2ReadingURLFromFile(t *testing.T) {
 
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.MSTeamsV2Config{
+		&alerting.MSTeamsV2Config{
 			WebhookURLFile: f.Name(),
 			HTTPConfig:     &commoncfg.HTTPClientConfig{},
 		},

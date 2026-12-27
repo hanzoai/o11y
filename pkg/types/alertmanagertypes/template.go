@@ -7,7 +7,7 @@ import (
 	tmplhtml "html/template"
 	tmpltext "text/template"
 
-	alertmanagertemplate "github.com/prometheus/alertmanager/template"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
 )
 
@@ -22,11 +22,11 @@ func AdditionalFuncMap() tmpltext.FuncMap {
 	}
 }
 
-// customTemplateOption returns an Option that adds custom functions to the template.
-func customTemplateOption() alertmanagertemplate.Option {
+// customTemplateOption returns a TemplateOption that adds custom functions to the template.
+func customTemplateOption() alerting.TemplateOption {
 	return func(text *tmpltext.Template, html *tmplhtml.Template) {
 		text.Funcs(AdditionalFuncMap())
-		html.Funcs(AdditionalFuncMap())
+		html.Funcs(tmplhtml.FuncMap(AdditionalFuncMap()))
 	}
 }
 
@@ -35,8 +35,8 @@ func customTemplateOption() alertmanagertemplate.Option {
 //
 // It checks for a ruleId label and generates a path to the rule.
 // If testAlert=true label is present, it adds isTestAlert=true query parameter to the URL.
-func FromGlobs(paths []string) (*alertmanagertemplate.Template, error) {
-	t, err := alertmanagertemplate.FromGlobs(paths, customTemplateOption())
+func FromGlobs(paths []string) (*alerting.Template, error) {
+	t, err := alerting.FromGlobs(paths, customTemplateOption())
 	if err != nil {
 		return nil, err
 	}

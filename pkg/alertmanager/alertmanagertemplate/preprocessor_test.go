@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/alertmanager/template"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 )
 
@@ -143,7 +143,7 @@ func TestBuildVariableDefinitions(t *testing.T) {
 			// root-level flattening performed in buildDataMap.
 			name: "label first-segments suppress unknown-var stubs",
 			tmpl: "$severity for $service $cloud.region.instance",
-			data: &alertmanagertypes.NotificationTemplateData{Labels: template.KV{
+			data: &alertmanagertypes.NotificationTemplateData{Labels: alerting.KV{
 				"severity":              "critical",
 				"service":               "test",
 				"cloud.region.instance": "ap-south-1",
@@ -157,7 +157,7 @@ func TestBuildVariableDefinitions(t *testing.T) {
 		{
 			name: "same rule holds for AlertData labels",
 			tmpl: "$severity $service",
-			data: &alertmanagertypes.AlertData{Labels: template.KV{
+			data: &alertmanagertypes.AlertData{Labels: alerting.KV{
 				"severity": "critical",
 				"service":  "test",
 			}},
@@ -215,7 +215,7 @@ func TestPreProcessTemplateAndData(t *testing.T) {
 					Name: "HighMemory",
 					ID:   "rule-123",
 				},
-				Labels: template.KV{
+				Labels: alerting.KV{
 					"severity":            "critical",
 					"http.request.method": "GET",
 				},
@@ -254,7 +254,7 @@ func TestPreProcessTemplateAndData(t *testing.T) {
 					Severity:  "warning",
 					Threshold: alertmanagertypes.Threshold{Value: "80%", Op: ">"},
 				},
-				Annotations: template.KV{
+				Annotations: alerting.KV{
 					"description": "Disk full and cannot be written to",
 				},
 			},
@@ -279,7 +279,7 @@ func TestPreProcessTemplateAndData(t *testing.T) {
 			tmpl: "$alert.status via $labels.alert.custom",
 			data: &alertmanagertypes.NotificationTemplateData{
 				Alert:  alertmanagertypes.NotificationAlert{Status: "firing"},
-				Labels: template.KV{"alert.custom": "x"},
+				Labels: alerting.KV{"alert.custom": "x"},
 			},
 			expectedTemplateContains: []string{
 				`{{ index . "alert" "status" }}`,
@@ -292,7 +292,7 @@ func TestPreProcessTemplateAndData(t *testing.T) {
 			tmpl: "$alert.status via $annotations.alert.meta",
 			data: &alertmanagertypes.NotificationTemplateData{
 				Alert:       alertmanagertypes.NotificationAlert{Status: "firing"},
-				Annotations: template.KV{"alert.meta": "x"},
+				Annotations: alerting.KV{"alert.meta": "x"},
 			},
 			expectedTemplateContains: []string{
 				`{{ index . "alert" "status" }}`,
@@ -306,8 +306,8 @@ func TestPreProcessTemplateAndData(t *testing.T) {
 			name: "label takes precedence over same-named annotation at root",
 			tmpl: "flat=$env labels_only=$labels.env annotations_only=$annotations.env",
 			data: &alertmanagertypes.NotificationTemplateData{
-				Labels:      template.KV{"env": "prod"},
-				Annotations: template.KV{"env": "staging"},
+				Labels:      alerting.KV{"env": "prod"},
+				Annotations: alerting.KV{"env": "staging"},
 			},
 			expectedTemplateContains: []string{
 				`flat={{ .env }}`,

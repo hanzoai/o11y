@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/prometheus/alertmanager/config"
 	"github.com/swaggest/jsonschema-go"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/valuer"
@@ -228,7 +228,7 @@ func (PostableChannel) JSONSchema() (jsonschema.Schema, error) {
 		}
 	}
 	collect(reflect.TypeOf(Receiver{}))
-	collect(reflect.TypeOf(config.Receiver{}))
+	collect(reflect.TypeOf(alerting.Receiver{}))
 
 	schema.WithOneOf(oneOf...)
 

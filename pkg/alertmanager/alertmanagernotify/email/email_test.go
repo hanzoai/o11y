@@ -32,11 +32,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v2"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
 const (
@@ -48,7 +44,7 @@ const (
 )
 
 // testTemplater returns a Templater bound to tmpl with a discard logger.
-func testTemplater(tmpl *template.Template) alertmanagertypes.Templater {
+func testTemplater(tmpl *alerting.Template) alertmanagertypes.Templater {
 	return alertmanagertemplate.New(tmpl, slog.New(slog.DiscardHandler))
 }
 
@@ -134,7 +130,7 @@ func (m *mailDev) doEmailRequest(method, path string) (int, []byte, error) {
 
 // emailTestConfig is the configuration for the tests.
 type emailTestConfig struct {
-	Smarthost config.HostPort `yaml:"smarthost"`
+	Smarthost alerting.HostPort `yaml:"smarthost"`
 	Username  string          `yaml:"username"`
 	Password  string          `yaml:"password"`
 	Server    *mailDev        `yaml:"server"`
@@ -155,13 +151,13 @@ func loadEmailTestConfiguration(f string) (emailTestConfig, error) {
 	return c, nil
 }
 
-func notifyEmail(t *testing.T, cfg *config.EmailConfig, server *mailDev) (*email, bool, error) {
+func notifyEmail(t *testing.T, cfg *alerting.EmailConfig, server *mailDev) (*email, bool, error) {
 	return notifyEmailWithContext(context.Background(), t, cfg, server)
 }
 
 // notifyEmailWithContext sends a notification with one firing alert and retrieves the
 // email from the SMTP server if the notification has been successfully delivered.
-func notifyEmailWithContext(ctx context.Context, t *testing.T, cfg *config.EmailConfig, server *mailDev) (*email, bool, error) {
+func notifyEmailWithContext(ctx context.Context, t *testing.T, cfg *alerting.EmailConfig, server *mailDev) (*email, bool, error) {
 	tmpl, firingAlert, err := prepare(cfg)
 	if err != nil {
 		return nil, false, err
@@ -188,7 +184,7 @@ func notifyEmailWithContext(ctx context.Context, t *testing.T, cfg *config.Email
 	return e, retry, nil
 }
 
-func prepare(cfg *config.EmailConfig) (*template.Template, *types.Alert, error) {
+func prepare(cfg *alerting.EmailConfig) (*alerting.Template, *alerting.Alert, error) {
 	if cfg == nil {
 		panic("nil config passed")
 	}
@@ -200,13 +196,13 @@ func prepare(cfg *config.EmailConfig) (*template.Template, *types.Alert, error) 
 		cfg.Headers = make(map[string]string)
 	}
 
-	tmpl, err := template.FromGlobs([]string{})
+	tmpl, err := alerting.FromGlobs([]string{})
 	if err != nil {
 		return nil, nil, err
 	}
 	tmpl.ExternalURL, _ = url.Parse("http://am")
 
-	firingAlert := &types.Alert{
+	firingAlert := &alerting.Alert{
 		Alert: model.Alert{
 			Labels:   model.LabelSet{},
 			StartsAt: time.Now(),
@@ -230,42 +226,42 @@ func TestEmailNotifyWithErrors(t *testing.T) {
 
 	for _, tc := range []struct {
 		title     string
-		updateCfg func(*config.EmailConfig)
+		updateCfg func(*alerting.EmailConfig)
 
 		errMsg   string
 		hasEmail bool
 	}{
 		{
 			title: "invalid 'from' template",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.From = `{{ template "invalid" }}`
 			},
 			errMsg: "execute 'from' template:",
 		},
 		{
 			title: "invalid 'from' address",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.From = `xxx`
 			},
 			errMsg: "parse 'from' addresses:",
 		},
 		{
 			title: "invalid 'to' template",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.To = `{{ template "invalid" }}`
 			},
 			errMsg: "execute 'to' template:",
 		},
 		{
 			title: "invalid 'to' address",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.To = `xxx`
 			},
 			errMsg: "parse 'to' addresses:",
 		},
 		{
 			title: "invalid 'subject' template",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.Headers["subject"] = `{{ template "invalid" }}`
 			},
 			errMsg:   `execute "subject" header template:`,
@@ -273,7 +269,7 @@ func TestEmailNotifyWithErrors(t *testing.T) {
 		},
 		{
 			title: "invalid 'text' template",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.Text = `{{ template "invalid" }}`
 			},
 			errMsg:   `execute text template:`,
@@ -281,7 +277,7 @@ func TestEmailNotifyWithErrors(t *testing.T) {
 		},
 		{
 			title: "invalid 'html' template",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.HTML = `{{ template "invalid" }}`
 			},
 			errMsg:   `execute html template:`,
@@ -294,7 +290,7 @@ func TestEmailNotifyWithErrors(t *testing.T) {
 				return
 			}
 
-			emailCfg := &config.EmailConfig{
+			emailCfg := &alerting.EmailConfig{
 				Smarthost: c.Smarthost,
 				To:        emailTo,
 				From:      emailFrom,
@@ -341,7 +337,7 @@ func TestEmailNotifyWithDoneContext(t *testing.T) {
 	_, _, err = notifyEmailWithContext(
 		ctx,
 		t,
-		&config.EmailConfig{
+		&alerting.EmailConfig{
 			Smarthost: c.Smarthost,
 			To:        emailTo,
 			From:      emailFrom,
@@ -370,7 +366,7 @@ func TestEmailNotifyWithoutAuthentication(t *testing.T) {
 
 	mail, _, err := notifyEmail(
 		t,
-		&config.EmailConfig{
+		&alerting.EmailConfig{
 			Smarthost: c.Smarthost,
 			To:        emailTo,
 			From:      emailFrom,
@@ -414,7 +410,7 @@ func TestEmailNotifyWithSTARTTLS(t *testing.T) {
 	trueVar := true
 	_, _, err = notifyEmail(
 		t,
-		&config.EmailConfig{
+		&alerting.EmailConfig{
 			Smarthost:  c.Smarthost,
 			To:         emailTo,
 			From:       emailFrom,
@@ -455,54 +451,54 @@ func TestEmailNotifyWithAuthentication(t *testing.T) {
 
 	for _, tc := range []struct {
 		title     string
-		updateCfg func(*config.EmailConfig)
+		updateCfg func(*alerting.EmailConfig)
 
 		errMsg string
 		retry  bool
 	}{
 		{
 			title: "email with authentication",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
-				cfg.AuthPassword = config.Secret(c.Password)
+				cfg.AuthPassword = alerting.Secret(c.Password)
 			},
 		},
 		{
 			title: "email with authentication (password from file)",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
 				cfg.AuthPasswordFile = fileWithCorrectPassword.Name()
 			},
 		},
 		{
 			title: "HTML-only email",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
-				cfg.AuthPassword = config.Secret(c.Password)
+				cfg.AuthPassword = alerting.Secret(c.Password)
 				cfg.Text = ""
 			},
 		},
 		{
 			title: "text-only email",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
-				cfg.AuthPassword = config.Secret(c.Password)
+				cfg.AuthPassword = alerting.Secret(c.Password)
 				cfg.HTML = ""
 			},
 		},
 		{
 			title: "multiple To addresses",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
-				cfg.AuthPassword = config.Secret(c.Password)
+				cfg.AuthPassword = alerting.Secret(c.Password)
 				cfg.To = strings.Join([]string{emailTo, emailFrom}, ",")
 			},
 		},
 		{
 			title: "no more than one From address",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
-				cfg.AuthPassword = config.Secret(c.Password)
+				cfg.AuthPassword = alerting.Secret(c.Password)
 				cfg.From = strings.Join([]string{emailFrom, emailTo}, ",")
 			},
 
@@ -511,9 +507,9 @@ func TestEmailNotifyWithAuthentication(t *testing.T) {
 		},
 		{
 			title: "wrong credentials",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
-				cfg.AuthPassword = config.Secret(c.Password + "wrong")
+				cfg.AuthPassword = alerting.Secret(c.Password + "wrong")
 			},
 
 			errMsg: "Invalid username or password",
@@ -521,7 +517,7 @@ func TestEmailNotifyWithAuthentication(t *testing.T) {
 		},
 		{
 			title: "wrong credentials (password from file)",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
 				cfg.AuthPasswordFile = fileWithIncorrectPassword.Name()
 			},
@@ -531,7 +527,7 @@ func TestEmailNotifyWithAuthentication(t *testing.T) {
 		},
 		{
 			title: "wrong credentials (missing password file)",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
 				cfg.AuthPasswordFile = "/does/not/exist"
 			},
@@ -546,7 +542,7 @@ func TestEmailNotifyWithAuthentication(t *testing.T) {
 		},
 		{
 			title: "try to enable STARTTLS",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.RequireTLS = new(bool)
 				*cfg.RequireTLS = true
 			},
@@ -556,9 +552,9 @@ func TestEmailNotifyWithAuthentication(t *testing.T) {
 		},
 		{
 			title: "invalid Hello string",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthUsername = c.Username
-				cfg.AuthPassword = config.Secret(c.Password)
+				cfg.AuthPassword = alerting.Secret(c.Password)
 				cfg.Hello = "invalid hello string"
 			},
 
@@ -567,7 +563,7 @@ func TestEmailNotifyWithAuthentication(t *testing.T) {
 		},
 	} {
 		t.Run(tc.title, func(t *testing.T) {
-			emailCfg := &config.EmailConfig{
+			emailCfg := &alerting.EmailConfig{
 				Smarthost: c.Smarthost,
 				To:        emailTo,
 				From:      emailFrom,
@@ -621,7 +617,7 @@ func TestEmailNotifyWithAuthentication(t *testing.T) {
 
 func TestEmailConfigNoAuthMechs(t *testing.T) {
 	email := &Email{
-		conf: &config.EmailConfig{AuthUsername: "test"}, tmpl: &template.Template{}, logger: promslog.NewNopLogger(),
+		conf: &alerting.EmailConfig{AuthUsername: "test"}, tmpl: &alerting.Template{}, logger: promslog.NewNopLogger(),
 	}
 	_, err := email.auth("")
 	require.Error(t, err)
@@ -629,9 +625,9 @@ func TestEmailConfigNoAuthMechs(t *testing.T) {
 }
 
 func TestEmailConfigMissingAuthParam(t *testing.T) {
-	conf := &config.EmailConfig{AuthUsername: "test"}
+	conf := &alerting.EmailConfig{AuthUsername: "test"}
 	email := &Email{
-		conf: conf, tmpl: &template.Template{}, logger: promslog.NewNopLogger(),
+		conf: conf, tmpl: &alerting.Template{}, logger: promslog.NewNopLogger(),
 	}
 	_, err := email.auth("CRAM-MD5")
 	require.Error(t, err)
@@ -652,7 +648,7 @@ func TestEmailConfigMissingAuthParam(t *testing.T) {
 
 func TestEmailNoUsernameCustomError(t *testing.T) {
 	email := &Email{
-		conf: &config.EmailConfig{}, tmpl: &template.Template{}, logger: promslog.NewNopLogger(),
+		conf: &alerting.EmailConfig{}, tmpl: &alerting.Template{}, logger: promslog.NewNopLogger(),
 	}
 	a, err := email.auth("CRAM-MD5")
 	require.ErrorIs(t, err, errNoAuthUsernameConfigured)
@@ -706,8 +702,8 @@ func TestEmailRejected(t *testing.T) {
 	// Use mock SMTP server and prepare alert to be sent.
 	require.IsType(t, &net.TCPAddr{}, l.Addr())
 	addr := l.Addr().(*net.TCPAddr)
-	cfg := &config.EmailConfig{
-		Smarthost: config.HostPort{Host: addr.IP.String(), Port: strconv.Itoa(addr.Port)},
+	cfg := &alerting.EmailConfig{
+		Smarthost: alerting.HostPort{Host: addr.IP.String(), Port: strconv.Itoa(addr.Port)},
 		Hello:     "localhost",
 		Headers:   make(map[string]string),
 		From:      "alertmanager@system",
@@ -823,15 +819,15 @@ func TestEmailNotifyWithThreading(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Create context with group key (required for threading).
-			ctx := notify.WithGroupKey(context.Background(), "test-group-key")
+			ctx := alerting.WithGroupKey(context.Background(), "test-group-key")
 
-			emailCfg := &config.EmailConfig{
+			emailCfg := &alerting.EmailConfig{
 				Smarthost: c.Smarthost,
 				To:        emailTo,
 				From:      emailFrom,
 				HTML:      "HTML body",
 				Text:      "Text body",
-				Threading: config.ThreadingConfig{
+				Threading: alerting.ThreadingConfig{
 					Enabled:      true,
 					ThreadByDate: tc.threadByDate,
 				},
@@ -872,27 +868,27 @@ func TestEmailGetPassword(t *testing.T) {
 
 	for _, tc := range []struct {
 		title     string
-		updateCfg func(*config.EmailConfig)
+		updateCfg func(*alerting.EmailConfig)
 
 		errMsg string
 	}{
 		{
 			title: "password from field",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthPassword = "secret"
 				cfg.AuthPasswordFile = ""
 			},
 		},
 		{
 			title: "password from file field",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthPassword = ""
 				cfg.AuthPasswordFile = passwordFile.Name()
 			},
 		},
 		{
 			title: "password file path incorrect",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthPassword = ""
 				cfg.AuthPasswordFile = "/does/not/exist"
 			},
@@ -901,7 +897,7 @@ func TestEmailGetPassword(t *testing.T) {
 	} {
 		t.Run(tc.title, func(t *testing.T) {
 			email := &Email{
-				conf: &config.EmailConfig{},
+				conf: &alerting.EmailConfig{},
 			}
 
 			tc.updateCfg(email.conf)
@@ -932,27 +928,27 @@ func TestEmailGetSecret(t *testing.T) {
 
 	for _, tc := range []struct {
 		title     string
-		updateCfg func(*config.EmailConfig)
+		updateCfg func(*alerting.EmailConfig)
 
 		errMsg string
 	}{
 		{
 			title: "secret from field",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthSecret = "secret"
 				cfg.AuthSecretFile = ""
 			},
 		},
 		{
 			title: "secret from file field",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthSecret = ""
 				cfg.AuthSecretFile = secretFile.Name()
 			},
 		},
 		{
 			title: "secret file path incorrect",
-			updateCfg: func(cfg *config.EmailConfig) {
+			updateCfg: func(cfg *alerting.EmailConfig) {
 				cfg.AuthSecret = ""
 				cfg.AuthSecretFile = "/does/not/exist"
 			},
@@ -961,7 +957,7 @@ func TestEmailGetSecret(t *testing.T) {
 	} {
 		t.Run(tc.title, func(t *testing.T) {
 			email := &Email{
-				conf: &config.EmailConfig{},
+				conf: &alerting.EmailConfig{},
 			}
 
 			tc.updateCfg(email.conf)
@@ -1026,8 +1022,8 @@ func TestEmailImplicitTLS(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := &config.EmailConfig{
-				Smarthost:        config.HostPort{Host: "localhost", Port: tt.port},
+			cfg := &alerting.EmailConfig{
+				Smarthost:        alerting.HostPort{Host: "localhost", Port: tt.port},
 				ForceImplicitTLS: tt.forceImplicitTLS,
 			}
 
@@ -1048,12 +1044,12 @@ func TestEmailImplicitTLS(t *testing.T) {
 
 func TestPrepareContent(t *testing.T) {
 	t.Run("default title template; custom body template", func(t *testing.T) {
-		tmpl, err := template.FromGlobs([]string{})
+		tmpl, err := alerting.FromGlobs([]string{})
 		require.NoError(t, err)
 		tmpl.ExternalURL, _ = url.Parse("http://am")
 
 		bodyTpl := "line $labels.instance"
-		a1 := &types.Alert{
+		a1 := &alerting.Alert{
 			Alert: model.Alert{
 				Labels: model.LabelSet{
 					model.LabelName("instance"): model.LabelValue("one"),
@@ -1063,7 +1059,7 @@ func TestPrepareContent(t *testing.T) {
 				},
 			},
 		}
-		a2 := &types.Alert{
+		a2 := &alerting.Alert{
 			Alert: model.Alert{
 				Labels: model.LabelSet{
 					model.LabelName("instance"): model.LabelValue("two"),
@@ -1073,9 +1069,9 @@ func TestPrepareContent(t *testing.T) {
 				},
 			},
 		}
-		alerts := []*types.Alert{a1, a2}
+		alerts := []*alerting.Alert{a1, a2}
 
-		cfg := &config.EmailConfig{Headers: map[string]string{"Subject": "subj"}}
+		cfg := &alerting.EmailConfig{Headers: map[string]string{"Subject": "subj"}}
 		n := New(cfg, tmpl, promslog.NewNopLogger(), testTemplater(tmpl))
 
 		ctx := context.Background()
@@ -1086,11 +1082,11 @@ func TestPrepareContent(t *testing.T) {
 	})
 
 	t.Run("custom title template; default body HTML template", func(t *testing.T) {
-		tmpl, err := template.FromGlobs([]string{})
+		tmpl, err := alerting.FromGlobs([]string{})
 		require.NoError(t, err)
 		tmpl.ExternalURL, _ = url.Parse("http://am")
 
-		firingAlert := &types.Alert{
+		firingAlert := &alerting.Alert{
 			Alert: model.Alert{
 				Labels: model.LabelSet{},
 				Annotations: model.LabelSet{
@@ -1100,8 +1096,8 @@ func TestPrepareContent(t *testing.T) {
 				EndsAt:   time.Now().Add(time.Hour),
 			},
 		}
-		alerts := []*types.Alert{firingAlert}
-		cfg := &config.EmailConfig{
+		alerts := []*alerting.Alert{firingAlert}
+		cfg := &alerting.EmailConfig{
 			Headers: map[string]string{},
 			HTML:    "Status: {{ .Status }}",
 		}
@@ -1115,20 +1111,20 @@ func TestPrepareContent(t *testing.T) {
 	})
 
 	t.Run("default template without HTML", func(t *testing.T) {
-		cfg := &config.EmailConfig{Headers: map[string]string{"Subject": "the email subject"}}
-		tmpl, err := template.FromGlobs([]string{})
+		cfg := &alerting.EmailConfig{Headers: map[string]string{"Subject": "the email subject"}}
+		tmpl, err := alerting.FromGlobs([]string{})
 		require.NoError(t, err)
 		tmpl.ExternalURL, _ = url.Parse("http://am")
 		n := New(cfg, tmpl, promslog.NewNopLogger(), testTemplater(tmpl))
 
-		firingAlert := &types.Alert{
+		firingAlert := &alerting.Alert{
 			Alert: model.Alert{
 				Labels:   model.LabelSet{},
 				StartsAt: time.Now(),
 				EndsAt:   time.Now().Add(time.Hour),
 			},
 		}
-		alerts := []*types.Alert{firingAlert}
+		alerts := []*alerting.Alert{firingAlert}
 		ctx := context.Background()
 		subject, htmlBody, err := n.prepareContent(ctx, alerts)
 		require.NoError(t, err)
@@ -1139,11 +1135,11 @@ func TestPrepareContent(t *testing.T) {
 	t.Run("custom title template; custom body template", func(t *testing.T) {
 		// Load the email.o11y.html layout into the notification template
 		// the same way the alertmanager server does via the templates config.
-		tmpl, err := template.FromGlobs([]string{"../../../../templates/alertmanager/*.gotmpl"})
+		tmpl, err := alerting.FromGlobs([]string{"../../../../templates/alertmanager/*.gotmpl"})
 		require.NoError(t, err)
 		tmpl.ExternalURL, _ = url.Parse("http://am")
 
-		firingAlert := &types.Alert{
+		firingAlert := &alerting.Alert{
 			Alert: model.Alert{
 				Labels: model.LabelSet{
 					model.LabelName("instance"): model.LabelValue("two"),
@@ -1156,8 +1152,8 @@ func TestPrepareContent(t *testing.T) {
 				EndsAt:   time.Now().Add(time.Hour),
 			},
 		}
-		alerts := []*types.Alert{firingAlert}
-		cfg := &config.EmailConfig{
+		alerts := []*alerting.Alert{firingAlert}
+		cfg := &alerting.EmailConfig{
 			Headers: map[string]string{"Subject": "subject"},
 			HTML:    "Well, what are you?",
 		}

@@ -21,18 +21,16 @@ import (
 	"github.com/prometheus/common/promslog"
 	"github.com/stretchr/testify/require"
 
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/notify/test"
-	"github.com/prometheus/alertmanager/types"
+	"hanzo.ai/o11y/pkg/alerting"
+	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 )
 
 func TestWebhookRetry(t *testing.T) {
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.WebhookConfig{
-			URL:        config.SecretTemplateURL("http://example.com"),
+		&alerting.WebhookConfig{
+			URL:        alerting.SecretTemplateURL("http://example.com"),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -80,7 +78,7 @@ func TestWebhookRetry(t *testing.T) {
 }
 
 func TestWebhookTruncateAlerts(t *testing.T) {
-	alerts := make([]*types.Alert, 10)
+	alerts := make([]*alerting.Alert, 10)
 
 	truncatedAlerts, numTruncated := truncateAlerts(0, alerts)
 	require.Len(t, truncatedAlerts, 10)
@@ -103,8 +101,8 @@ func TestWebhookRedactedURL(t *testing.T) {
 	tmpl := test.CreateTmpl(t)
 	templater := alertmanagertemplate.New(tmpl, slog.Default())
 	notifier, err := New(
-		&config.WebhookConfig{
-			URL:        config.SecretTemplateURL(u.String()),
+		&alerting.WebhookConfig{
+			URL:        alerting.SecretTemplateURL(u.String()),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -127,7 +125,7 @@ func TestWebhookReadingURLFromFile(t *testing.T) {
 
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.WebhookConfig{
+		&alerting.WebhookConfig{
 			URLFile:    f.Name(),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
@@ -189,8 +187,8 @@ func TestWebhookURLTemplating(t *testing.T) {
 
 			tmpl := test.CreateTmpl(t)
 			notifier, err := New(
-				&config.WebhookConfig{
-					URL:        config.SecretTemplateURL(tc.url),
+				&alerting.WebhookConfig{
+					URL:        alerting.SecretTemplateURL(tc.url),
 					HTTPConfig: &commoncfg.HTTPClientConfig{},
 				},
 				tmpl,
@@ -200,12 +198,12 @@ func TestWebhookURLTemplating(t *testing.T) {
 			require.NoError(t, err)
 
 			ctx := context.Background()
-			ctx = notify.WithGroupKey(ctx, "test-group")
+			ctx = alerting.WithGroupKey(ctx, "test-group")
 			if tc.groupLabels != nil {
-				ctx = notify.WithGroupLabels(ctx, tc.groupLabels)
+				ctx = alerting.WithGroupLabels(ctx, tc.groupLabels)
 			}
 
-			alerts := []*types.Alert{
+			alerts := []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels:   tc.alertLabels,

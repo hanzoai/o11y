@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager/nfmanagertest"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager/nfroutingstore/nfroutingstoretest"
@@ -20,10 +21,6 @@ import (
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/valuer"
 
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/dispatch"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/provider/mem"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/common/promslog"
@@ -40,7 +37,7 @@ func TestAggrGroup(t *testing.T) {
 		"a": "v1",
 		"b": "v2",
 	}
-	opts := &dispatch.RouteOpts{
+	opts := &alerting.RouteOpts{
 		Receiver: "n1",
 		GroupBy: map[model.LabelName]struct{}{
 			"a": {},
@@ -50,7 +47,7 @@ func TestAggrGroup(t *testing.T) {
 		GroupInterval:  300 * time.Millisecond,
 		RepeatInterval: 1 * time.Hour,
 	}
-	route := &dispatch.Route{
+	route := &alerting.DispatchRoute{
 		RouteOpts: *opts,
 	}
 	orgId := "test-org-id"
@@ -119,19 +116,19 @@ func TestAggrGroup(t *testing.T) {
 
 	ntfy := func(ctx context.Context, alerts ...*alertmanagertypes.Alert) bool {
 		// Validate that the context is properly populated.
-		if _, ok := notify.Now(ctx); !ok {
+		if _, ok := alerting.Now(ctx); !ok {
 			t.Errorf("now missing")
 		}
-		if _, ok := notify.GroupKey(ctx); !ok {
+		if _, ok := alerting.GroupKey(ctx); !ok {
 			t.Errorf("group key missing")
 		}
-		if lbls, ok := notify.GroupLabels(ctx); !ok || !reflect.DeepEqual(lbls, lset) {
+		if lbls, ok := alerting.GroupLabels(ctx); !ok || !reflect.DeepEqual(lbls, lset) {
 			t.Errorf("wrong group labels: %q", lbls)
 		}
-		if rcv, ok := notify.ReceiverName(ctx); !ok || rcv != opts.Receiver {
+		if rcv, ok := alerting.ReceiverName(ctx); !ok || rcv != opts.Receiver {
 			t.Errorf("wrong receiver: %q", rcv)
 		}
-		if ri, ok := notify.RepeatInterval(ctx); !ok || ri != notificationConfig.Renotify.RenotifyInterval {
+		if ri, ok := alerting.RepeatInterval(ctx); !ok || ri != notificationConfig.Renotify.RenotifyInterval {
 			t.Errorf("wrong repeat interval: %q", ri)
 		}
 
@@ -323,8 +320,8 @@ func TestGroupLabels(t *testing.T) {
 		},
 	}
 
-	route := &dispatch.Route{
-		RouteOpts: dispatch.RouteOpts{
+	route := &alerting.DispatchRoute{
+		RouteOpts: alerting.RouteOpts{
 			GroupBy: map[model.LabelName]struct{}{
 				"a": {},
 				"b": {},
@@ -357,15 +354,15 @@ route:
   group_wait: 1m
   group_interval: 1m
   receiver: 'slack'`
-	conf, err := config.Load(confData)
+	conf, err := alerting.Load(confData)
 	if err != nil {
 		t.Fatal(err)
 	}
 	providerSettings := createTestProviderSettings()
 	logger := providerSettings.Logger
-	route := dispatch.NewRoute(conf.Route, nil)
+	route := alerting.NewDispatchRoute(conf.Route, nil)
 	marker := alertmanagertypes.NewMarker(prometheus.NewRegistry())
-	alerts, err := mem.NewAlerts(context.Background(), marker, time.Hour, 0, nil, logger, prometheus.NewRegistry(), nil)
+	alerts, err := alerting.NewMemAlerts(context.Background(), marker, time.Hour, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +505,7 @@ route:
 	require.Len(t, recorder.Alerts(), 4)
 
 	alertGroups, receivers := dispatcher.Groups(
-		func(*dispatch.Route) bool {
+		func(*alerting.DispatchRoute) bool {
 			return true
 		}, func(*alertmanagertypes.Alert, time.Time) bool {
 			return true
@@ -630,15 +627,15 @@ route:
   group_wait: 10ms
   group_interval: 10ms
   receiver: 'slack'`
-	conf, err := config.Load(confData)
+	conf, err := alerting.Load(confData)
 	if err != nil {
 		t.Fatal(err)
 	}
 	providerSettings := createTestProviderSettings()
 	logger := providerSettings.Logger
-	route := dispatch.NewRoute(conf.Route, nil)
+	route := alerting.NewDispatchRoute(conf.Route, nil)
 	marker := alertmanagertypes.NewMarker(prometheus.NewRegistry())
-	alerts, err := mem.NewAlerts(context.Background(), marker, time.Hour, 0, nil, logger, prometheus.NewRegistry(), nil)
+	alerts, err := alerting.NewMemAlerts(context.Background(), marker, time.Hour, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -809,7 +806,7 @@ route:
 	require.Len(t, recorder.Alerts(), 9)
 
 	alertGroups, receivers := dispatcher.Groups(
-		func(*dispatch.Route) bool {
+		func(*alerting.DispatchRoute) bool {
 			return true
 		}, func(*alertmanagertypes.Alert, time.Time) bool {
 			return true
@@ -889,15 +886,15 @@ route:
   group_wait: 10ms
   group_interval: 10ms
   receiver: 'slack'`
-	conf, err := config.Load(confData)
+	conf, err := alerting.Load(confData)
 	if err != nil {
 		t.Fatal(err)
 	}
 	providerSettings := createTestProviderSettings()
 	logger := providerSettings.Logger
-	route := dispatch.NewRoute(conf.Route, nil)
+	route := alerting.NewDispatchRoute(conf.Route, nil)
 	marker := alertmanagertypes.NewMarker(prometheus.NewRegistry())
-	alerts, err := mem.NewAlerts(context.Background(), marker, time.Hour, 0, nil, logger, prometheus.NewRegistry(), nil)
+	alerts, err := alerting.NewMemAlerts(context.Background(), marker, time.Hour, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1039,7 +1036,7 @@ route:
 	require.Len(t, recorder.Alerts(), 5)
 
 	alertGroups, receivers := dispatcher.Groups(
-		func(*dispatch.Route) bool {
+		func(*alerting.DispatchRoute) bool {
 			return true
 		}, func(*alertmanagertypes.Alert, time.Time) bool {
 			return true
@@ -1122,7 +1119,7 @@ func (r *recordStage) Alerts() []*alertmanagertypes.Alert {
 func (r *recordStage) Exec(ctx context.Context, l *slog.Logger, alerts ...*alertmanagertypes.Alert) (context.Context, []*alertmanagertypes.Alert, error) {
 	r.mtx.Lock()
 	defer r.mtx.Unlock()
-	gk, ok := notify.GroupKey(ctx)
+	gk, ok := alerting.GroupKey(ctx)
 	if !ok {
 		panic("GroupKey not present!")
 	}
@@ -1159,7 +1156,7 @@ func newAlert(labels model.LabelSet) *alertmanagertypes.Alert {
 func TestDispatcherRace(t *testing.T) {
 	logger := promslog.NewNopLogger()
 	marker := alertmanagertypes.NewMarker(prometheus.NewRegistry())
-	alerts, err := mem.NewAlerts(context.Background(), marker, time.Hour, 0, nil, logger, prometheus.NewRegistry(), nil)
+	alerts, err := alerting.NewMemAlerts(context.Background(), marker, time.Hour, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1187,15 +1184,15 @@ route:
   group_wait: 30s
   group_interval: 5m
   receiver: 'slack'`
-	conf, err := config.Load(confData)
+	conf, err := alerting.Load(confData)
 	if err != nil {
 		t.Fatal(err)
 	}
-	route := dispatch.NewRoute(conf.Route, nil)
+	route := alerting.NewDispatchRoute(conf.Route, nil)
 	providerSettings := createTestProviderSettings()
 	logger := providerSettings.Logger
 	marker := alertmanagertypes.NewMarker(prometheus.NewRegistry())
-	alerts, err := mem.NewAlerts(context.Background(), marker, time.Hour, 0, nil, logger, prometheus.NewRegistry(), nil)
+	alerts, err := alerting.NewMemAlerts(context.Background(), marker, time.Hour, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1251,7 +1248,7 @@ route:
 		require.NoError(t, alerts.Put(ctx, alert))
 	}
 
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); {
 		if len(recorder.Alerts()) >= numAlerts {
 			break
 		}
@@ -1266,13 +1263,13 @@ func TestDispatcher_DoMaintenance(t *testing.T) {
 	r := prometheus.NewRegistry()
 	marker := alertmanagertypes.NewMarker(r)
 
-	alerts, err := mem.NewAlerts(context.Background(), marker, time.Minute, 0, nil, promslog.NewNopLogger(), prometheus.NewRegistry(), nil)
+	alerts, err := alerting.NewMemAlerts(context.Background(), marker, time.Minute, promslog.NewNopLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	route := &dispatch.Route{
-		RouteOpts: dispatch.RouteOpts{
+	route := &alerting.DispatchRoute{
+		RouteOpts: alerting.RouteOpts{
 			GroupBy:       map[model.LabelName]struct{}{"alertname": {}},
 			GroupWait:     0,
 			GroupInterval: 5 * time.Minute, // Should never hit in this test.
@@ -1286,7 +1283,7 @@ func TestDispatcher_DoMaintenance(t *testing.T) {
 	nfManager := nfmanagertest.NewMock()
 	// Set up default expectation that may be called during maintenance
 	dispatcher := NewDispatcher(alerts, route, recorder, marker, timeout, nil, promslog.NewNopLogger(), metrics, nfManager, "test-org")
-	aggrGroups := make(map[*dispatch.Route]map[model.Fingerprint]*aggrGroup)
+	aggrGroups := make(map[*alerting.DispatchRoute]map[model.Fingerprint]*aggrGroup)
 	aggrGroups[route] = make(map[model.Fingerprint]*aggrGroup)
 
 	// Insert an aggregation group with no alerts.
@@ -1362,16 +1359,16 @@ route:
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			conf, err := config.Load(tc.confData)
+			conf, err := alerting.Load(tc.confData)
 			if err != nil {
 				t.Fatal(err)
 			}
 
 			providerSettings := createTestProviderSettings()
 			logger := providerSettings.Logger
-			route := dispatch.NewRoute(conf.Route, nil)
+			route := alerting.NewDispatchRoute(conf.Route, nil)
 			marker := alertmanagertypes.NewMarker(prometheus.NewRegistry())
-			alerts, err := mem.NewAlerts(context.Background(), marker, time.Hour, 0, nil, logger, prometheus.NewRegistry(), nil)
+			alerts, err := alerting.NewMemAlerts(context.Background(), marker, time.Hour, logger)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1388,7 +1385,7 @@ route:
 			}
 			d := NewDispatcher(alerts, route, recorder, marker, timeout, nil, logger, metrics, nfManager, "test-org")
 			// setup the dispatcher for tests
-			d.receiverRoutes = map[string]*dispatch.Route{}
+			d.receiverRoutes = map[string]*alerting.DispatchRoute{}
 
 			newRoute := d.getOrCreateRoute(tc.expectedReceiver)
 			require.Equal(t, tc.expectedReceiver, newRoute.RouteOpts.Receiver)

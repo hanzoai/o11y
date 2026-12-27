@@ -17,15 +17,11 @@ import (
 
 	commoncfg "github.com/prometheus/common/config"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/templating/markdownrenderer"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
 const (
@@ -37,17 +33,17 @@ const maxMessageLenRunes = 130
 
 // Notifier implements a Notifier for OpsGenie notifications.
 type Notifier struct {
-	conf      *config.OpsGenieConfig
-	tmpl      *template.Template
+	conf      *alerting.OpsGenieConfig
+	tmpl      *alerting.Template
 	logger    *slog.Logger
 	client    *http.Client
-	retrier   *notify.Retrier
+	retrier   *alerting.Retrier
 	templater alertmanagertypes.Templater
 }
 
 // New returns a new OpsGenie notifier.
-func New(c *config.OpsGenieConfig, t *template.Template, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
-	client, err := notify.NewClientWithTracing(*c.HTTPConfig, Integration, httpOpts...)
+func New(c *alerting.OpsGenieConfig, t *alerting.Template, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
+	client, err := alerting.NewClient(*c.HTTPConfig, Integration, httpOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +52,7 @@ func New(c *config.OpsGenieConfig, t *template.Template, l *slog.Logger, templat
 		tmpl:      t,
 		logger:    l,
 		client:    client,
-		retrier:   &notify.Retrier{RetryCodes: []int{http.StatusTooManyRequests}},
+		retrier:   &alerting.Retrier{RetryCodes: []int{http.StatusTooManyRequests}},
 		templater: templater,
 	}, nil
 }
@@ -95,22 +91,22 @@ type opsGenieUpdateDescriptionMessage struct {
 }
 
 // Notify implements the Notifier interface.
-func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error) {
+func (n *Notifier) Notify(ctx context.Context, as ...*alerting.Alert) (bool, error) {
 	requests, retry, err := n.createRequests(ctx, as...)
 	if err != nil {
 		return retry, err
 	}
 
 	for _, req := range requests {
-		req.Header.Set("User-Agent", notify.UserAgentHeader)
+		req.Header.Set("User-Agent", alerting.UserAgentHeader)
 		resp, err := n.client.Do(req) //nolint:bodyclose
 		if err != nil {
 			return true, err
 		}
 		shouldRetry, err := n.retrier.Check(resp.StatusCode, resp.Body)
-		notify.Drain(resp)
+		alerting.Drain(resp)
 		if err != nil {
-			return shouldRetry, notify.NewErrorWithReason(notify.GetFailureReasonFromStatusCode(resp.StatusCode), err)
+			return shouldRetry, alerting.NewErrorWithReason(alerting.GetFailureReasonFromStatusCode(resp.StatusCode), err)
 		}
 	}
 	return true, nil
@@ -132,7 +128,7 @@ func safeSplit(s, sep string) []string {
 // (truncated to the 130-rune limit) and HTML description. Custom bodies are
 // rendered to HTML and stitched together with <hr> dividers; default bodies
 // are joined with newlines (OpsGenie's legacy plain-text description).
-func (n *Notifier) prepareContent(ctx context.Context, alerts []*types.Alert) (string, string, error) {
+func (n *Notifier) prepareContent(ctx context.Context, alerts []*alerting.Alert) (string, string, error) {
 	customTitle, customBody := alertmanagertemplate.ExtractTemplatesFromAnnotations(alerts)
 	result, err := n.templater.Expand(ctx, alertmanagertypes.ExpandRequest{
 		TitleTemplate:        customTitle,
@@ -169,7 +165,7 @@ func (n *Notifier) prepareContent(ctx context.Context, alerts []*types.Alert) (s
 		description = b.String()
 	}
 
-	title, truncated := notify.TruncateInRunes(result.Title, maxMessageLenRunes)
+	title, truncated := alerting.TruncateInRunes(result.Title, maxMessageLenRunes)
 	if truncated {
 		n.logger.WarnContext(ctx, "Truncated message", slog.Int("max_runes", maxMessageLenRunes))
 	}
@@ -178,17 +174,17 @@ func (n *Notifier) prepareContent(ctx context.Context, alerts []*types.Alert) (s
 }
 
 // Create requests for a list of alerts.
-func (n *Notifier) createRequests(ctx context.Context, as ...*types.Alert) ([]*http.Request, bool, error) {
-	key, err := notify.ExtractGroupKey(ctx)
+func (n *Notifier) createRequests(ctx context.Context, as ...*alerting.Alert) ([]*http.Request, bool, error) {
+	key, err := alerting.ExtractGroupKey(ctx)
 	if err != nil {
 		return nil, false, err
 	}
 	logger := n.logger.With(slog.Any("group_key", key))
 	logger.DebugContext(ctx, "extracted group key")
 
-	data := notify.GetTemplateData(ctx, n.tmpl, as, logger)
+	data := alerting.GetTemplateData(ctx, n.tmpl, as, logger)
 
-	tmpl := notify.TmplText(n.tmpl, data, &err)
+	tmpl := alerting.TmplText(n.tmpl, data, &err)
 
 	details := make(map[string]string)
 
@@ -202,7 +198,7 @@ func (n *Notifier) createRequests(ctx context.Context, as ...*types.Alert) ([]*h
 
 	var (
 		alias  = key.Hash()
-		alerts = types.Alerts(as...)
+		alerts = alerting.Alerts(as...)
 	)
 	switch alerts.Status() {
 	case model.AlertResolved:

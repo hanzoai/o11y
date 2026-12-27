@@ -8,8 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/prometheus/alertmanager/config"
-
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
@@ -149,7 +148,7 @@ func (r *PostableRule) GetRuleRouteRequest(ruleID string) ([]*alertmanagertypes.
 	return routeRequests, nil
 }
 
-func (r *PostableRule) GetInhibitRules(ruleID string) ([]config.InhibitRule, error) {
+func (r *PostableRule) GetInhibitRules(ruleID string) ([]alerting.InhibitRule, error) {
 	threshold, err := r.RuleCondition.Thresholds.GetRuleThreshold()
 	if err != nil {
 		return nil, err
@@ -161,10 +160,10 @@ func (r *PostableRule) GetInhibitRules(ruleID string) ([]config.InhibitRule, err
 		}
 	}
 	receivers := threshold.GetRuleReceivers()
-	var inhibitRules []config.InhibitRule
+	var inhibitRules []alerting.InhibitRule
 	for i := 0; i < len(receivers)-1; i++ {
-		rule := config.InhibitRule{
-			SourceMatchers: config.Matchers{
+		rule := alerting.InhibitRule{
+			SourceMatchers: alerting.Matchers{
 				{
 					Name:  LabelThresholdName,
 					Value: receivers[i].Name,
@@ -174,7 +173,7 @@ func (r *PostableRule) GetInhibitRules(ruleID string) ([]config.InhibitRule, err
 					Value: ruleID,
 				},
 			},
-			TargetMatchers: config.Matchers{
+			TargetMatchers: alerting.Matchers{
 				{
 					Name:  LabelThresholdName,
 					Value: receivers[i+1].Name,

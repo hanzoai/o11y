@@ -5,9 +5,6 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/prometheus/alertmanager/featurecontrol"
-	"github.com/prometheus/alertmanager/matcher/compat"
-
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager"
 	"hanzo.ai/o11y/pkg/errors"
@@ -68,7 +65,6 @@ func New(
 }
 
 func (service *Service) SyncServers(ctx context.Context) error {
-	compat.InitFromFlags(service.settings.Logger(), featurecontrol.NoopFlags{})
 	orgs, err := service.orgGetter.ListByOwnedKeyRange(ctx)
 	if err != nil {
 		return err

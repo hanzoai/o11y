@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/prometheus/alertmanager/config"
 	"github.com/tidwall/gjson"
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/migrate"
 	"gopkg.in/yaml.v2"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagerserver"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/sqlstore"
@@ -249,25 +249,25 @@ func (migration *addAlertmanager) Down(ctx context.Context, db *bun.DB) error {
 
 // copy of alertmanagertypes.NewReceiver as it existed
 // when this migration was written.
-func newReceiver(input string) (config.Receiver, error) {
-	receiver := config.Receiver{}
+func newReceiver(input string) (alerting.Receiver, error) {
+	receiver := alerting.Receiver{}
 	err := json.Unmarshal([]byte(input), &receiver)
 	if err != nil {
-		return config.Receiver{}, err
+		return alerting.Receiver{}, err
 	}
 
 	bytes, err := yaml.Marshal(receiver)
 	if err != nil {
-		return config.Receiver{}, err
+		return alerting.Receiver{}, err
 	}
 
-	receiverWithDefaults := config.Receiver{}
+	receiverWithDefaults := alerting.Receiver{}
 	if err := yaml.Unmarshal(bytes, &receiverWithDefaults); err != nil {
-		return config.Receiver{}, err
+		return alerting.Receiver{}, err
 	}
 
 	if err := receiverWithDefaults.UnmarshalYAML(func(i interface{}) error { return nil }); err != nil {
-		return config.Receiver{}, err
+		return alerting.Receiver{}, err
 	}
 
 	return receiverWithDefaults, nil
@@ -296,14 +296,14 @@ func (migration *addAlertmanager) msTeamsChannelToMSTeamsV2Channel(c *alertmanag
 	return nil
 }
 
-func (migration *addAlertmanager) msTeamsReceiverToMSTeamsV2Receiver(receiver config.Receiver) config.Receiver {
+func (migration *addAlertmanager) msTeamsReceiverToMSTeamsV2Receiver(receiver alerting.Receiver) alerting.Receiver {
 	if receiver.MSTeamsConfigs == nil {
 		return receiver
 	}
 
-	var msTeamsV2Configs []*config.MSTeamsV2Config
+	var msTeamsV2Configs []*alerting.MSTeamsV2Config
 	for _, cfg := range receiver.MSTeamsConfigs {
-		msTeamsV2Configs = append(msTeamsV2Configs, &config.MSTeamsV2Config{
+		msTeamsV2Configs = append(msTeamsV2Configs, &alerting.MSTeamsV2Config{
 			NotifierConfig: cfg.NotifierConfig,
 			HTTPConfig:     cfg.HTTPConfig,
 			WebhookURL:     cfg.WebhookURL,

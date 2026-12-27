@@ -6,30 +6,28 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
 )
 
 type templater struct {
-	tmpl   *template.Template
+	tmpl   *alerting.Template
 	logger *slog.Logger
 }
 
 // New returns a Templater bound to the given Prometheus alertmanager
 // template and logger.
-func New(tmpl *template.Template, logger *slog.Logger) alertmanagertypes.Templater {
+func New(tmpl *alerting.Template, logger *slog.Logger) alertmanagertypes.Templater {
 	return &templater{tmpl: tmpl, logger: logger}
 }
 
 func (at *templater) Expand(
 	ctx context.Context,
 	req alertmanagertypes.ExpandRequest,
-	alerts []*types.Alert,
+	alerts []*alerting.Alert,
 ) (*alertmanagertypes.ExpandResult, error) {
 	ntd := at.buildNotificationTemplateData(ctx, alerts)
 	missingVars := make(map[string]bool)
@@ -87,7 +85,7 @@ func (at *templater) Expand(
 func (at *templater) expandDefaultTemplate(
 	ctx context.Context,
 	tmplStr string,
-	alerts []*types.Alert,
+	alerts []*alerting.Alert,
 ) (string, error) {
 	// if even the default template is empty, return empty string
 	// this is possible if user added channel with blank template
@@ -95,7 +93,7 @@ func (at *templater) expandDefaultTemplate(
 		at.logger.WarnContext(ctx, "default template is empty")
 		return "", nil
 	}
-	data := notify.GetTemplateData(ctx, at.tmpl, alerts, at.logger)
+	data := alerting.GetTemplateData(ctx, at.tmpl, alerts, at.logger)
 	result, err := at.tmpl.ExecuteTextString(tmplStr, data)
 	if err != nil {
 		return "", errors.NewInvalidInputf(errors.CodeInvalidInput, "failed to execute default template: %s", err.Error())
@@ -163,15 +161,15 @@ func (at *templater) expandBody(
 // info from context and the raw alerts.
 func (at *templater) buildNotificationTemplateData(
 	ctx context.Context,
-	alerts []*types.Alert,
+	alerts []*alerting.Alert,
 ) *alertmanagertypes.NotificationTemplateData {
 	// extract the required data from the context
-	receiver, ok := notify.ReceiverName(ctx)
+	receiver, ok := alerting.ReceiverName(ctx)
 	if !ok {
 		at.logger.WarnContext(ctx, "missing receiver name in context")
 	}
 
-	groupLabels, ok := notify.GroupLabels(ctx)
+	groupLabels, ok := alerting.GroupLabels(ctx)
 	if !ok {
 		at.logger.WarnContext(ctx, "missing group labels in context")
 	}
@@ -185,12 +183,12 @@ func (at *templater) buildNotificationTemplateData(
 	// Raw (including private `_*`) kv first so buildRuleInfo can read the
 	// private rule annotations. The filtered copies are what ends up
 	// on the template-visible surfaces.
-	rawCommonAnnotations := extractCommonKV(alerts, func(a *types.Alert) model.LabelSet { return a.Annotations })
-	commonLabels := extractCommonKV(alerts, func(a *types.Alert) model.LabelSet { return a.Labels })
+	rawCommonAnnotations := extractCommonKV(alerts, func(a *alerting.Alert) model.LabelSet { return a.Annotations })
+	commonLabels := extractCommonKV(alerts, func(a *alerting.Alert) model.LabelSet { return a.Labels })
 
 	// aggregate labels and annotations from all alerts
-	labels := aggregateKV(alerts, func(a *types.Alert) model.LabelSet { return a.Labels })
-	annotations := aggregateKV(alerts, func(a *types.Alert) model.LabelSet { return a.Annotations })
+	labels := aggregateKV(alerts, func(a *alerting.Alert) model.LabelSet { return a.Labels })
+	annotations := aggregateKV(alerts, func(a *alerting.Alert) model.LabelSet { return a.Annotations })
 
 	// Strip private annotations from template-visible surfaces; the structured
 	// fields on AlertInfo/RuleInfo already hold anything a template needs from
@@ -216,7 +214,7 @@ func (at *templater) buildNotificationTemplateData(
 	}
 
 	// build the group labels
-	gl := make(template.KV, len(groupLabels))
+	gl := make(alerting.KV, len(groupLabels))
 	for k, v := range groupLabels {
 		gl[string(k)] = string(v)
 	}
@@ -225,7 +223,7 @@ func (at *templater) buildNotificationTemplateData(
 	return &alertmanagertypes.NotificationTemplateData{
 		Alert: alertmanagertypes.NotificationAlert{
 			Receiver:      receiver,
-			Status:        string(types.Alerts(alerts...).Status()),
+			Status:        string(alerting.Alerts(alerts...).Status()),
 			TotalFiring:   firing,
 			TotalResolved: resolved,
 		},
@@ -240,14 +238,14 @@ func (at *templater) buildNotificationTemplateData(
 	}
 }
 
-// buildAlertData converts a single *types.Alert into an AlertData.
-func buildAlertData(a *types.Alert, receiver string) alertmanagertypes.AlertData {
-	labels := make(template.KV, len(a.Labels))
+// buildAlertData converts a single *alerting.Alert into an AlertData.
+func buildAlertData(a *alerting.Alert, receiver string) alertmanagertypes.AlertData {
+	labels := make(alerting.KV, len(a.Labels))
 	for k, v := range a.Labels {
 		labels[string(k)] = string(v)
 	}
 
-	annotations := make(template.KV, len(a.Annotations))
+	annotations := make(alerting.KV, len(a.Annotations))
 	for k, v := range a.Annotations {
 		annotations[string(k)] = string(v)
 	}
@@ -278,7 +276,7 @@ func buildAlertData(a *types.Alert, receiver string) alertmanagertypes.AlertData
 
 // buildRuleInfo extracts the rule metadata from the well-known labels and
 // annotations that the rule manager attaches to every emitted alert.
-func buildRuleInfo(labels, annotations template.KV) alertmanagertypes.RuleInfo {
+func buildRuleInfo(labels, annotations alerting.KV) alertmanagertypes.RuleInfo {
 	return alertmanagertypes.RuleInfo{
 		Name:      labels[ruletypes.LabelAlertName],
 		ID:        labels[ruletypes.LabelRuleID],
@@ -301,7 +299,7 @@ const maxAggregatedValues = 5
 // single KV. Per key, up to maxAggregatedValues distinct values are kept (in
 // order of first appearance) and joined with ", ". A lossy summary used for
 // grouped-notification display, not a true union.
-func aggregateKV(alerts []*types.Alert, extractFn func(*types.Alert) model.LabelSet) template.KV {
+func aggregateKV(alerts []*alerting.Alert, extractFn func(*alerting.Alert) model.LabelSet) alerting.KV {
 	valuesPerKey := make(map[string][]string)
 	seenValues := make(map[string]map[string]bool)
 
@@ -320,7 +318,7 @@ func aggregateKV(alerts []*types.Alert, extractFn func(*types.Alert) model.Label
 		}
 	}
 
-	result := make(template.KV, len(valuesPerKey))
+	result := make(alerting.KV, len(valuesPerKey))
 	for key, values := range valuesPerKey {
 		result[key] = strings.Join(values, ", ")
 	}
@@ -330,12 +328,12 @@ func aggregateKV(alerts []*types.Alert, extractFn func(*types.Alert) model.Label
 // extractCommonKV returns the intersection of label or annotation pairs
 // across all alerts. A pair is included only if every alert carries the same
 // key with the same value.
-func extractCommonKV(alerts []*types.Alert, extractFn func(*types.Alert) model.LabelSet) template.KV {
+func extractCommonKV(alerts []*alerting.Alert, extractFn func(*alerting.Alert) model.LabelSet) alerting.KV {
 	if len(alerts) == 0 {
-		return template.KV{}
+		return alerting.KV{}
 	}
 
-	common := make(template.KV, len(extractFn(alerts[0])))
+	common := make(alerting.KV, len(extractFn(alerts[0])))
 	for k, v := range extractFn(alerts[0]) {
 		common[string(k)] = string(v)
 	}

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/alertmanager/dispatch"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes/alertmanagertypestest"
 
 	"hanzo.ai/o11y/pkg/alertmanager/nfmanager"
@@ -239,7 +239,7 @@ func TestEndToEndAlertManagerFlow(t *testing.T) {
 		time.Sleep(2 * time.Second)
 
 		alertGroups, _ := server.dispatcher.Groups(
-			func(route *dispatch.Route) bool { return true },                         // Accept all routes
+			func(route *alerting.DispatchRoute) bool { return true },                         // Accept all routes
 			func(alert *alertmanagertypes.Alert, now time.Time) bool { return true }, // Accept all alerts
 		)
 		require.Len(t, alertGroups, 3)

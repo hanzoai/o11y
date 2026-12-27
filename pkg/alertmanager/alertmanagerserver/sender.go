@@ -6,10 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/prometheus/alertmanager/nflog"
-	"github.com/prometheus/alertmanager/nflog/nflogpb"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/types"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
 // Gate says whether this replica sends notifications now. The host that runs several
@@ -33,7 +30,7 @@ type sender struct {
 }
 
 // Exec is the pipeline's first stage.
-func (s *sender) Exec(ctx context.Context, _ *slog.Logger, alerts ...*types.Alert) (context.Context, []*types.Alert, error) {
+func (s *sender) Exec(ctx context.Context, _ *slog.Logger, alerts ...*alerting.Alert) (context.Context, []*alerting.Alert, error) {
 	if !s.gate.Holds(ctx) {
 		s.mu.Lock()
 		s.holding = false
@@ -53,12 +50,12 @@ func (s *sender) Exec(ctx context.Context, _ *slog.Logger, alerts ...*types.Aler
 
 // saving records each send in the shared state as it happens, so a successor sees it.
 type saving struct {
-	notify.NotificationLog
+	alerting.NotificationLog
 	srv *Server
 }
 
-func (l saving) Log(r *nflogpb.Receiver, gkey string, firing, resolved []uint64, store *nflog.Store, expiry time.Duration) error {
-	if err := l.NotificationLog.Log(r, gkey, firing, resolved, store, expiry); err != nil {
+func (l saving) Log(r *alerting.ReceiverKey, gkey string, firing, resolved []uint64, expiry time.Duration) error {
+	if err := l.NotificationLog.Log(r, gkey, firing, resolved, expiry); err != nil {
 		return err
 	}
 	if err := l.srv.saveNFLog(context.Background()); err != nil {

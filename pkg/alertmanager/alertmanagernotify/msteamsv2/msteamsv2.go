@@ -17,14 +17,10 @@ import (
 
 	commoncfg "github.com/prometheus/common/config"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
 const (
@@ -38,13 +34,13 @@ const (
 )
 
 type Notifier struct {
-	conf         *config.MSTeamsV2Config
+	conf         *alerting.MSTeamsV2Config
 	titleLink    string
-	tmpl         *template.Template
+	tmpl         *alerting.Template
 	logger       *slog.Logger
 	client       *http.Client
-	retrier      *notify.Retrier
-	webhookURL   *config.SecretURL
+	retrier      *alerting.Retrier
+	webhookURL   *alerting.SecretURL
 	postJSONFunc func(ctx context.Context, client *http.Client, url string, body io.Reader) (*http.Response, error)
 	templater    alertmanagertypes.Templater
 }
@@ -97,8 +93,8 @@ type teamsMessage struct {
 }
 
 // New returns a new notifier that uses the Microsoft Teams Power Platform connector.
-func New(c *config.MSTeamsV2Config, t *template.Template, titleLink string, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
-	client, err := notify.NewClientWithTracing(*c.HTTPConfig, Integration, httpOpts...)
+func New(c *alerting.MSTeamsV2Config, t *alerting.Template, titleLink string, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
+	client, err := alerting.NewClient(*c.HTTPConfig, Integration, httpOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -109,25 +105,25 @@ func New(c *config.MSTeamsV2Config, t *template.Template, titleLink string, l *s
 		tmpl:         t,
 		logger:       l,
 		client:       client,
-		retrier:      &notify.Retrier{},
+		retrier:      &alerting.Retrier{},
 		webhookURL:   c.WebhookURL,
-		postJSONFunc: notify.PostJSON,
+		postJSONFunc: alerting.PostJSON,
 		templater:    templater,
 	}
 
 	return n, nil
 }
 
-func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error) {
-	key, err := notify.ExtractGroupKey(ctx)
+func (n *Notifier) Notify(ctx context.Context, as ...*alerting.Alert) (bool, error) {
+	key, err := alerting.ExtractGroupKey(ctx)
 	if err != nil {
 		return false, err
 	}
 
 	n.logger.DebugContext(ctx, "extracted group key", slog.String("key", string(key)))
 
-	data := notify.GetTemplateData(ctx, n.tmpl, as, n.logger)
-	tmpl := notify.TmplText(n.tmpl, data, &err)
+	data := alerting.GetTemplateData(ctx, n.tmpl, as, n.logger)
+	tmpl := alerting.TmplText(n.tmpl, data, &err)
 	if err != nil {
 		return false, err
 	}
@@ -188,14 +184,14 @@ func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error)
 
 	resp, err := n.postJSONFunc(ctx, n.client, url, &payload) //nolint:bodyclose
 	if err != nil {
-		return true, notify.RedactURL(err)
+		return true, alerting.RedactURL(err)
 	}
-	defer notify.Drain(resp) //drain is used to close the body of the response hence the nolint directive
+	defer alerting.Drain(resp) //drain is used to close the body of the response hence the nolint directive
 
 	// https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/connectors-using?tabs=cURL#rate-limiting-for-connectors
 	shouldRetry, err := n.retrier.Check(resp.StatusCode, resp.Body)
 	if err != nil {
-		return shouldRetry, notify.NewErrorWithReason(notify.GetFailureReasonFromStatusCode(resp.StatusCode), err)
+		return shouldRetry, alerting.NewErrorWithReason(alerting.GetFailureReasonFromStatusCode(resp.StatusCode), err)
 	}
 	return shouldRetry, err
 }
@@ -203,7 +199,7 @@ func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error)
 // prepareContent builds the Adaptive Card body blocks for the notification.
 // The first block is always the title; the remainder depends on whether the
 // alerts carried a custom body template.
-func (n *Notifier) prepareContent(ctx context.Context, alerts []*types.Alert) ([]Body, error) {
+func (n *Notifier) prepareContent(ctx context.Context, alerts []*alerting.Alert) ([]Body, error) {
 	customTitle, customBody := alertmanagertemplate.ExtractTemplatesFromAnnotations(alerts)
 	result, err := n.templater.Expand(ctx, alertmanagertypes.ExpandRequest{
 		TitleTemplate:        customTitle,
@@ -216,7 +212,7 @@ func (n *Notifier) prepareContent(ctx context.Context, alerts []*types.Alert) ([
 	}
 
 	color := colorGrey
-	switch types.Alerts(alerts...).Status() {
+	switch alerting.Alerts(alerts...).Status() {
 	case model.AlertFiring:
 		color = colorRed
 	case model.AlertResolved:
@@ -269,7 +265,7 @@ func (n *Notifier) prepareContent(ctx context.Context, alerts []*types.Alert) ([
 	return blocks, nil
 }
 
-func (*Notifier) createLabelsAndAnnotationsBody(alert *types.Alert) []Body {
+func (*Notifier) createLabelsAndAnnotationsBody(alert *alerting.Alert) []Body {
 	bodies := []Body{}
 	bodies = append(bodies, Body{
 		Type:   "TextBlock",

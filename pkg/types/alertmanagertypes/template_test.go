@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/alertmanager/types"
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
 func TestFromGlobs(t *testing.T) {
@@ -18,12 +18,12 @@ func TestFromGlobs(t *testing.T) {
 
 	testCases := []struct {
 		name     string
-		alerts   []*types.Alert
+		alerts   []*alerting.Alert
 		expected string
 	}{
 		{
 			name: "SingleAlertWithValidRuleId",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -38,7 +38,7 @@ func TestFromGlobs(t *testing.T) {
 		},
 		{
 			name: "SingleAlertWithValidRuleUUIDv4",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -53,7 +53,7 @@ func TestFromGlobs(t *testing.T) {
 		},
 		{
 			name: "MultipleAlertsWithMismatchingRuleId",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -77,7 +77,7 @@ func TestFromGlobs(t *testing.T) {
 		},
 		{
 			name: "MultipleAlertsWithMatchingRuleId",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -101,7 +101,7 @@ func TestFromGlobs(t *testing.T) {
 		},
 		{
 			name: "MultipleAlertsWithNoRuleId",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -125,7 +125,7 @@ func TestFromGlobs(t *testing.T) {
 		},
 		{
 			name: "TestAlertWithNoRuleId",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -140,7 +140,7 @@ func TestFromGlobs(t *testing.T) {
 		},
 		{
 			name: "TestAlertWithRuleId",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -156,7 +156,7 @@ func TestFromGlobs(t *testing.T) {
 		},
 		{
 			name: "TestAlertWithRuleIdWithSpacesAndSymbol",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{
@@ -172,7 +172,7 @@ func TestFromGlobs(t *testing.T) {
 		},
 		{
 			name: "AlertWithBlankRuleId",
-			alerts: []*types.Alert{
+			alerts: []*alerting.Alert{
 				{
 					Alert: model.Alert{
 						Labels: model.LabelSet{

@@ -14,13 +14,9 @@ import (
 	"strings"
 
 	commoncfg "github.com/prometheus/common/config"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
 const (
@@ -29,17 +25,17 @@ const (
 
 // Notifier implements a Notifier for generic webhooks.
 type Notifier struct {
-	conf      *config.WebhookConfig
-	tmpl      *template.Template
+	conf      *alerting.WebhookConfig
+	tmpl      *alerting.Template
 	logger    *slog.Logger
 	client    *http.Client
-	retrier   *notify.Retrier
+	retrier   *alerting.Retrier
 	templater alertmanagertypes.Templater
 }
 
 // New returns a new Webhook.
-func New(conf *config.WebhookConfig, t *template.Template, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
-	client, err := notify.NewClientWithTracing(*conf.HTTPConfig, Integration, httpOpts...)
+func New(conf *alerting.WebhookConfig, t *alerting.Template, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
+	client, err := alerting.NewClient(*conf.HTTPConfig, Integration, httpOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -50,14 +46,14 @@ func New(conf *config.WebhookConfig, t *template.Template, l *slog.Logger, templ
 		client: client,
 		// Webhooks are assumed to respond with 2xx response codes on a successful
 		// request and 5xx response codes are assumed to be recoverable.
-		retrier:   &notify.Retrier{},
+		retrier:   &alerting.Retrier{},
 		templater: templater,
 	}, nil
 }
 
 // Message defines the JSON object send to webhook endpoints.
 type Message struct {
-	*template.Data
+	*alerting.TemplateData
 
 	// The protocol version.
 	Version         string `json:"version"`
@@ -65,7 +61,7 @@ type Message struct {
 	TruncatedAlerts uint64 `json:"truncatedAlerts"`
 }
 
-func truncateAlerts(maxAlerts uint64, alerts []*types.Alert) ([]*types.Alert, uint64) {
+func truncateAlerts(maxAlerts uint64, alerts []*alerting.Alert) ([]*alerting.Alert, uint64) {
 	if maxAlerts != 0 && uint64(len(alerts)) > maxAlerts {
 		return alerts[:maxAlerts], uint64(len(alerts)) - maxAlerts
 	}
@@ -74,11 +70,11 @@ func truncateAlerts(maxAlerts uint64, alerts []*types.Alert) ([]*types.Alert, ui
 }
 
 // Notify implements the Notifier interface.
-func (n *Notifier) Notify(ctx context.Context, alerts ...*types.Alert) (bool, error) {
+func (n *Notifier) Notify(ctx context.Context, alerts ...*alerting.Alert) (bool, error) {
 	alerts, numTruncated := truncateAlerts(n.conf.MaxAlerts, alerts)
-	data := notify.GetTemplateData(ctx, n.tmpl, alerts, n.logger)
+	data := alerting.GetTemplateData(ctx, n.tmpl, alerts, n.logger)
 
-	groupKey, err := notify.ExtractGroupKey(ctx)
+	groupKey, err := alerting.ExtractGroupKey(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -88,7 +84,7 @@ func (n *Notifier) Notify(ctx context.Context, alerts ...*types.Alert) (bool, er
 
 	msg := &Message{
 		Version:         "4",
-		Data:            data,
+		TemplateData:    data,
 		GroupKey:        groupKey.String(),
 		TruncatedAlerts: numTruncated,
 	}
@@ -100,7 +96,7 @@ func (n *Notifier) Notify(ctx context.Context, alerts ...*types.Alert) (bool, er
 
 	var url string
 	var tmplErr error
-	tmpl := notify.TmplText(n.tmpl, data, &tmplErr)
+	tmpl := alerting.TmplText(n.tmpl, data, &tmplErr)
 
 	if n.conf.URL != "" {
 		url = tmpl(string(n.conf.URL))
@@ -126,18 +122,18 @@ func (n *Notifier) Notify(ctx context.Context, alerts ...*types.Alert) (bool, er
 		ctx = postCtx
 	}
 
-	resp, err := notify.PostJSON(ctx, n.client, url, &buf) //nolint:bodyclose
+	resp, err := alerting.PostJSON(ctx, n.client, url, &buf) //nolint:bodyclose
 	if err != nil {
 		if ctx.Err() != nil {
 			err = errors.NewInternalf(errors.CodeInternal, "failed to post JSON to webhook: %v", context.Cause(ctx))
 		}
-		return true, notify.RedactURL(err)
+		return true, alerting.RedactURL(err)
 	}
-	defer notify.Drain(resp)
+	defer alerting.Drain(resp)
 
 	shouldRetry, err := n.retrier.Check(resp.StatusCode, resp.Body)
 	if err != nil {
-		return shouldRetry, notify.NewErrorWithReason(notify.GetFailureReasonFromStatusCode(resp.StatusCode), err)
+		return shouldRetry, alerting.NewErrorWithReason(alerting.GetFailureReasonFromStatusCode(resp.StatusCode), err)
 	}
 	return shouldRetry, err
 }

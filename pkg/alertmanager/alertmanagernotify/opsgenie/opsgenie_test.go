@@ -19,25 +19,21 @@ import (
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/common/promslog"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alerting"
+	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/notify/test"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
-func newTestTemplater(tmpl *template.Template) alertmanagertypes.Templater {
+func newTestTemplater(tmpl *alerting.Template) alertmanagertypes.Templater {
 	return alertmanagertemplate.New(tmpl, slog.New(slog.DiscardHandler))
 }
 
 func TestOpsGenieRetry(t *testing.T) {
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.OpsGenieConfig{
+		&alerting.OpsGenieConfig{
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -60,9 +56,9 @@ func TestOpsGenieRedactedURL(t *testing.T) {
 	key := "key"
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.OpsGenieConfig{
-			APIURL:     &config.URL{URL: u},
-			APIKey:     config.Secret(key),
+		&alerting.OpsGenieConfig{
+			APIURL:     &alerting.URL{URL: u},
+			APIKey:     alerting.Secret(key),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -87,8 +83,8 @@ func TestGettingOpsGegineApikeyFromFile(t *testing.T) {
 
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.OpsGenieConfig{
-			APIURL:     &config.URL{URL: u},
+		&alerting.OpsGenieConfig{
+			APIURL:     &alerting.URL{URL: u},
 			APIKeyFile: f.Name(),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
@@ -111,21 +107,21 @@ func TestOpsGenie(t *testing.T) {
 
 	for _, tc := range []struct {
 		title string
-		cfg   *config.OpsGenieConfig
+		cfg   *alerting.OpsGenieConfig
 
 		expectedEmptyAlertBody string
 		expectedBody           string
 	}{
 		{
 			title: "config without details",
-			cfg: &config.OpsGenieConfig{
-				NotifierConfig: config.NotifierConfig{
+			cfg: &alerting.OpsGenieConfig{
+				NotifierConfig: alerting.NotifierConfig{
 					VSendResolved: true,
 				},
 				Message:     `{{ .CommonLabels.Message }}`,
 				Description: `{{ .CommonLabels.Description }}`,
 				Source:      `{{ .CommonLabels.Source }}`,
-				Responders: []config.OpsGenieConfigResponder{
+				Responders: []alerting.OpsGenieConfigResponder{
 					{
 						Name: `{{ .CommonLabels.ResponderName1 }}`,
 						Type: `{{ .CommonLabels.ResponderType1 }}`,
@@ -141,7 +137,7 @@ func TestOpsGenie(t *testing.T) {
 				Entity:     `{{ .CommonLabels.Entity }}`,
 				Actions:    `{{ .CommonLabels.Actions }}`,
 				APIKey:     `{{ .ExternalURL }}`,
-				APIURL:     &config.URL{URL: u},
+				APIURL:     &alerting.URL{URL: u},
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
 			},
 			expectedEmptyAlertBody: `{"alias":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b","message":"","details":{},"source":""}
@@ -151,8 +147,8 @@ func TestOpsGenie(t *testing.T) {
 		},
 		{
 			title: "config with details",
-			cfg: &config.OpsGenieConfig{
-				NotifierConfig: config.NotifierConfig{
+			cfg: &alerting.OpsGenieConfig{
+				NotifierConfig: alerting.NotifierConfig{
 					VSendResolved: true,
 				},
 				Message:     `{{ .CommonLabels.Message }}`,
@@ -161,7 +157,7 @@ func TestOpsGenie(t *testing.T) {
 				Details: map[string]string{
 					"Description": `adjusted {{ .CommonLabels.Description }}`,
 				},
-				Responders: []config.OpsGenieConfigResponder{
+				Responders: []alerting.OpsGenieConfigResponder{
 					{
 						Name: `{{ .CommonLabels.ResponderName1 }}`,
 						Type: `{{ .CommonLabels.ResponderType1 }}`,
@@ -177,7 +173,7 @@ func TestOpsGenie(t *testing.T) {
 				Entity:     `{{ .CommonLabels.Entity }}`,
 				Actions:    `{{ .CommonLabels.Actions }}`,
 				APIKey:     `{{ .ExternalURL }}`,
-				APIURL:     &config.URL{URL: u},
+				APIURL:     &alerting.URL{URL: u},
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
 			},
 			expectedEmptyAlertBody: `{"alias":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b","message":"","details":{"Description":"adjusted "},"source":""}
@@ -187,8 +183,8 @@ func TestOpsGenie(t *testing.T) {
 		},
 		{
 			title: "config with multiple teams",
-			cfg: &config.OpsGenieConfig{
-				NotifierConfig: config.NotifierConfig{
+			cfg: &alerting.OpsGenieConfig{
+				NotifierConfig: alerting.NotifierConfig{
 					VSendResolved: true,
 				},
 				Message:     `{{ .CommonLabels.Message }}`,
@@ -197,7 +193,7 @@ func TestOpsGenie(t *testing.T) {
 				Details: map[string]string{
 					"Description": `adjusted {{ .CommonLabels.Description }}`,
 				},
-				Responders: []config.OpsGenieConfigResponder{
+				Responders: []alerting.OpsGenieConfigResponder{
 					{
 						Name: `{{ .CommonLabels.ResponderName3 }}`,
 						Type: `{{ .CommonLabels.ResponderType3 }}`,
@@ -207,7 +203,7 @@ func TestOpsGenie(t *testing.T) {
 				Note:       `{{ .CommonLabels.Note }}`,
 				Priority:   `{{ .CommonLabels.Priority }}`,
 				APIKey:     `{{ .ExternalURL }}`,
-				APIURL:     &config.URL{URL: u},
+				APIURL:     &alerting.URL{URL: u},
 				HTTPConfig: &commoncfg.HTTPClientConfig{},
 			},
 			expectedEmptyAlertBody: `{"alias":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b","message":"","details":{"Description":"adjusted "},"source":""}
@@ -221,12 +217,12 @@ func TestOpsGenie(t *testing.T) {
 			require.NoError(t, err)
 
 			ctx := context.Background()
-			ctx = notify.WithGroupKey(ctx, "1")
+			ctx = alerting.WithGroupKey(ctx, "1")
 
 			expectedURL, _ := url.Parse("https://opsgenie/apiv2/alerts")
 
 			// Empty alert.
-			alert1 := &types.Alert{
+			alert1 := &alerting.Alert{
 				Alert: model.Alert{
 					StartsAt: time.Now(),
 					EndsAt:   time.Now().Add(time.Hour),
@@ -242,7 +238,7 @@ func TestOpsGenie(t *testing.T) {
 			require.Equal(t, tc.expectedEmptyAlertBody, readBody(t, req[0]))
 
 			// Fully defined alert.
-			alert2 := &types.Alert{
+			alert2 := &alerting.Alert{
 				Alert: model.Alert{
 					Labels: model.LabelSet{
 						"Message":        "message",
@@ -284,17 +280,17 @@ func TestOpsGenieWithUpdate(t *testing.T) {
 	require.NoError(t, err)
 	tmpl := test.CreateTmpl(t)
 	ctx := context.Background()
-	ctx = notify.WithGroupKey(ctx, "1")
-	opsGenieConfigWithUpdate := config.OpsGenieConfig{
+	ctx = alerting.WithGroupKey(ctx, "1")
+	opsGenieConfigWithUpdate := alerting.OpsGenieConfig{
 		Message:      `{{ .CommonLabels.Message }}`,
 		Description:  `{{ .CommonLabels.Description }}`,
 		UpdateAlerts: true,
 		APIKey:       "test-api-key",
-		APIURL:       &config.URL{URL: u},
+		APIURL:       &alerting.URL{URL: u},
 		HTTPConfig:   &commoncfg.HTTPClientConfig{},
 	}
 	notifierWithUpdate, err := New(&opsGenieConfigWithUpdate, tmpl, promslog.NewNopLogger(), newTestTemplater(tmpl))
-	alert := &types.Alert{
+	alert := &alerting.Alert{
 		Alert: model.Alert{
 			StartsAt: time.Now(),
 			EndsAt:   time.Now().Add(time.Hour),
@@ -313,7 +309,7 @@ func TestOpsGenieWithUpdate(t *testing.T) {
 	body0 := readBody(t, requests[0])
 	body1 := readBody(t, requests[1])
 	body2 := readBody(t, requests[2])
-	key, _ := notify.ExtractGroupKey(ctx)
+	key, _ := alerting.ExtractGroupKey(ctx)
 	alias := key.Hash()
 
 	require.Equal(t, "https://test-opsgenie-url/v2/alerts", requests[0].URL.String())
@@ -330,10 +326,10 @@ func TestOpsGenieApiKeyFile(t *testing.T) {
 	require.NoError(t, err)
 	tmpl := test.CreateTmpl(t)
 	ctx := context.Background()
-	ctx = notify.WithGroupKey(ctx, "1")
-	opsGenieConfigWithUpdate := config.OpsGenieConfig{
+	ctx = alerting.WithGroupKey(ctx, "1")
+	opsGenieConfigWithUpdate := alerting.OpsGenieConfig{
 		APIKeyFile: `./api_key_file`,
-		APIURL:     &config.URL{URL: u},
+		APIURL:     &alerting.URL{URL: u},
 		HTTPConfig: &commoncfg.HTTPClientConfig{},
 	}
 	notifierWithUpdate, err := New(&opsGenieConfigWithUpdate, tmpl, promslog.NewNopLogger(), newTestTemplater(tmpl))
@@ -350,7 +346,7 @@ func TestPrepareContent(t *testing.T) {
 		logger := promslog.NewNopLogger()
 
 		notifier := &Notifier{
-			conf: &config.OpsGenieConfig{
+			conf: &alerting.OpsGenieConfig{
 				Message:     `{{ .CommonLabels.Message }}`,
 				Description: `{{ .CommonLabels.Description }}`,
 			},
@@ -360,9 +356,9 @@ func TestPrepareContent(t *testing.T) {
 		}
 
 		ctx := context.Background()
-		ctx = notify.WithGroupKey(ctx, "1")
+		ctx = alerting.WithGroupKey(ctx, "1")
 
-		alert := &types.Alert{
+		alert := &alerting.Alert{
 			Alert: model.Alert{
 				Labels: model.LabelSet{
 					"Message":     "Firing alert: test",
@@ -373,7 +369,7 @@ func TestPrepareContent(t *testing.T) {
 			},
 		}
 
-		alerts := []*types.Alert{alert}
+		alerts := []*alerting.Alert{alert}
 
 		title, desc, prepErr := notifier.prepareContent(ctx, alerts)
 		require.NoError(t, prepErr)
@@ -386,7 +382,7 @@ func TestPrepareContent(t *testing.T) {
 		logger := promslog.NewNopLogger()
 
 		notifier := &Notifier{
-			conf: &config.OpsGenieConfig{
+			conf: &alerting.OpsGenieConfig{
 				Message:     `{{ .CommonLabels.Message }}`,
 				Description: `{{ .CommonLabels.Description }}`,
 			},
@@ -396,9 +392,9 @@ func TestPrepareContent(t *testing.T) {
 		}
 
 		ctx := context.Background()
-		ctx = notify.WithGroupKey(ctx, "1")
+		ctx = alerting.WithGroupKey(ctx, "1")
 
-		alert1 := &types.Alert{
+		alert1 := &alerting.Alert{
 			Alert: model.Alert{
 				Labels: model.LabelSet{
 					"service":   "payment",
@@ -412,7 +408,7 @@ func TestPrepareContent(t *testing.T) {
 				EndsAt:   time.Now().Add(time.Hour),
 			},
 		}
-		alert2 := &types.Alert{
+		alert2 := &alerting.Alert{
 			Alert: model.Alert{
 				Labels: model.LabelSet{
 					"service":   "payment",
@@ -427,7 +423,7 @@ func TestPrepareContent(t *testing.T) {
 			},
 		}
 
-		alerts := []*types.Alert{alert1, alert2}
+		alerts := []*alerting.Alert{alert1, alert2}
 
 		title, desc, err := notifier.prepareContent(ctx, alerts)
 		require.NoError(t, err)

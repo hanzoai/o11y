@@ -5,24 +5,23 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/pkg/labels"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
 func TestAddRuleIDToRoute(t *testing.T) {
 	testCases := []struct {
 		name             string
-		route            func() *config.Route
+		route            func() *alerting.Route
 		ruleID           string
 		expectedMatchers []any
 	}{
 		{
 			name: "Simple",
-			route: func() *config.Route {
-				route, err := NewRouteFromReceiver(&Receiver{Receiver: &config.Receiver{Name: "test"}})
+			route: func() *alerting.Route {
+				route, err := NewRouteFromReceiver(&Receiver{Receiver: &alerting.Receiver{Name: "test"}})
 				require.NoError(t, err)
 
 				return route
@@ -32,8 +31,8 @@ func TestAddRuleIDToRoute(t *testing.T) {
 		},
 		{
 			name: "AlreadyExists",
-			route: func() *config.Route {
-				route, err := NewRouteFromReceiver(&Receiver{Receiver: &config.Receiver{Name: "test"}})
+			route: func() *alerting.Route {
+				route, err := NewRouteFromReceiver(&Receiver{Receiver: &alerting.Receiver{Name: "test"}})
 				require.NoError(t, err)
 
 				err = addRuleIDToRoute(route, "1")
@@ -46,8 +45,8 @@ func TestAddRuleIDToRoute(t *testing.T) {
 		},
 		{
 			name: "CreateMatcher",
-			route: func() *config.Route {
-				return &config.Route{Receiver: "test"}
+			route: func() *alerting.Route {
+				return &alerting.Route{Receiver: "test"}
 			},
 			ruleID:           "1",
 			expectedMatchers: []any{"ruleId=~\"1\""},
@@ -77,14 +76,14 @@ func TestAddRuleIDToRoute(t *testing.T) {
 func TestRemoveRuleIDFromRoute(t *testing.T) {
 	testCases := []struct {
 		name             string
-		route            func() *config.Route
+		route            func() *alerting.Route
 		ruleID           string
 		expectedMatchers []any
 	}{
 		{
 			name: "Simple",
-			route: func() *config.Route {
-				route, err := NewRouteFromReceiver(&Receiver{Receiver: &config.Receiver{Name: "test"}})
+			route: func() *alerting.Route {
+				route, err := NewRouteFromReceiver(&Receiver{Receiver: &alerting.Receiver{Name: "test"}})
 				require.NoError(t, err)
 
 				err = addRuleIDToRoute(route, "1")
@@ -97,8 +96,8 @@ func TestRemoveRuleIDFromRoute(t *testing.T) {
 		},
 		{
 			name: "DoesNotExist",
-			route: func() *config.Route {
-				route, err := NewRouteFromReceiver(&Receiver{Receiver: &config.Receiver{Name: "test"}})
+			route: func() *alerting.Route {
+				route, err := NewRouteFromReceiver(&Receiver{Receiver: &alerting.Receiver{Name: "test"}})
 				require.NoError(t, err)
 
 				return route
@@ -108,8 +107,8 @@ func TestRemoveRuleIDFromRoute(t *testing.T) {
 		},
 		{
 			name: "DeleteMatcher",
-			route: func() *config.Route {
-				route, err := NewRouteFromReceiver(&Receiver{Receiver: &config.Receiver{Name: "test"}})
+			route: func() *alerting.Route {
+				route, err := NewRouteFromReceiver(&Receiver{Receiver: &alerting.Receiver{Name: "test"}})
 				require.NoError(t, err)
 
 				return route
@@ -141,50 +140,50 @@ func TestRemoveRuleIDFromRoute(t *testing.T) {
 func TestMatcherContainsRuleID(t *testing.T) {
 	testCases := []struct {
 		name     string
-		matchers func() config.Matchers
+		matchers func() alerting.Matchers
 		ruleID   string
 		expected bool
 	}{
 		{
 			name: "SimpleTrue",
-			matchers: func() config.Matchers {
-				matcher, err := labels.NewMatcher(labels.MatchRegexp, RuleIDMatcherName, strings.Join([]string{"-1", "1"}, ruleIDMatcherValueSep))
+			matchers: func() alerting.Matchers {
+				matcher, err := alerting.NewMatcher(alerting.MatchRegexp, RuleIDMatcherName, strings.Join([]string{"-1", "1"}, ruleIDMatcherValueSep))
 				require.NoError(t, err)
 
-				return config.Matchers{matcher}
+				return alerting.Matchers{matcher}
 			},
 			ruleID:   "1",
 			expected: true,
 		},
 		{
 			name: "SimpleFalse",
-			matchers: func() config.Matchers {
-				matcher, err := labels.NewMatcher(labels.MatchRegexp, RuleIDMatcherName, strings.Join([]string{"-1", "1"}, ruleIDMatcherValueSep))
+			matchers: func() alerting.Matchers {
+				matcher, err := alerting.NewMatcher(alerting.MatchRegexp, RuleIDMatcherName, strings.Join([]string{"-1", "1"}, ruleIDMatcherValueSep))
 				require.NoError(t, err)
 
-				return config.Matchers{matcher}
+				return alerting.Matchers{matcher}
 			},
 			ruleID:   "2",
 			expected: false,
 		},
 		{
 			name: "SameCharactersFalse",
-			matchers: func() config.Matchers {
-				matcher, err := labels.NewMatcher(labels.MatchRegexp, RuleIDMatcherName, strings.Join([]string{"-1", "1", "11", "12", "13", "111", "100"}, ruleIDMatcherValueSep))
+			matchers: func() alerting.Matchers {
+				matcher, err := alerting.NewMatcher(alerting.MatchRegexp, RuleIDMatcherName, strings.Join([]string{"-1", "1", "11", "12", "13", "111", "100"}, ruleIDMatcherValueSep))
 				require.NoError(t, err)
 
-				return config.Matchers{matcher}
+				return alerting.Matchers{matcher}
 			},
 			ruleID:   "10",
 			expected: false,
 		},
 		{
 			name: "SameCharactersTrue",
-			matchers: func() config.Matchers {
-				matcher, err := labels.NewMatcher(labels.MatchRegexp, RuleIDMatcherName, strings.Join([]string{"-1", "1", "11", "12", "13", "111"}, ruleIDMatcherValueSep))
+			matchers: func() alerting.Matchers {
+				matcher, err := alerting.NewMatcher(alerting.MatchRegexp, RuleIDMatcherName, strings.Join([]string{"-1", "1", "11", "12", "13", "111"}, ruleIDMatcherValueSep))
 				require.NoError(t, err)
 
-				return config.Matchers{matcher}
+				return alerting.Matchers{matcher}
 			},
 			ruleID:   "11",
 			expected: true,

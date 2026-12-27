@@ -21,25 +21,21 @@ import (
 	"github.com/prometheus/common/model"
 	"github.com/prometheus/common/promslog"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alerting"
+	test "hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify/alertmanagernotifytest"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/notify/test"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
-func newTestTemplater(tmpl *template.Template) alertmanagertypes.Templater {
+func newTestTemplater(tmpl *alerting.Template) alertmanagertypes.Templater {
 	return alertmanagertemplate.New(tmpl, slog.New(slog.DiscardHandler))
 }
 
 func TestSlackRetry(t *testing.T) {
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.SlackConfig{
+		&alerting.SlackConfig{
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -60,8 +56,8 @@ func TestSlackRedactedURL(t *testing.T) {
 
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.SlackConfig{
-			APIURL:     &config.SecretURL{URL: u},
+		&alerting.SlackConfig{
+			APIURL:     &alerting.SecretURL{URL: u},
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
 		tmpl,
@@ -84,7 +80,7 @@ func TestGettingSlackURLFromFile(t *testing.T) {
 
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.SlackConfig{
+		&alerting.SlackConfig{
 			APIURLFile: f.Name(),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
@@ -108,7 +104,7 @@ func TestTrimmingSlackURLFromFile(t *testing.T) {
 
 	tmpl := test.CreateTmpl(t)
 	notifier, err := New(
-		&config.SlackConfig{
+		&alerting.SlackConfig{
 			APIURLFile: f.Name(),
 			HTTPConfig: &commoncfg.HTTPClientConfig{},
 		},
@@ -126,7 +122,7 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 		name           string
 		statusCode     int
 		responseBody   string
-		expectedReason notify.Reason
+		expectedReason alerting.Reason
 		expectedErr    string
 		expectedRetry  bool
 		noError        bool
@@ -134,28 +130,28 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 		{
 			name:           "with a 4xx status code",
 			statusCode:     http.StatusUnauthorized,
-			expectedReason: notify.ClientErrorReason,
+			expectedReason: alerting.ClientErrorReason,
 			expectedRetry:  false,
 			expectedErr:    "unexpected status code 401",
 		},
 		{
 			name:           "with a 5xx status code",
 			statusCode:     http.StatusInternalServerError,
-			expectedReason: notify.ServerErrorReason,
+			expectedReason: alerting.ServerErrorReason,
 			expectedRetry:  true,
 			expectedErr:    "unexpected status code 500",
 		},
 		{
 			name:           "with a 3xx status code",
 			statusCode:     http.StatusTemporaryRedirect,
-			expectedReason: notify.DefaultReason,
+			expectedReason: alerting.DefaultReason,
 			expectedRetry:  false,
 			expectedErr:    "unexpected status code 307",
 		},
 		{
 			name:           "with a 1xx status code",
 			statusCode:     http.StatusSwitchingProtocols,
-			expectedReason: notify.DefaultReason,
+			expectedReason: alerting.DefaultReason,
 			expectedRetry:  false,
 			expectedErr:    "unexpected status code 101",
 		},
@@ -163,7 +159,7 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 			name:           "2xx response with invalid JSON",
 			statusCode:     http.StatusOK,
 			responseBody:   `{"not valid json"}`,
-			expectedReason: notify.ClientErrorReason,
+			expectedReason: alerting.ClientErrorReason,
 			expectedRetry:  true,
 			expectedErr:    "could not unmarshal",
 		},
@@ -171,7 +167,7 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 			name:           "2xx response with a JSON error",
 			statusCode:     http.StatusOK,
 			responseBody:   `{"ok":false,"error":"error_message"}`,
-			expectedReason: notify.ClientErrorReason,
+			expectedReason: alerting.ClientErrorReason,
 			expectedRetry:  false,
 			expectedErr:    "error response from Slack: error_message",
 		},
@@ -179,7 +175,7 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 			name:           "2xx response with a plaintext error",
 			statusCode:     http.StatusOK,
 			responseBody:   "no_channel",
-			expectedReason: notify.ClientErrorReason,
+			expectedReason: alerting.ClientErrorReason,
 			expectedRetry:  false,
 			expectedErr:    "error response from Slack: no_channel",
 		},
@@ -201,10 +197,10 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 			apiurl, _ := url.Parse("https://slack.com/post.Message")
 			tmpl := test.CreateTmpl(t)
 			notifier, err := New(
-				&config.SlackConfig{
-					NotifierConfig: config.NotifierConfig{},
+				&alerting.SlackConfig{
+					NotifierConfig: alerting.NotifierConfig{},
 					HTTPConfig:     &commoncfg.HTTPClientConfig{},
-					APIURL:         &config.SecretURL{URL: apiurl},
+					APIURL:         &alerting.SecretURL{URL: apiurl},
 					Channel:        "channelname",
 				},
 				tmpl,
@@ -223,9 +219,9 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 				return resp.Result(), nil
 			}
 			ctx := context.Background()
-			ctx = notify.WithGroupKey(ctx, "1")
+			ctx = alerting.WithGroupKey(ctx, "1")
 
-			alert1 := &types.Alert{
+			alert1 := &alerting.Alert{
 				Alert: model.Alert{
 					StartsAt: time.Now(),
 					EndsAt:   time.Now().Add(time.Hour),
@@ -236,7 +232,7 @@ func TestNotifier_Notify_WithReason(t *testing.T) {
 			if tt.noError {
 				require.NoError(t, err)
 			} else {
-				var reasonError *notify.ErrorWithReason
+				var reasonError *alerting.ErrorWithReason
 				require.ErrorAs(t, err, &reasonError)
 				require.Equal(t, tt.expectedReason, reasonError.Reason)
 				require.Contains(t, err.Error(), tt.expectedErr)
@@ -261,10 +257,10 @@ func TestSlackTimeout(t *testing.T) {
 			u, _ := url.Parse("https://slack.com/post.Message")
 			tmpl := test.CreateTmpl(t)
 			notifier, err := New(
-				&config.SlackConfig{
-					NotifierConfig: config.NotifierConfig{},
+				&alerting.SlackConfig{
+					NotifierConfig: alerting.NotifierConfig{},
 					HTTPConfig:     &commoncfg.HTTPClientConfig{},
-					APIURL:         &config.SecretURL{URL: u},
+					APIURL:         &alerting.SecretURL{URL: u},
 					Channel:        "channelname",
 					Timeout:        tt.timeout,
 				},
@@ -287,9 +283,9 @@ func TestSlackTimeout(t *testing.T) {
 				}
 			}
 			ctx := context.Background()
-			ctx = notify.WithGroupKey(ctx, "1")
+			ctx = alerting.WithGroupKey(ctx, "1")
 
-			alert := &types.Alert{
+			alert := &alerting.Alert{
 				Alert: model.Alert{
 					StartsAt: time.Now(),
 					EndsAt:   time.Now().Add(time.Hour),
@@ -305,9 +301,9 @@ func TestSlackTimeout(t *testing.T) {
 // required by the notification processor.
 func setupTestContext() context.Context {
 	ctx := context.Background()
-	ctx = notify.WithGroupKey(ctx, "test-group")
-	ctx = notify.WithReceiverName(ctx, "slack")
-	ctx = notify.WithGroupLabels(ctx, model.LabelSet{
+	ctx = alerting.WithGroupKey(ctx, "test-group")
+	ctx = alerting.WithReceiverName(ctx, "slack")
+	ctx = alerting.WithGroupLabels(ctx, model.LabelSet{
 		"alertname": "TestAlert",
 		"severity":  "critical",
 	})
@@ -320,7 +316,7 @@ func TestPrepareContent(t *testing.T) {
 		tmpl := test.CreateTmpl(t)
 		templater := newTestTemplater(tmpl)
 		notifier := &Notifier{
-			conf: &config.SlackConfig{
+			conf: &alerting.SlackConfig{
 				Title:     `{{ .CommonLabels.alertname }} ({{ .Status | toUpper }})`,
 				Text:      `{{ range .Alerts }}Alert: {{ .Labels.alertname }} - severity {{ .Labels.severity }}{{ end }}`,
 				Color:     `{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}`,
@@ -332,7 +328,7 @@ func TestPrepareContent(t *testing.T) {
 		}
 
 		ctx := setupTestContext()
-		alerts := []*types.Alert{
+		alerts := []*alerting.Alert{
 			{Alert: model.Alert{
 				Labels:   model.LabelSet{ruletypes.LabelAlertName: "HighCPU", ruletypes.LabelSeverityName: "critical"},
 				StartsAt: time.Now(),
@@ -342,8 +338,8 @@ func TestPrepareContent(t *testing.T) {
 
 		// Build tmplText the same way Notify does
 		var err error
-		data := notify.GetTemplateData(ctx, tmpl, alerts, slog.New(slog.DiscardHandler))
-		tmplText := notify.TmplText(tmpl, data, &err)
+		data := alerting.GetTemplateData(ctx, tmpl, alerts, slog.New(slog.DiscardHandler))
+		tmplText := alerting.TmplText(tmpl, data, &err)
 
 		atts, attErr := notifier.prepareContent(ctx, alerts, tmplText)
 		require.NoError(t, attErr)
@@ -365,7 +361,7 @@ func TestPrepareContent(t *testing.T) {
 		tmpl := test.CreateTmpl(t)
 		templater := newTestTemplater(tmpl)
 		notifier := &Notifier{
-			conf: &config.SlackConfig{
+			conf: &alerting.SlackConfig{
 				Title:     "default title fallback",
 				Text:      "default text fallback",
 				TitleLink: "https://alertmanager.o11y.com",
@@ -394,7 +390,7 @@ func TestPrepareContent(t *testing.T) {
 		titleTemplate := "[$alert.status] $rule.name — $labels.service"
 
 		ctx := setupTestContext()
-		firingAlert := &types.Alert{
+		firingAlert := &alerting.Alert{
 			Alert: model.Alert{
 				Labels:   model.LabelSet{ruletypes.LabelAlertName: "HighCPU", ruletypes.LabelSeverityName: "critical", "service": "api-server", "instance": "i-0abc123", "region": "us-east-1", "http_method": "GET"},
 				StartsAt: time.Now(),
@@ -407,7 +403,7 @@ func TestPrepareContent(t *testing.T) {
 				},
 			},
 		}
-		resolvedAlert := &types.Alert{
+		resolvedAlert := &alerting.Alert{
 			Alert: model.Alert{
 				Labels:   model.LabelSet{ruletypes.LabelAlertName: "HighCPU", ruletypes.LabelSeverityName: "critical", "service": "api-server", "instance": "i-0abc123", "region": "us-east-1", "http_method": "GET"},
 				StartsAt: time.Now().Add(-2 * time.Hour),
@@ -421,7 +417,7 @@ func TestPrepareContent(t *testing.T) {
 			},
 		}
 
-		atts, err := notifier.prepareContent(ctx, []*types.Alert{firingAlert, resolvedAlert}, tmplText)
+		atts, err := notifier.prepareContent(ctx, []*alerting.Alert{firingAlert, resolvedAlert}, tmplText)
 		require.NoError(t, err)
 
 		// 1 title attachment + 2 body attachments (one per alert)
@@ -465,15 +461,15 @@ func TestPrepareContent(t *testing.T) {
 		templater := newTestTemplater(tmpl)
 		short := true
 		notifier := &Notifier{
-			conf: &config.SlackConfig{
+			conf: &alerting.SlackConfig{
 				Title: `{{ .CommonLabels.alertname }}`,
 				Text:  "alert text",
 				Color: "warning",
-				Fields: []*config.SlackField{
+				Fields: []*alerting.SlackField{
 					{Title: "Severity", Value: "critical", Short: &short},
 					{Title: "Service", Value: "api-server", Short: &short},
 				},
-				Actions: []*config.SlackAction{
+				Actions: []*alerting.SlackAction{
 					{Type: "button", Text: "View Alert", URL: "https://alertmanager.o11y.com"},
 				},
 				TitleLink: "https://alertmanager.o11y.com",
@@ -485,7 +481,7 @@ func TestPrepareContent(t *testing.T) {
 		tmplText := func(s string) string { return s }
 
 		ctx := setupTestContext()
-		alerts := []*types.Alert{
+		alerts := []*alerting.Alert{
 			{Alert: model.Alert{
 				Labels:   model.LabelSet{ruletypes.LabelAlertName: "TestAlert"},
 				StartsAt: time.Now(),
@@ -552,15 +548,15 @@ func TestSlackMessageField(t *testing.T) {
 
 	// 4. Configure Notifier with BOTH new and old fields
 	u, _ := url.Parse(server.URL)
-	conf := &config.SlackConfig{
-		APIURL:      &config.SecretURL{URL: u},
+	conf := &alerting.SlackConfig{
+		APIURL:      &alerting.SecretURL{URL: u},
 		MessageText: "My Top Level Message", // Your NEW field
 		Title:       "Old Attachment Title", // An OLD field
 		Channel:     "#test-channel",
 		HTTPConfig:  &commoncfg.HTTPClientConfig{},
 	}
 
-	tmpl, err := template.FromGlobs([]string{})
+	tmpl, err := alerting.FromGlobs([]string{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -573,7 +569,7 @@ func TestSlackMessageField(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	ctx = notify.WithGroupKey(ctx, "test-group-key")
+	ctx = alerting.WithGroupKey(ctx, "test-group-key")
 
 	if _, err := notifier.Notify(ctx); err != nil {
 		t.Fatal("Notify failed:", err)

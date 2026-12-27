@@ -6,30 +6,30 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/alertmanager/config"
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
 func TestCreateRuleIDMatcher(t *testing.T) {
 	testCases := []struct {
 		name              string
 		orgID             string
-		receivers         []config.Receiver
+		receivers         []alerting.Receiver
 		ruleIDToReceivers []map[string][]string
 		expectedRoutes    []map[string]any
 	}{
 		{
 			name:  "OneSlackReceiver",
 			orgID: "1",
-			receivers: []config.Receiver{
+			receivers: []alerting.Receiver{
 				{
 					Name: "slack-receiver",
-					SlackConfigs: []*config.SlackConfig{
+					SlackConfigs: []*alerting.SlackConfig{
 						{
 							Channel: "#alerts",
-							APIURL:  &config.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
+							APIURL:  &alerting.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
 						},
 					},
 				},
@@ -40,19 +40,19 @@ func TestCreateRuleIDMatcher(t *testing.T) {
 		{
 			name:  "SlackAndEmailReceivers",
 			orgID: "1",
-			receivers: []config.Receiver{
+			receivers: []alerting.Receiver{
 				{
 					Name: "slack-receiver",
-					SlackConfigs: []*config.SlackConfig{
+					SlackConfigs: []*alerting.SlackConfig{
 						{
 							Channel: "#alerts",
-							APIURL:  &config.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
+							APIURL:  &alerting.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
 						},
 					},
 				},
 				{
 					Name: "email-receiver",
-					EmailConfigs: []*config.EmailConfig{
+					EmailConfigs: []*alerting.EmailConfig{
 						{
 							To: "test@example.com",
 						},
@@ -65,13 +65,13 @@ func TestCreateRuleIDMatcher(t *testing.T) {
 		{
 			name:  "ReceiverDoesNotExist",
 			orgID: "1",
-			receivers: []config.Receiver{
+			receivers: []alerting.Receiver{
 				{
 					Name: "slack-receiver",
-					SlackConfigs: []*config.SlackConfig{
+					SlackConfigs: []*alerting.SlackConfig{
 						{
 							Channel: "#alerts",
-							APIURL:  &config.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
+							APIURL:  &alerting.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
 						},
 					},
 				},
@@ -82,13 +82,13 @@ func TestCreateRuleIDMatcher(t *testing.T) {
 		{
 			name:  "MultipleAlertsOnOneSlackReceiver",
 			orgID: "1",
-			receivers: []config.Receiver{
+			receivers: []alerting.Receiver{
 				{
 					Name: "slack-receiver",
-					SlackConfigs: []*config.SlackConfig{
+					SlackConfigs: []*alerting.SlackConfig{
 						{
 							Channel: "#alerts",
-							APIURL:  &config.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
+							APIURL:  &alerting.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
 						},
 					},
 				},
@@ -101,7 +101,7 @@ func TestCreateRuleIDMatcher(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg, err := NewDefaultConfig(
-				GlobalConfig{SMTPSmarthost: config.HostPort{Host: "localhost", Port: "25"}, SMTPFrom: "test@example.com"},
+				GlobalConfig{SMTPSmarthost: alerting.HostPort{Host: "localhost", Port: "25"}, SMTPFrom: "test@example.com"},
 				RouteConfig{GroupInterval: 1 * time.Minute, GroupWait: 1 * time.Minute, RepeatInterval: 1 * time.Minute},
 				tc.orgID,
 			)
@@ -134,7 +134,7 @@ func TestDeleteRuleIDMatcher(t *testing.T) {
 	testCases := []struct {
 		name              string
 		orgID             string
-		receivers         []config.Receiver
+		receivers         []alerting.Receiver
 		ruleIDToReceivers map[string][]string
 		ruleIDsToDelete   []string
 		expectedRoutes    []map[string]any
@@ -142,19 +142,19 @@ func TestDeleteRuleIDMatcher(t *testing.T) {
 		{
 			name:  "DeleteEmailAndSlackMatchers",
 			orgID: "1",
-			receivers: []config.Receiver{
+			receivers: []alerting.Receiver{
 				{
 					Name: "slack-receiver",
-					SlackConfigs: []*config.SlackConfig{
+					SlackConfigs: []*alerting.SlackConfig{
 						{
 							Channel: "#alerts",
-							APIURL:  &config.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
+							APIURL:  &alerting.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
 						},
 					},
 				},
 				{
 					Name: "email-receiver",
-					EmailConfigs: []*config.EmailConfig{
+					EmailConfigs: []*alerting.EmailConfig{
 						{
 							To: "test@example.com",
 						},
@@ -168,19 +168,19 @@ func TestDeleteRuleIDMatcher(t *testing.T) {
 		{
 			name:  "RuleIDDoesNotExist",
 			orgID: "1",
-			receivers: []config.Receiver{
+			receivers: []alerting.Receiver{
 				{
 					Name: "slack-receiver",
-					SlackConfigs: []*config.SlackConfig{
+					SlackConfigs: []*alerting.SlackConfig{
 						{
 							Channel: "#alerts",
-							APIURL:  &config.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
+							APIURL:  &alerting.SecretURL{URL: &url.URL{Scheme: "https", Host: "slack.com", Path: "/api/test"}},
 						},
 					},
 				},
 				{
 					Name: "email-receiver",
-					EmailConfigs: []*config.EmailConfig{
+					EmailConfigs: []*alerting.EmailConfig{
 						{
 							To: "test@example.com",
 						},
@@ -196,7 +196,7 @@ func TestDeleteRuleIDMatcher(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg, err := NewDefaultConfig(
-				GlobalConfig{SMTPSmarthost: config.HostPort{Host: "localhost", Port: "25"}, SMTPFrom: "test@example.com"},
+				GlobalConfig{SMTPSmarthost: alerting.HostPort{Host: "localhost", Port: "25"}, SMTPFrom: "test@example.com"},
 				RouteConfig{GroupInterval: 1 * time.Minute, GroupWait: 1 * time.Minute, RepeatInterval: 1 * time.Minute},
 				tc.orgID,
 			)
@@ -228,7 +228,7 @@ func TestDeleteRuleIDMatcher(t *testing.T) {
 }
 
 func TestSetRouteConfigWithNilRoute(t *testing.T) {
-	cfg := NewConfig(&config.Config{}, "1")
+	cfg := NewConfig(&alerting.Config{}, "1")
 	err := cfg.SetRouteConfig(RouteConfig{GroupByStr: []string{"alertname"}, GroupInterval: 1 * time.Minute, GroupWait: 1 * time.Minute, RepeatInterval: 1 * time.Minute})
 	require.NoError(t, err)
 
@@ -241,7 +241,7 @@ func TestSetRouteConfigWithNilRoute(t *testing.T) {
 }
 
 func TestSetRouteConfigWithNonNilRoute(t *testing.T) {
-	cfg := NewConfig(&config.Config{Route: &config.Route{Receiver: "test-receiver"}}, "1")
+	cfg := NewConfig(&alerting.Config{Route: &alerting.Route{Receiver: "test-receiver"}}, "1")
 	err := cfg.SetRouteConfig(RouteConfig{GroupByStr: []string{"testgroupby"}, GroupInterval: 5 * time.Minute, GroupWait: 5 * time.Minute, RepeatInterval: 5 * time.Minute})
 	require.NoError(t, err)
 
@@ -254,7 +254,7 @@ func TestSetRouteConfigWithNonNilRoute(t *testing.T) {
 }
 
 func TestSetRouteConfigIdempotentGroupBy(t *testing.T) {
-	cfg := NewConfig(&config.Config{}, "1")
+	cfg := NewConfig(&alerting.Config{}, "1")
 	require.NoError(t, cfg.SetRouteConfig(RouteConfig{
 		GroupByStr:     []string{"alertname"},
 		GroupInterval:  time.Minute,
@@ -355,7 +355,7 @@ func TestSetGlobalConfigPreservesSMTPRequireTLS(t *testing.T) {
 
 	for _, tt := range testCases {
 		t.Run(tt.name, func(t *testing.T) {
-			c := NewConfig(&config.Config{}, "1")
+			c := NewConfig(&alerting.Config{}, "1")
 			global := tt.globalConfig
 			err := c.SetGlobalConfig(global)
 			require.NoError(t, err)
@@ -370,17 +370,17 @@ func TestConfigPreservesGoogleChatConfigs(t *testing.T) {
 	require.NoError(t, err)
 
 	cfg, err := NewDefaultConfig(
-		GlobalConfig{SMTPSmarthost: config.HostPort{Host: "localhost", Port: "25"}, SMTPFrom: "test@example.com"},
+		GlobalConfig{SMTPSmarthost: alerting.HostPort{Host: "localhost", Port: "25"}, SMTPFrom: "test@example.com"},
 		RouteConfig{GroupInterval: time.Minute, GroupWait: time.Minute, RepeatInterval: time.Minute},
 		"1",
 	)
 	require.NoError(t, err)
 
 	receiver := &Receiver{
-		Receiver: &config.Receiver{Name: "googlechat-receiver"},
+		Receiver: &alerting.Receiver{Name: "googlechat-receiver"},
 		GoogleChatConfigs: []*GoogleChatReceiverConfig{
 			{
-				WebhookURL: &config.SecretURL{URL: webhookURL},
+				WebhookURL: &alerting.SecretURL{URL: webhookURL},
 				Title:      "Alert",
 				Text:       "Body",
 			},

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/prometheus/alertmanager/template"
+	"hanzo.ai/o11y/pkg/alerting"
 )
 
 // privateAnnotationPrefix marks annotations the rule manager attaches for
@@ -24,8 +24,8 @@ func IsPrivateAnnotation(key string) bool {
 // FilterPublicAnnotations returns a copy of kv with all private-prefixed
 // keys removed. Callers that expose annotations to templates or notification
 // payloads should pass them through this first.
-func FilterPublicAnnotations(kv template.KV) template.KV {
-	out := make(template.KV, len(kv))
+func FilterPublicAnnotations(kv alerting.KV) alerting.KV {
+	out := make(alerting.KV, len(kv))
 	for k, v := range kv {
 		if IsPrivateAnnotation(k) {
 			continue
@@ -76,8 +76,8 @@ type AlertData struct {
 	Rule        RuleInfo    `json:"rule"        mapstructure:"rule"`
 	Log         LinkInfo    `json:"log"         mapstructure:"log"`
 	Trace       LinkInfo    `json:"trace"       mapstructure:"trace"`
-	Labels      template.KV `json:"labels"      mapstructure:"labels"`
-	Annotations template.KV `json:"annotations" mapstructure:"annotations"`
+	Labels      alerting.KV `json:"labels"      mapstructure:"labels"`
+	Annotations alerting.KV `json:"annotations" mapstructure:"annotations"`
 }
 
 // AlertInfo holds the per-alert state and timing data.
@@ -123,11 +123,11 @@ type LinkInfo struct {
 type NotificationTemplateData struct {
 	Alert             NotificationAlert `json:"alert"             mapstructure:"alert"`
 	Rule              RuleInfo          `json:"rule"              mapstructure:"rule"`
-	Labels            template.KV       `json:"labels"            mapstructure:"labels"`
-	Annotations       template.KV       `json:"annotations"       mapstructure:"annotations"`
-	CommonLabels      template.KV       `json:"commonLabels"      mapstructure:"common_labels"`
-	CommonAnnotations template.KV       `json:"commonAnnotations" mapstructure:"common_annotations"`
-	GroupLabels       template.KV       `json:"groupLabels"       mapstructure:"group_labels"`
+	Labels            alerting.KV       `json:"labels"            mapstructure:"labels"`
+	Annotations       alerting.KV       `json:"annotations"       mapstructure:"annotations"`
+	CommonLabels      alerting.KV       `json:"commonLabels"      mapstructure:"common_labels"`
+	CommonAnnotations alerting.KV       `json:"commonAnnotations" mapstructure:"common_annotations"`
+	GroupLabels       alerting.KV       `json:"groupLabels"       mapstructure:"group_labels"`
 	ExternalURL       string            `json:"externalURL"       mapstructure:"external_url"`
 
 	// Per-alert data kept for body expansion; not exposed to the title template.

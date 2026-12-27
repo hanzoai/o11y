@@ -7,20 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/prometheus/alertmanager/types"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/prometheus/alertmanager/dispatch"
-	"github.com/prometheus/alertmanager/featurecontrol"
-	"github.com/prometheus/alertmanager/inhibit"
-	"github.com/prometheus/alertmanager/nflog"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/provider/mem"
-	"github.com/prometheus/alertmanager/silence"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/timeinterval"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/common/model"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
 
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagernotify"
@@ -53,19 +44,19 @@ type Server struct {
 	// store is the backing store for the alertmanager
 	stateStore alertmanagertypes.StateStore
 
-	// alertmanager primitives from upstream alertmanager
-	alerts              *mem.Alerts
-	nflog               *nflog.Log
+	// pure-Go alerting primitives
+	alerts              *alerting.MemAlerts
+	nflog               *alerting.NFLog
 	dispatcher          *Dispatcher
 	dispatcherMetrics   *DispatcherMetrics
-	inhibitor           *inhibit.Inhibitor
-	silencer            *silence.Silencer
-	silences            *silence.Silences
-	timeIntervals       map[string][]timeinterval.TimeInterval
+	inhibitor           *alerting.Inhibitor
+	silencer            *alerting.Silencer
+	silences            *alerting.Silences
+	timeIntervals       map[string][]alerting.TimeInterval
 	pipelineBuilder     *pipelineBuilder
 	muter               *MaintenanceMuter
-	marker              *types.MemMarker
-	tmpl                *template.Template
+	marker              *alerting.MemMarker
+	tmpl                *alerting.Template
 	templater           alertmanagertypes.Templater
 	wg                  sync.WaitGroup
 	stopc               chan struct{}
@@ -95,7 +86,7 @@ func New(
 	o11yRegisterer := prometheus.WrapRegistererWithPrefix("o11y_", registry)
 	o11yRegisterer = prometheus.WrapRegistererWith(prometheus.Labels{"org_id": server.orgID}, o11yRegisterer)
 	// initialize marker
-	server.marker = types.NewMarker(o11yRegisterer)
+	server.marker = alerting.NewMarker()
 
 	// get silences for initial state
 	state, err := server.stateStore.Get(ctx, server.orgID)
@@ -111,15 +102,14 @@ func New(
 		}
 	}
 	// Initialize silences
-	server.silences, err = silence.New(silence.Options{
+	server.silences, err = alerting.NewSilences(alerting.SilenceOptions{
 		SnapshotReader: strings.NewReader(silencesSnapshot),
 		Retention:      srvConfig.Silences.Retention,
-		Limits: silence.Limits{
+		Limits: alerting.SilenceLimits{
 			MaxSilences:         func() int { return srvConfig.Silences.Max },
 			MaxSilenceSizeBytes: func() int { return srvConfig.Silences.MaxSizeBytes },
 		},
-		Metrics: o11yRegisterer,
-		Logger:  server.logger,
+		Logger: server.logger,
 	})
 	if err != nil {
 		return nil, err
@@ -134,10 +124,9 @@ func New(
 	}
 
 	// Initialize notification log
-	server.nflog, err = nflog.New(nflog.Options{
+	server.nflog, err = alerting.NewNFLog(alerting.NFLogOptions{
 		SnapshotReader: strings.NewReader(nflogSnapshot),
 		Retention:      server.srvConfig.NFLog.Retention,
-		Metrics:        o11yRegisterer,
 		Logger:         server.logger,
 	})
 	if err != nil {
@@ -187,13 +176,13 @@ func New(
 		})
 	}()
 
-	server.alerts, err = mem.NewAlerts(ctx, server.marker, server.srvConfig.Alerts.GCInterval, 0, nil, server.logger, o11yRegisterer, nil)
+	server.alerts, err = alerting.NewMemAlerts(ctx, server.marker, server.srvConfig.Alerts.GCInterval, server.logger)
 	if err != nil {
 		return nil, err
 	}
 
 	server.muter = NewMaintenanceMuter(maintenanceStore, orgID, server.logger)
-	server.pipelineBuilder = newPipelineBuilder(o11yRegisterer, featurecontrol.NoopFlags{})
+	server.pipelineBuilder = newPipelineBuilder()
 	server.dispatcherMetrics = NewDispatcherMetrics(false, o11yRegisterer)
 
 	return server, nil
@@ -247,14 +236,14 @@ func (server *Server) SetConfig(ctx context.Context, alertmanagerConfig *alertma
 	server.templater = alertmanagertemplate.New(server.tmpl, server.logger)
 
 	// Build the routing tree and record which receivers are used.
-	routes := dispatch.NewRoute(config.Route, nil)
+	routes := alerting.NewDispatchRoute(config.Route, nil)
 	activeReceivers := make(map[string]struct{})
-	routes.Walk(func(r *dispatch.Route) {
+	routes.Walk(func(r *alerting.DispatchRoute) {
 		activeReceivers[r.RouteOpts.Receiver] = struct{}{}
 	})
 
 	// Build the map of receiver to integrations.
-	receivers := make(map[string][]notify.Integration, len(activeReceivers))
+	receivers := make(map[string][]alerting.Integration, len(activeReceivers))
 	var integrationsNum int
 	for _, rcv := range config.Receivers {
 		if _, found := activeReceivers[rcv.Name]; !found {
@@ -276,7 +265,7 @@ func (server *Server) SetConfig(ctx context.Context, alertmanagerConfig *alertma
 	}
 
 	// Build the map of time interval names to time interval definitions.
-	timeIntervals := make(map[string][]timeinterval.TimeInterval, len(config.MuteTimeIntervals)+len(config.TimeIntervals))
+	timeIntervals := make(map[string][]alerting.TimeInterval, len(config.MuteTimeIntervals)+len(config.TimeIntervals))
 	for _, ti := range config.MuteTimeIntervals {
 		timeIntervals[ti.Name] = ti.TimeIntervals
 	}
@@ -285,7 +274,7 @@ func (server *Server) SetConfig(ctx context.Context, alertmanagerConfig *alertma
 		timeIntervals[ti.Name] = ti.TimeIntervals
 	}
 
-	intervener := timeinterval.NewIntervener(timeIntervals)
+	intervener := alerting.NewIntervener(timeIntervals)
 
 	if server.inhibitor != nil {
 		server.inhibitor.Stop()
@@ -294,13 +283,12 @@ func (server *Server) SetConfig(ctx context.Context, alertmanagerConfig *alertma
 		server.dispatcher.Stop()
 	}
 
-	server.inhibitor = inhibit.NewInhibitor(server.alerts, config.InhibitRules, server.marker, server.logger)
+	server.inhibitor = alerting.NewInhibitor(server.alerts, config.InhibitRules, server.marker, server.logger)
 	server.timeIntervals = timeIntervals
-	server.silencer = silence.NewSilencer(server.silences, server.marker, server.logger)
+	server.silencer = alerting.NewSilencer(server.silences, server.marker, server.logger)
 
-	var pipelinePeer notify.Peer
-	var nfl notify.NotificationLog = server.nflog
-	var first notify.Stage
+	var nfl alerting.NotificationLog = server.nflog
+	var first alerting.Stage
 	if server.srvConfig.Gate != nil {
 		nfl = saving{NotificationLog: server.nflog, srv: server}
 		first = &sender{gate: server.srvConfig.Gate, srv: server}
@@ -314,13 +302,12 @@ func (server *Server) SetConfig(ctx context.Context, alertmanagerConfig *alertma
 		server.marker,
 		server.muter,
 		nfl,
-		pipelinePeer,
 		first,
 	)
 
 	timeoutFunc := func(d time.Duration) time.Duration {
-		if d < notify.MinTimeout {
-			d = notify.MinTimeout
+		if d < alerting.MinTimeout {
+			d = alerting.MinTimeout
 		}
 		return d
 	}
@@ -377,7 +364,7 @@ func (server *Server) TestAlert(ctx context.Context, receiversMap map[*alertmana
 
 	type alertGroup struct {
 		groupLabels model.LabelSet
-		alerts      []*types.Alert
+		alerts      []*alerting.Alert
 		receivers   map[string]struct{}
 	}
 
@@ -402,7 +389,7 @@ func (server *Server) TestAlert(ctx context.Context, receiversMap map[*alertmana
 			}
 			groupMap[fp] = &alertGroup{
 				groupLabels: labels,
-				alerts:      []*types.Alert{alert},
+				alerts:      []*alerting.Alert{alert},
 				receivers:   receiverSet,
 			}
 		}

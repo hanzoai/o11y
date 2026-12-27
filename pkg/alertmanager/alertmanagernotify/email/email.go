@@ -26,16 +26,12 @@ import (
 	htmltemplate "html/template"
 
 	commoncfg "github.com/prometheus/common/config"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/templating/markdownrenderer"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
 const (
@@ -50,8 +46,8 @@ const (
 
 // Email implements a Notifier for email notifications.
 type Email struct {
-	conf      *config.EmailConfig
-	tmpl      *template.Template
+	conf      *alerting.EmailConfig
+	tmpl      *alerting.Template
 	logger    *slog.Logger
 	hostname  string
 	templater alertmanagertypes.Templater
@@ -72,9 +68,9 @@ var errNoAuthUsernameConfigured = errors.NewInternalf(errors.CodeInternal, "no a
 
 // New returns a new Email notifier. When the email.o11y.html layout is
 // not defined in t, custom-body alerts fall back to plain <div>-wrapped HTML.
-func New(c *config.EmailConfig, t *template.Template, l *slog.Logger, templater alertmanagertypes.Templater) *Email {
+func New(c *alerting.EmailConfig, t *alerting.Template, l *slog.Logger, templater alertmanagertypes.Templater) *Email {
 	if _, ok := c.Headers["Subject"]; !ok {
-		c.Headers["Subject"] = config.DefaultEmailSubject
+		c.Headers["Subject"] = alerting.DefaultEmailSubject
 	}
 	if _, ok := c.Headers["To"]; !ok {
 		c.Headers["To"] = c.To
@@ -145,7 +141,7 @@ func (n *Email) auth(mechs string) (smtp.Auth, error) {
 }
 
 // Notify implements the Notifier interface.
-func (n *Email) Notify(ctx context.Context, as ...*types.Alert) (bool, error) {
+func (n *Email) Notify(ctx context.Context, as ...*alerting.Alert) (bool, error) {
 	var (
 		c       *smtp.Client
 		conn    net.Conn
@@ -238,8 +234,8 @@ func (n *Email) Notify(ctx context.Context, as ...*types.Alert) (bool, error) {
 
 	var (
 		tmplErr error
-		data    = notify.GetTemplateData(ctx, n.tmpl, as, n.logger)
-		tmpl    = notify.TmplText(n.tmpl, data, &tmplErr)
+		data    = alerting.GetTemplateData(ctx, n.tmpl, as, n.logger)
+		tmpl    = alerting.TmplText(n.tmpl, data, &tmplErr)
 	)
 	from := tmpl(n.conf.From)
 	if tmplErr != nil {
@@ -313,7 +309,7 @@ func (n *Email) Notify(ctx context.Context, as ...*types.Alert) (bool, error) {
 	}
 
 	if n.conf.Threading.Enabled {
-		key, err := notify.ExtractGroupKey(ctx)
+		key, err := alerting.ExtractGroupKey(ctx)
 		if err != nil {
 			return false, err
 		}
@@ -419,7 +415,7 @@ func (n *Email) Notify(ctx context.Context, as ...*types.Alert) (bool, error) {
 // prepareContent returns a subject override (empty when the default config
 // Subject should be used) and the HTML body for the email. Callers must treat
 // the subject as local state and never write it back to n.conf.Headers.
-func (n *Email) prepareContent(ctx context.Context, alerts []*types.Alert) (string, string, error) {
+func (n *Email) prepareContent(ctx context.Context, alerts []*alerting.Alert) (string, string, error) {
 	customTitle, customBody := alertmanagertemplate.ExtractTemplatesFromAnnotations(alerts)
 	result, err := n.templater.Expand(ctx, alertmanagertypes.ExpandRequest{
 		TitleTemplate:        customTitle,
@@ -484,7 +480,7 @@ func (n *Email) renderLayout(result *alertmanagertypes.ExpandResult) (string, er
 // bodies is positionally aligned with alerts (see alertmanagertemplate.Prepare);
 // empty bodies are skipped so we never attach a button to an alert that produced
 // no visible content.
-func appendRelatedLinkButtons(alerts []*types.Alert, bodies []string) {
+func appendRelatedLinkButtons(alerts []*alerting.Alert, bodies []string) {
 	for i := range bodies {
 		if i >= len(alerts) || bodies[i] == "" {
 			continue

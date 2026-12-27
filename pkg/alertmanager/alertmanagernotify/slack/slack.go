@@ -15,16 +15,12 @@ import (
 	"strings"
 
 	commoncfg "github.com/prometheus/common/config"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/alertmanager/alertmanagertemplate"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/templating/markdownrenderer"
 	"hanzo.ai/o11y/pkg/types/alertmanagertypes"
 	"hanzo.ai/o11y/pkg/types/ruletypes"
-
-	"github.com/prometheus/alertmanager/config"
-	"github.com/prometheus/alertmanager/notify"
-	"github.com/prometheus/alertmanager/template"
-	"github.com/prometheus/alertmanager/types"
 )
 
 const (
@@ -38,19 +34,19 @@ const maxTitleLenRunes = 1024
 
 // Notifier implements a Notifier for Slack notifications.
 type Notifier struct {
-	conf      *config.SlackConfig
-	tmpl      *template.Template
+	conf      *alerting.SlackConfig
+	tmpl      *alerting.Template
 	logger    *slog.Logger
 	client    *http.Client
-	retrier   *notify.Retrier
+	retrier   *alerting.Retrier
 	templater alertmanagertypes.Templater
 
 	postJSONFunc func(ctx context.Context, client *http.Client, url string, body io.Reader) (*http.Response, error)
 }
 
 // New returns a new Slack notification handler.
-func New(c *config.SlackConfig, t *template.Template, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
-	client, err := notify.NewClientWithTracing(*c.HTTPConfig, Integration, httpOpts...)
+func New(c *alerting.SlackConfig, t *alerting.Template, l *slog.Logger, templater alertmanagertypes.Templater, httpOpts ...commoncfg.HTTPClientOption) (*Notifier, error) {
+	client, err := alerting.NewClient(*c.HTTPConfig, Integration, httpOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -60,9 +56,9 @@ func New(c *config.SlackConfig, t *template.Template, l *slog.Logger, templater 
 		tmpl:         t,
 		logger:       l,
 		client:       client,
-		retrier:      &notify.Retrier{},
+		retrier:      &alerting.Retrier{},
 		templater:    templater,
-		postJSONFunc: notify.PostJSON,
+		postJSONFunc: alerting.PostJSON,
 	}, nil
 }
 
@@ -85,8 +81,8 @@ type attachment struct {
 	Text       string               `json:"text"`
 	Fallback   string               `json:"fallback"`
 	CallbackID string               `json:"callback_id"`
-	Fields     []config.SlackField  `json:"fields,omitempty"`
-	Actions    []config.SlackAction `json:"actions,omitempty"`
+	Fields     []alerting.SlackField  `json:"fields,omitempty"`
+	Actions    []alerting.SlackAction `json:"actions,omitempty"`
 	ImageURL   string               `json:"image_url,omitempty"`
 	ThumbURL   string               `json:"thumb_url,omitempty"`
 	Footer     string               `json:"footer,omitempty"`
@@ -96,9 +92,9 @@ type attachment struct {
 }
 
 // Notify implements the Notifier interface.
-func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error) {
+func (n *Notifier) Notify(ctx context.Context, as ...*alerting.Alert) (bool, error) {
 
-	key, err := notify.ExtractGroupKey(ctx)
+	key, err := alerting.ExtractGroupKey(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -106,8 +102,8 @@ func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error)
 	logger.DebugContext(ctx, "extracted group key")
 
 	var (
-		data     = notify.GetTemplateData(ctx, n.tmpl, as, logger)
-		tmplText = notify.TmplText(n.tmpl, data, &err)
+		data     = alerting.GetTemplateData(ctx, n.tmpl, as, logger)
+		tmplText = alerting.TmplText(n.tmpl, data, &err)
 	)
 
 	attachments, err := n.prepareContent(ctx, as, tmplText)
@@ -160,16 +156,16 @@ func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error)
 		if ctx.Err() != nil {
 			err = errors.NewInternalf(errors.CodeInternal, "failed to post JSON to slack: %v", context.Cause(ctx))
 		}
-		return true, notify.RedactURL(err)
+		return true, alerting.RedactURL(err)
 	}
-	defer notify.Drain(resp)
+	defer alerting.Drain(resp)
 
 	// Use a retrier to generate an error message for non-200 responses and
 	// classify them as retriable or not.
 	retry, err := n.retrier.Check(resp.StatusCode, resp.Body)
 	if err != nil {
 		err = errors.NewInternalf(errors.CodeInternal, "channel %q: %v", req.Channel, err)
-		return retry, notify.NewErrorWithReason(notify.GetFailureReasonFromStatusCode(resp.StatusCode), err)
+		return retry, alerting.NewErrorWithReason(alerting.GetFailureReasonFromStatusCode(resp.StatusCode), err)
 	}
 
 	// Slack web API might return errors with a 200 response code.
@@ -177,7 +173,7 @@ func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error)
 	retry, err = checkResponseError(resp)
 	if err != nil {
 		err = errors.NewInternalf(errors.CodeInternal, "channel %q: %v", req.Channel, err)
-		return retry, notify.NewErrorWithReason(notify.ClientErrorReason, err)
+		return retry, alerting.NewErrorWithReason(alerting.ClientErrorReason, err)
 	}
 
 	return retry, nil
@@ -187,7 +183,7 @@ func (n *Notifier) Notify(ctx context.Context, as ...*types.Alert) (bool, error)
 // ready to send. When alerts carry a custom body template, one title-only
 // attachment plus one body attachment per alert is returned so that each alert
 // can get its own firing/resolved color and per-alert action buttons.
-func (n *Notifier) prepareContent(ctx context.Context, alerts []*types.Alert, tmplText func(string) string) ([]attachment, error) {
+func (n *Notifier) prepareContent(ctx context.Context, alerts []*alerting.Alert, tmplText func(string) string) ([]attachment, error) {
 	customTitle, customBody := alertmanagertemplate.ExtractTemplatesFromAnnotations(alerts)
 	result, err := n.templater.Expand(ctx, alertmanagertypes.ExpandRequest{
 		TitleTemplate:        customTitle,
@@ -199,7 +195,7 @@ func (n *Notifier) prepareContent(ctx context.Context, alerts []*types.Alert, tm
 		return nil, err
 	}
 
-	title, truncated := notify.TruncateInRunes(result.Title, maxTitleLenRunes)
+	title, truncated := alerting.TruncateInRunes(result.Title, maxTitleLenRunes)
 	if truncated {
 		n.logger.WarnContext(ctx, "Truncated title", slog.Int("max_runes", maxTitleLenRunes))
 	}
@@ -267,13 +263,13 @@ func (n *Notifier) prepareContent(ctx context.Context, alerts []*types.Alert, tm
 
 // buildRelatedLinkActions returns the "View Related Logs/Traces" action
 // buttons for an alert, or nil when no related-link annotations are present.
-func buildRelatedLinkActions(alert *types.Alert) []config.SlackAction {
-	var actions []config.SlackAction
+func buildRelatedLinkActions(alert *alerting.Alert) []alerting.SlackAction {
+	var actions []alerting.SlackAction
 	if link := alert.Annotations[ruletypes.AnnotationRelatedLogs]; link != "" {
-		actions = append(actions, config.SlackAction{Type: "button", Text: "View Related Logs", URL: string(link)})
+		actions = append(actions, alerting.SlackAction{Type: "button", Text: "View Related Logs", URL: string(link)})
 	}
 	if link := alert.Annotations[ruletypes.AnnotationRelatedTraces]; link != "" {
-		actions = append(actions, config.SlackAction{Type: "button", Text: "View Related Traces", URL: string(link)})
+		actions = append(actions, alerting.SlackAction{Type: "button", Text: "View Related Traces", URL: string(link)})
 	}
 	return actions
 }
@@ -282,7 +278,7 @@ func buildRelatedLinkActions(alert *types.Alert) []config.SlackAction {
 func (n *Notifier) addFieldsAndActions(att *attachment, tmplText func(string) string) {
 	numFields := len(n.conf.Fields)
 	if numFields > 0 {
-		fields := make([]config.SlackField, numFields)
+		fields := make([]alerting.SlackField, numFields)
 		for index, field := range n.conf.Fields {
 			var short bool
 			if field.Short != nil {
@@ -290,7 +286,7 @@ func (n *Notifier) addFieldsAndActions(att *attachment, tmplText func(string) st
 			} else {
 				short = n.conf.ShortFields
 			}
-			fields[index] = config.SlackField{
+			fields[index] = alerting.SlackField{
 				Title: tmplText(field.Title),
 				Value: tmplText(field.Value),
 				Short: &short,
@@ -301,9 +297,9 @@ func (n *Notifier) addFieldsAndActions(att *attachment, tmplText func(string) st
 
 	numActions := len(n.conf.Actions)
 	if numActions > 0 {
-		actions := make([]config.SlackAction, numActions)
+		actions := make([]alerting.SlackAction, numActions)
 		for index, action := range n.conf.Actions {
-			slackAction := config.SlackAction{
+			slackAction := alerting.SlackAction{
 				Type:  tmplText(action.Type),
 				Text:  tmplText(action.Text),
 				URL:   tmplText(action.URL),
@@ -313,7 +309,7 @@ func (n *Notifier) addFieldsAndActions(att *attachment, tmplText func(string) st
 			}
 
 			if action.ConfirmField != nil {
-				slackAction.ConfirmField = &config.SlackConfirmationField{
+				slackAction.ConfirmField = &alerting.SlackConfirmationField{
 					Title:       tmplText(action.ConfirmField.Title),
 					Text:        tmplText(action.ConfirmField.Text),
 					OkText:      tmplText(action.ConfirmField.OkText),

@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"dario.cat/mergo"
-	"github.com/prometheus/alertmanager/config"
 	commoncfg "github.com/prometheus/common/config"
 	"github.com/prometheus/common/model"
 	"github.com/uptrace/bun"
+	"hanzo.ai/o11y/pkg/alerting"
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/valuer"
@@ -32,7 +32,7 @@ var (
 
 type (
 	// GlobalConfig is the type for the global configuration.
-	GlobalConfig = config.GlobalConfig
+	GlobalConfig = alerting.GlobalConfig
 )
 
 type RouteConfig struct {
@@ -54,8 +54,8 @@ type StoreableConfig struct {
 
 // Config is the type for the entire alertmanager configuration.
 type Config struct {
-	// alertmanagerConfig is the actual alertmanager configuration referenced from the upstream
-	alertmanagerConfig *config.Config
+	// alertmanagerConfig is the underlying alerting configuration
+	alertmanagerConfig *alerting.Config
 
 	// storeableConfig is the representation of the config in the store
 	storeableConfig *StoreableConfig
@@ -86,11 +86,11 @@ func customConfigsOf(receiver *Receiver) customReceiverConfigs {
 // embed's so receivers emit as the extended *Receiver (encoding/json:
 // shallower-field-wins on duplicate JSON names).
 type storedConfig struct {
-	*config.Config
+	*alerting.Config
 	Receivers []*Receiver `json:"receivers"`
 }
 
-func NewConfig(c *config.Config, orgID string) *Config {
+func NewConfig(c *alerting.Config, orgID string) *Config {
 	customConfigs := make(map[string]customReceiverConfigs)
 	raw := string(newRawFromConfig(c, customConfigs))
 	return &Config{
@@ -127,7 +127,7 @@ func NewConfigFromStoreableConfig(sc *StoreableConfig) (*Config, error) {
 func NewDefaultConfig(globalConfig GlobalConfig, routeConfig RouteConfig, orgID string) (*Config, error) {
 	// Mergo treats an explicit false as zero-value and overwrites it to true, so we save it in smtpRequireTLS and restore the user-specified value.
 	smtpRequireTLS := globalConfig.SMTPRequireTLS
-	err := mergo.Merge(&globalConfig, config.DefaultGlobalConfig())
+	err := mergo.Merge(&globalConfig, alerting.DefaultGlobalConfig())
 	if err != nil {
 		return nil, err
 	}
@@ -138,21 +138,21 @@ func NewDefaultConfig(globalConfig GlobalConfig, routeConfig RouteConfig, orgID 
 		return nil, err
 	}
 
-	return NewConfig(&config.Config{
+	return NewConfig(&alerting.Config{
 		Global:    &globalConfig,
 		Route:     route,
-		Receivers: []config.Receiver{{Name: DefaultReceiverName}},
+		Receivers: []alerting.Receiver{{Name: DefaultReceiverName}},
 	}, orgID), nil
 }
 
-func newConfigFromString(s string) (*config.Config, map[string]customReceiverConfigs, error) {
-	stored := storedConfig{Config: new(config.Config)}
+func newConfigFromString(s string) (*alerting.Config, map[string]customReceiverConfigs, error) {
+	stored := storedConfig{Config: new(alerting.Config)}
 	if err := json.Unmarshal([]byte(s), &stored); err != nil {
 		return nil, nil, err
 	}
 
 	amConfig := stored.Config
-	amConfig.Receivers = make([]config.Receiver, len(stored.Receivers))
+	amConfig.Receivers = make([]alerting.Receiver, len(stored.Receivers))
 	customConfigs := make(map[string]customReceiverConfigs)
 
 	// Re-run NewReceiver per receiver so defaults apply (mirrors create path).
@@ -174,7 +174,7 @@ func newConfigFromString(s string) (*config.Config, map[string]customReceiverCon
 	return amConfig, customConfigs, nil
 }
 
-func newRawFromConfig(c *config.Config, customConfigs map[string]customReceiverConfigs) []byte {
+func newRawFromConfig(c *alerting.Config, customConfigs map[string]customReceiverConfigs) []byte {
 	receivers := make([]*Receiver, len(c.Receivers))
 	for i := range c.Receivers {
 		base := c.Receivers[i]
@@ -227,7 +227,7 @@ func (c *Config) CopyWithReset() (*Config, error) {
 func (c *Config) SetGlobalConfig(globalConfig GlobalConfig) error {
 	// Mergo treats an explicit false as zero-value and overwrites it to true, so we save it in smtpRequireTLS and restore the user-specified value.
 	smtpRequireTLS := globalConfig.SMTPRequireTLS
-	err := mergo.Merge(&globalConfig, config.DefaultGlobalConfig())
+	err := mergo.Merge(&globalConfig, alerting.DefaultGlobalConfig())
 	if err != nil {
 		return err
 	}
@@ -251,7 +251,7 @@ func (c *Config) SetRouteConfig(routeConfig RouteConfig) error {
 	return nil
 }
 
-func (c *Config) AddInhibitRules(rules []config.InhibitRule) error {
+func (c *Config) AddInhibitRules(rules []alerting.InhibitRule) error {
 	if c.alertmanagerConfig == nil {
 		return errors.New(errors.TypeInvalidInput, ErrCodeAlertmanagerConfigInvalid, "config is nil")
 	}
@@ -263,7 +263,7 @@ func (c *Config) AddInhibitRules(rules []config.InhibitRule) error {
 	return nil
 }
 
-func (c *Config) AlertmanagerConfig() *config.Config {
+func (c *Config) AlertmanagerConfig() *alerting.Config {
 	return c.alertmanagerConfig
 }
 
@@ -405,7 +405,7 @@ func (c *Config) DeleteRuleIDInhibitor(ruleID string) error {
 		return nil // already nil
 	}
 
-	var filteredRules []config.InhibitRule
+	var filteredRules []alerting.InhibitRule
 	for _, inhibitor := range c.alertmanagerConfig.InhibitRules {
 		sourceContainsRuleID := matcherContainsRuleID(inhibitor.SourceMatchers, ruleID)
 		targetContainsRuleID := matcherContainsRuleID(inhibitor.TargetMatchers, ruleID)
@@ -511,7 +511,7 @@ type ConfigStore interface {
 // in the database, so we need to set this to true.
 func init() {
 	commoncfg.MarshalSecretValue = true
-	config.MarshalSecretValue = true
+	alerting.MarshalSecretValue = true
 }
 
 // NotificationConfig holds configuration for alert notifications timing.
