@@ -170,16 +170,11 @@ func (service *Service) Stop(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
+// newServer brings the stored config up to date and then starts the server. The
+// server comes last: it registers metrics and runs goroutines, so nothing may
+// fail once it exists.
 func (service *Service) newServer(ctx context.Context, orgID string) (*alertmanagerserver.Server, error) {
 	config, storedHash, err := service.getConfig(ctx, orgID)
-	if err != nil {
-		return nil, err
-	}
-
-	server, err := alertmanagerserver.New(
-		ctx, service.settings.Logger(), service.settings.PrometheusRegisterer(), service.config, orgID,
-		service.stateStore, service.notificationManager, service.maintenanceStore,
-	)
 	if err != nil {
 		return nil, err
 	}
@@ -195,15 +190,14 @@ func (service *Service) newServer(ctx context.Context, orgID string) (*alertmana
 	// so that other code paths reading directly from the store see the up-to-date config.
 	if storedHash == config.StoreableConfig().Hash {
 		service.settings.Logger().DebugContext(ctx, "skipping config store update for org", slog.String("org_id", orgID), slog.String("hash", config.StoreableConfig().Hash))
-		return server, nil
-	}
-
-	err = service.configStore.Set(ctx, config)
-	if err != nil {
+	} else if err := service.configStore.Set(ctx, config); err != nil {
 		return nil, err
 	}
 
-	return server, nil
+	return alertmanagerserver.New(
+		ctx, service.settings.Logger(), service.settings.PrometheusRegisterer(), service.config, orgID,
+		service.stateStore, service.notificationManager, service.maintenanceStore,
+	)
 }
 
 // getConfig returns the config for the given orgID with overlays applied, along

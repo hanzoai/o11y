@@ -133,6 +133,13 @@ func New(
 		return nil, err
 	}
 
+	// The last step that can fail comes before the maintenance goroutines and the
+	// metrics, so a failed start leaves neither.
+	server.alerts, err = alerting.NewMemAlerts(ctx, server.marker, server.srvConfig.Alerts.GCInterval, server.logger)
+	if err != nil {
+		return nil, err
+	}
+
 	// Start maintenance for silences
 	server.wg.Add(1)
 	go func() {
@@ -175,11 +182,6 @@ func New(
 			return server.storeNFLog(ctx)
 		})
 	}()
-
-	server.alerts, err = alerting.NewMemAlerts(ctx, server.marker, server.srvConfig.Alerts.GCInterval, server.logger)
-	if err != nil {
-		return nil, err
-	}
 
 	server.muter = NewMaintenanceMuter(maintenanceStore, orgID, server.logger)
 	server.pipelineBuilder = newPipelineBuilder()
