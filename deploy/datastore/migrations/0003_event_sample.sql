@@ -8,7 +8,7 @@
 -- already sitting empty beside their populated tenant-less twins. That is `_v2` sprawl
 -- without the suffix: two shapes of one table, one of them dead. So those three acquire
 -- a tenant with ZERO rows rewritten — the empty org-first table takes the canonical
--- name, and the populated tenant-less one goes to `attic` to read out its own retention.
+-- name, and the populated tenant-less one goes to `attic`.
 --
 -- The whole migration, in one table. Every name on the left goes to `attic`; every name
 -- on the right ends up canonical and org-first:
@@ -65,7 +65,7 @@
 --
 -- NOT DONE HERE, DELIBERATELY: no `$unattributed` backfill. A sentinel tenant in the
 -- live vocabulary is a tenant every isolation test then has to know about forever, in
--- exchange for history that expires on its own in a month.
+-- exchange for history that stays readable in `attic`.
 --
 -- ORDERING. This migration, the `telemetrymetrics` READ change and the collector's
 -- WRITE change are ONE window. After the RENAME there is no `event.metric` and no
@@ -189,20 +189,12 @@ RENAME TABLE
     event.series_1w         TO attic.series_1w;
 
 -- =====================================================================
--- 3) RETENTION — restore the thirty days the promotion would have dropped.
+-- 3) RETENTION — the buffers that take these names expire; the canonical tables do not.
 -- =====================================================================
---
--- `metric` and `series` keep 30 days (`toIntervalSecond(2592000)`); the buffers that
--- take their names keep ONE (`toIntervalDay(1)`), because a buffer is a buffer. Promoted
--- unchanged, the plane's retention silently falls 30x and the loss is invisible until a
--- month-old dashboard comes back empty. Both tables are empty at this instant, so
--- MODIFY TTL is metadata and nothing is rewritten.
---
--- `metric_attribute` already carries `toIntervalDay(30)`, matching the `descriptor` it
--- replaces, so it is left alone — step 6 asserts that rather than trusting it.
 
-ALTER TABLE event.sample MODIFY TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY;
-ALTER TABLE event.series MODIFY TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY;
+ALTER TABLE event.sample REMOVE TTL;
+ALTER TABLE event.series REMOVE TTL;
+ALTER TABLE event.series_attribute REMOVE TTL;
 
 -- =====================================================================
 -- 4) THE ROLLUP TABLES — same grains, org first.
@@ -228,8 +220,7 @@ CREATE TABLE event.sample_5m
 ENGINE = AggregatingMergeTree
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, env, temporality, metric_name, fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 CREATE TABLE event.sample_30m
 (
@@ -248,8 +239,7 @@ CREATE TABLE event.sample_30m
 ENGINE = AggregatingMergeTree
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, env, temporality, metric_name, fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 CREATE TABLE event.series_6h
 (
@@ -272,8 +262,7 @@ CREATE TABLE event.series_6h
 ENGINE = ReplacingMergeTree
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, env, temporality, metric_name, fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 CREATE TABLE event.series_1d
 (
@@ -296,8 +285,7 @@ CREATE TABLE event.series_1d
 ENGINE = ReplacingMergeTree
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, env, temporality, metric_name, fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 CREATE TABLE event.series_1w
 (
@@ -320,8 +308,7 @@ CREATE TABLE event.series_1w
 ENGINE = ReplacingMergeTree
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, env, temporality, metric_name, fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- =====================================================================
 -- 5) THE ROLLUP FEEDS — rebuilt on the new names, carrying the tenant.
@@ -411,15 +398,14 @@ SELECT throwIf(
                      'sample_5m', 'sample_30m', 'series_6h', 'series_1d', 'series_1w')) > 0,
     'A canonical table in the metric plane is not org-first. Two tenants sharing a fingerprint will collapse into one row.');
 
--- Every one of them keeps thirty days. This is the assertion the column-diff gate could
--- not make, and the reason the promotion silently cost 29 of them.
+-- None of them expires. This is the assertion the column-diff gate could not make.
 
 SELECT throwIf(
-    (SELECT countIf(position(create_table_query, 'toIntervalDay(30)') = 0) FROM system.tables
+    (SELECT countIf(position(engine_full, ' TTL ') > 0) FROM system.tables
       WHERE database = 'event'
         AND name IN ('sample', 'series', 'series_attribute',
                      'sample_5m', 'sample_30m', 'series_6h', 'series_1d', 'series_1w')) > 0,
-    'RETENTION IS NOT 30 DAYS somewhere in the metric plane. Read create_table_query for the eight canonical names.');
+    'A canonical table in the metric plane still expires. Read engine_full for the eight canonical names.');
 
 -- The chain is WIRED: each source carries the view that reads it. This is the assertion
 -- that would have caught the orphaned `fill_metric_5m` and the re-attached
@@ -439,9 +425,7 @@ SELECT throwIf(
 --     SELECT count() FROM event.series WHERE org = '';
 
 -- =====================================================================
--- 7) attic RETIRES ITSELF
+-- 7) attic IS KEPT
 -- =====================================================================
--- Every table moved to `attic` carries its own TTL (30 days across the metric plane), so
--- the history stays readable and then leaves without anyone deciding to delete it.
--- `DROP DATABASE attic` once `SELECT sum(total_rows) FROM system.tables WHERE
--- database='attic'` reaches zero — an empty database is a name and nothing else.
+-- The tables moved to `attic` stay readable: datastoretelemetrystore.Keep removes their TTL
+-- at startup, as it does every other table's.

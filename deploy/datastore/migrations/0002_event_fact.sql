@@ -12,16 +12,13 @@
 -- to org X in the last hour" as an ordinary query, and a new product is a `signal`
 -- VALUE, which costs no name at all.
 --
--- WHY `signal` IS IN THE PARTITION KEY. It buys four separate things:
---   1. Per-signal TTL at whole-part-drop cost. A part is single-signal, so the TTL's
---      WHERE is constant across it and `ttl_only_drop_parts` still drops whole parts.
---      Four different retentions survive intact in one table, with no mutations.
---   2. Pruning equal to separate tables: `WHERE signal='log'` reads a quarter of them.
---   3. The cross-signal query stays cheap, because time still leads within a partition.
---   4. Idempotency isolation: Replacing collapses only WITHIN a partition, so an `id`
+-- WHY `signal` IS IN THE PARTITION KEY. It buys three separate things:
+--   1. Pruning equal to separate tables: `WHERE signal='log'` reads a quarter of them.
+--   2. The cross-signal query stays cheap, because time still leads within a partition.
+--   3. Idempotency isolation: Replacing collapses only WITHIN a partition, so an `id`
 --      collision between an `act` and a `log` cannot silently delete a row.
 --
--- WHY THE TIME GRAIN IS A MONTH AND NOT A DAY. Point 4 cuts both ways: Replacing
+-- WHY THE TIME GRAIN IS A MONTH AND NOT A DAY. Point 3 cuts both ways: Replacing
 -- collapses only within a partition, so THE PARTITION GRAIN IS THE REDELIVERY WINDOW.
 -- The four tables this replaces all partition by month. A redelivered fact is a second
 -- INSERT and takes a fresh `ingested_at`, so a delivery at 23:59:59.900 and its retry
@@ -29,14 +26,10 @@
 -- they are two rows in two partitions and `OPTIMIZE ... FINAL` cannot merge across a
 -- partition boundary. The duplicate is permanent. A daily grain would narrow the
 -- redelivery window 30x against the tables this replaces, which is a regression the new
--- table has no reason to carry, and it buys nothing the month does not already give:
--- `ttl_only_drop_parts` drops PARTS, not partitions, and parts cluster by ingest time —
--- which is exactly how the 30-day TTL on the live `event.log` already expires.
+-- table has no reason to carry.
 --
 -- WHY IT PARTITIONS ON THE INGEST CLOCK. `time` is the caller's and may be backdated;
--- retention is measured from `ingested_at`, which is a column DEFAULT nothing on the
--- wire can reach. Partitioning on the event clock would land a backdated fact in an
--- already-expired partition.
+-- `ingested_at` is a column DEFAULT nothing on the wire can reach.
 --
 -- `id` IS LAST IN ORDER BY AND MUST NEVER BE REMOVED. It is the entirety of redelivery
 -- idempotency: the sink commits before it acks, so a redelivered fact must collapse
@@ -79,9 +72,8 @@
 -- refused if it holds as much as a tenth of the population it would hold were it alive.
 -- A constant would rot; a ratio against the source cannot.
 --
--- `attic` is where a superseded object waits out its own TTL. It is a DATABASE, not a
--- suffix: nothing in this namespace is ever named `_old`, `_v2` or `_new`. Both tables
--- carry a 30-day TTL, so they read out and leave without anyone deciding to delete them.
+-- `attic` is where a superseded object is kept. It is a DATABASE, not a
+-- suffix: nothing in this namespace is ever named `_old`, `_v2` or `_new`.
 --
 -- DEAD BY POPULATION IS NOT UNREAD BY CODE, AND THIS STEP SHIPS WITH THE READERS.
 -- The gate below asks how many rows a table holds. That is the wrong question to ask
@@ -155,7 +147,7 @@ CREATE TABLE IF NOT EXISTS event.fact
     -- never an integer, never translated through a lookup table.
     `org`          LowCardinality(String),
     -- signal is the closed discriminator: act | clip | error | log | span | economic
-    -- (economic from 0004, which gives it its retention). The endpoint derives what it
+    -- (economic too). The endpoint derives what it
     -- accepts from the set of writers, so this vocabulary and the storage cannot
     -- disagree.
     `signal`       LowCardinality(String),
@@ -313,15 +305,9 @@ ENGINE = ReplacingMergeTree(ingested_at)
 PARTITION BY (signal, toYYYYMM(ingested_at))
 PRIMARY KEY (org, time)
 ORDER BY (org, time, id)
--- The four retentions the plane already had, preserved; 0004 adds the economic signal's.
--- The signal set is CLOSED and enforced at the endpoint (a fact whose signal has no writer
--- is refused, not accepted and discarded), so every partition this table can hold is
--- covered by a clause — and a new signal ships with its clause, or nothing bounds it.
-TTL toDateTime(ingested_at) + INTERVAL 30 DAY DELETE WHERE signal IN ('log', 'span', 'clip'),
-    toDateTime(ingested_at) + INTERVAL 90 DAY DELETE WHERE signal = 'error',
-    toDateTime(ingested_at) + INTERVAL 2 YEAR DELETE WHERE signal = 'act'
+-- No TTL: every signal is kept. The signal set is CLOSED and enforced at the endpoint: a
+-- fact whose signal has no writer is refused, not accepted and discarded.
 SETTINGS index_granularity = 8192,
-         ttl_only_drop_parts = 1,
          -- Armed, unspent. A projection is a permanent second copy, so none is
          -- declared at this size; but the engine default for a Replacing table is
          -- `throw`, so without this setting the ALTER that adds the first projection
@@ -366,8 +352,7 @@ CREATE TABLE IF NOT EXISTS event.session
 ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(`end`)
 ORDER BY (org, session_id)
-TTL toDateTime(`end`) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS event.session_roll TO event.session AS
 SELECT
@@ -419,8 +404,7 @@ CREATE TABLE event.trace
 ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(`end`)
 ORDER BY (org, trace_id)
-TTL toDateTime(`end`) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS event.trace_roll TO event.trace AS
 SELECT
@@ -461,8 +445,7 @@ CREATE TABLE event.operation
 ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(time)
 ORDER BY (org, service, name)
-TTL toDateTime(time) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS event.operation_roll TO event.operation AS
 SELECT org, service, name, max(time) AS time

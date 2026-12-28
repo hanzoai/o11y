@@ -17,10 +17,7 @@
 --     is the one defect that collapses merges. PARTITION BY toYYYYMM(...) only.
 --   * LowCardinality(String) for org/type/service-like columns.
 --   * DoubleDelta+ZSTD on timestamps, ZSTD(1) on strings, T64 on counters.
---   * TTL ... SETTINGS ttl_only_drop_parts = 1 -> drop whole parts, never rewrite.
---   * 30-day TTL everywhere, matching event.span. A support table must not
---     outlive the spans it describes: an operation or attribute value whose
---     spans have aged out describes nothing and must stop autocompleting.
+--   * No TTL: telemetry is kept. datastoretelemetrystore.Keep removes one at startup.
 --   * No ReplicatedMergeTree — there is no ZooKeeper on this deployment.
 --
 -- Note on org: none of the five readers emits a `WHERE org = ?` predicate yet.
@@ -55,15 +52,13 @@ CREATE TABLE IF NOT EXISTS event.span_attribute
     -- scanned into a plain Go float64 (metadata.go), so NOT Nullable.
     -- Gorilla XORs neighbours and these are sorted, so it compresses well.
     `number_value`  Float64 CODEC(Gorilla, ZSTD(1)),
-    -- inferred: no SELECT reads it. It exists so PARTITION BY and TTL have a
-    -- time column, and so the value plane can age out with the spans.
+    -- inferred: no SELECT reads it. It exists so PARTITION BY has a time column.
     `unix_milli`    Int64 CODEC(DoubleDelta, ZSTD(1))
 )
 ENGINE = ReplacingMergeTree(unix_milli)
 PARTITION BY toYYYYMM(toDateTime(intDiv(unix_milli, 1000)))
 ORDER BY (org, tag_key, tag_type, tag_data_type, string_value, number_value)
-TTL toDateTime(intDiv(unix_milli, 1000)) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- span_key — attribute KEY autocomplete.
 --
@@ -88,14 +83,13 @@ CREATE TABLE IF NOT EXISTS event.span_key
     `isColumn`   Bool,
     -- time filtering is written but commented out at metadata.go:218-222
     -- (TODO(srikanthccv)). The column exists so that TODO is a one-line
-    -- uncomment rather than a schema change, and so TTL has a column.
+    -- uncomment rather than a schema change.
     `unix_milli` Int64 CODEC(DoubleDelta, ZSTD(1))
 )
 ENGINE = ReplacingMergeTree(unix_milli)
 PARTITION BY toYYYYMM(toDateTime(intDiv(unix_milli, 1000)))
 ORDER BY (org, tagKey, tagType, dataType, isColumn)
-TTL toDateTime(intDiv(unix_milli, 1000)) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- span_resource — resource-fingerprint index for span filtering.
 --
@@ -122,8 +116,7 @@ CREATE TABLE IF NOT EXISTS event.span_resource
 ENGINE = ReplacingMergeTree
 PARTITION BY toYYYYMM(toDateTime(seen_at_ts_bucket_start))
 ORDER BY (org, seen_at_ts_bucket_start, fingerprint)
-TTL toDateTime(seen_at_ts_bucket_start) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- operation — one (service, operation) pair.
 --
@@ -149,8 +142,7 @@ CREATE TABLE IF NOT EXISTS event.operation
 ENGINE = ReplacingMergeTree(time)
 PARTITION BY toYYYYMM(time)
 ORDER BY (org, serviceName, name)
-TTL time + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- trace — one whole trace's summary.
 --
@@ -179,5 +171,4 @@ CREATE TABLE IF NOT EXISTS event.trace
 ENGINE = AggregatingMergeTree
 PARTITION BY toYYYYMM(`end`)
 ORDER BY (org, trace_id)
-TTL toDateTime(`end`) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;

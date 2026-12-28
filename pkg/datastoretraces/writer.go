@@ -85,19 +85,16 @@ const (
 // defaults; host is DEFAULT domain(url), so it materializes from the url we
 // insert.
 //
-// ingested_at IS DELIBERATELY NOT BOUND. It is three things at once in this
+// ingested_at IS DELIBERATELY NOT BOUND. It is two things at once in this
 // table's DDL:
 //
 //	ReplacingMergeTree(ingested_at)     -- the version that decides which
 //	                                       duplicate row survives a merge
 //	PARTITION BY toDate(ingested_at)    -- which partition the row lands in
-//	TTL toDateTime(ingested_at) + 30d   -- when the row is deleted
 //
-// so a writer that binds it hands all three to whoever produced the batch. A
-// sender could keep its spans forever by dating them forward, drop them
-// immediately by dating them back, scatter one batch across partitions, or win
-// a Replacing merge against a newer row. None of that is a retention policy —
-// it is the absence of one.
+// so a writer that binds it hands both to whoever produced the batch. A sender
+// could scatter one batch across partitions, or win a Replacing merge against a
+// newer row.
 //
 // DEFAULT now64(3) is on the column, so leaving it out is not a gap: the server
 // stamps its own arrival time, which is the only clock that can be trusted to

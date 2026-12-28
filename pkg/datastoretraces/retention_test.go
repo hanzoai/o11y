@@ -22,7 +22,7 @@ var planeWriters = []struct {
 }
 
 // TestPlaneWritersNeverBindIngestedAt is the guard for the rule this package
-// broke: ingested_at is the event plane's retention anchor and must be set by
+// broke: ingested_at is the event plane's arrival clock and must be set by
 // the SERVER, never by a writer, and therefore never by whoever produced the
 // batch.
 //
@@ -30,10 +30,8 @@ var planeWriters = []struct {
 //
 //	ReplacingMergeTree(ingested_at)     -- which duplicate wins a merge
 //	PARTITION BY toDate(ingested_at)    -- which partition the row lands in
-//	TTL toDateTime(ingested_at) + 30d   -- when the row is deleted
 //
-// so binding it lets a sender choose its own retention — keep data past the
-// policy by dating it forward, or destroy it by dating it back. The column
+// so binding it lets a sender choose which duplicate survives. The column
 // carries DEFAULT now64(3) precisely so no writer has to.
 //
 // cloud enforces the same rule downstream (TestRetentionIsNotARequestParameter,
@@ -44,7 +42,7 @@ func TestPlaneWritersNeverBindIngestedAt(t *testing.T) {
 	for _, w := range planeWriters {
 		if strings.Contains(w.tmpl, "ingested_at") {
 			t.Errorf("%s writer binds ingested_at — the sender would control the "+
-				"Replacing version, the partition and the TTL of its own rows; "+
+				"Replacing version and the partition of its own rows; "+
 				"drop the column and let DEFAULT now64(3) apply", w.table)
 		}
 	}

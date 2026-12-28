@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -48,19 +49,23 @@ func TestKeepReportsATableItCouldNotChangeAndGoesOn(t *testing.T) {
 	require.NoError(t, mock.ExpectationsWereMet())
 }
 
-// No table definition or statement in the tree gives telemetry an expiry.
+// No schema, migration or statement in the tree gives telemetry an expiry.
 func TestNothingSetsAnExpiry(t *testing.T) {
-	set := regexp.MustCompile(`(?m)^\s*TTL .*INTERVAL|MODIFY TTL`)
-	for _, dir := range []string{"../../telemetrylogs", "../../telemetrymetrics", "../../poaireceipt", "../../query-service/app"} {
+	set := regexp.MustCompile(`(?m)^\s*TTL .*(INTERVAL|toInterval)|MODIFY TTL`)
+	seen := 0
+	for _, dir := range []string{"../../../pkg", "../../../deploy/datastore"} {
 		require.NoError(t, filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() || (filepath.Ext(path) != ".go" && filepath.Ext(path) != ".sql") {
+			ext := filepath.Ext(path)
+			if err != nil || d.IsDir() || (ext != ".go" && ext != ".sql") || strings.HasSuffix(path, "_test.go") {
 				return err
 			}
 			text, err := os.ReadFile(path)
 			if err == nil {
-				assert.NotRegexp(t, set, string(text), path)
+				seen++
+				assert.False(t, set.Match(text), "%s sets an expiry", path)
 			}
 			return err
 		}))
 	}
+	assert.Greater(t, seen, 100)
 }
