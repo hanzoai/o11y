@@ -39,7 +39,7 @@ func TestReceiverIngestsZAPSpanBatch(t *testing.T) {
 
 	port := freePort(t)
 	rcv, err := zapreceiver.New(zapreceiver.Config{
-		Listen: fmt.Sprintf(":%d", port),
+		Listen: fmt.Sprintf("127.0.0.1:%d", port),
 		OnBatch: func(_ context.Context, b *zapreceiver.SpanBatch) error {
 			mu.Lock()
 			got = b
@@ -299,5 +299,30 @@ func TestReceiverPurePQMTLSAndRejectsP256(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "handshake failure") {
 		t.Fatalf("expected handshake failure (alert 40), got: %v", err)
+	}
+
+	hybridTLS := cliTLS.Clone()
+	hybridTLS.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
+	hybridTLS.VerifyConnection = nil
+	if hConn, err := tls.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port), hybridTLS); err == nil {
+		_ = hConn.Close()
+		t.Fatal("expected hybrid X25519MLKEM768 client to be rejected (Pure MLKEM1024 only)")
+	}
+}
+
+func TestReceiverFailClosedNonLoopbackWithoutCerts(t *testing.T) {
+	t.Setenv(zappqtls.EnvZAPTLSCA, "")
+	t.Setenv(zappqtls.EnvZAPTLSCert, "")
+	t.Setenv(zappqtls.EnvZAPTLSKey, "")
+	t.Setenv(zappqtls.EnvPQTLSDIR, "")
+	t.Setenv(zappqtls.EnvZAPRequirePQ, "")
+
+	port := freePort(t)
+	if rcv, err := zapreceiver.New(zapreceiver.Config{
+		Listen:  fmt.Sprintf("0.0.0.0:%d", port),
+		OnBatch: func(context.Context, *zapreceiver.SpanBatch) error { return nil },
+	}); err == nil {
+		rcv.Stop()
+		t.Fatal("expected non-loopback zapreceiver without PQ mTLS certs to fail closed")
 	}
 }

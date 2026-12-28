@@ -27,9 +27,9 @@ type zapReceiver struct{ node *zap.Node }
 // /v1/metrics/batch stays the ingest). The ZAP transport avoids the HTTP hop and
 // is the push path for in-cluster luxfi/metric exporters.
 //
-// When HANZO_ZAP_TLS_*, HANZO_PQ_TLS_DIR, or HANZO_ZAP_REQUIRE_PQ is configured,
-// Pure-PQ TLS 1.3 mTLS (MLKEM1024/X25519MLKEM768 + ML-DSA-65) is enforced
-// fail-closed.
+// Pure-PQ TLS 1.3 mTLS (MLKEM1024 + ML-DSA-65) is enforced fail-closed whenever
+// listening on TCP (unless HANZO_ZAP_REQUIRE_PQ=false is explicitly set with no
+// TLS paths configured).
 func startZAPReceiver(port int, nodeID string, log luxlog.Logger) (*zapReceiver, error) {
 	if port <= 0 {
 		return nil, nil

@@ -373,4 +373,29 @@ func TestReceiverPurePQMTLSAndRejectsP256(t *testing.T) {
 	if !strings.Contains(err.Error(), "handshake failure") {
 		t.Fatalf("expected handshake failure (alert 40), got: %v", err)
 	}
+
+	hybridTLS := cliTLS.Clone()
+	hybridTLS.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
+	hybridTLS.VerifyConnection = nil
+	if hConn, err := tls.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port), hybridTLS); err == nil {
+		_ = hConn.Close()
+		t.Fatal("expected hybrid X25519MLKEM768 client to be rejected")
+	}
+}
+
+func TestMetricReceiverFailClosedNonLoopbackWithoutCerts(t *testing.T) {
+	t.Setenv(zappqtls.EnvZAPTLSCA, "")
+	t.Setenv(zappqtls.EnvZAPTLSCert, "")
+	t.Setenv(zappqtls.EnvZAPTLSKey, "")
+	t.Setenv(zappqtls.EnvPQTLSDIR, "")
+	t.Setenv(zappqtls.EnvZAPRequirePQ, "")
+
+	port := freePort(t)
+	if rcv, err := New(Config{
+		Listen:  fmt.Sprintf("0.0.0.0:%d", port),
+		OnBatch: func(context.Context, *MetricBatch) error { return nil },
+	}); err == nil {
+		rcv.Stop()
+		t.Fatal("expected non-loopback zapmetricreceiver without PQ mTLS certs to fail closed")
+	}
 }

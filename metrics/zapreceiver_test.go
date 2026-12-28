@@ -181,16 +181,32 @@ checkP256:
 	if !strings.Contains(err.Error(), "handshake failure") {
 		t.Fatalf("expected handshake failure (alert 40), got: %v", err)
 	}
+
+	hybridTLS := cliTLS.Clone()
+	hybridTLS.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
+	hybridTLS.VerifyConnection = nil
+	if hConn, err := tls.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port), hybridTLS); err == nil {
+		_ = hConn.Close()
+		t.Fatal("expected hybrid X25519MLKEM768 client to be rejected (Pure MLKEM1024 only)")
+	}
 }
 
-func TestStartZAPReceiverFailClosedWhenPQRequiredWithoutCerts(t *testing.T) {
+func TestStartZAPReceiverFailClosedWhenUnconfiguredOrRequiredWithoutCerts(t *testing.T) {
 	t.Setenv(zappqtls.EnvZAPTLSCA, "")
 	t.Setenv(zappqtls.EnvZAPTLSCert, "")
 	t.Setenv(zappqtls.EnvZAPTLSKey, "")
 	t.Setenv(zappqtls.EnvPQTLSDIR, "")
-	t.Setenv(zappqtls.EnvZAPRequirePQ, "true")
+	t.Setenv(zappqtls.EnvZAPRequirePQ, "")
 
 	port := freeTCPPort(t)
+	if rcv, err := startZAPReceiver(port, "metrics-pq-unset", luxlog.NewNoOpLogger()); err == nil {
+		if rcv != nil {
+			rcv.node.Stop()
+		}
+		t.Fatal("expected fail-closed error when env is unset (no silent plaintext TCP fallback)")
+	}
+
+	t.Setenv(zappqtls.EnvZAPRequirePQ, "true")
 	if rcv, err := startZAPReceiver(port, "metrics-pq-fail", luxlog.NewNoOpLogger()); err == nil {
 		if rcv != nil {
 			rcv.node.Stop()

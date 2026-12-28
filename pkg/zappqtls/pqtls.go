@@ -6,8 +6,8 @@
 //
 // Policy:
 //   - TLS 1.3 only (MinVersion == MaxVersion == tls.VersionTLS13)
-//   - Post-quantum key exchange only: MLKEM1024 preferred, X25519MLKEM768 accepted
-//     (zero P-256 / classical fallback)
+//   - Pure post-quantum key exchange only: MLKEM1024 only (zero hybrid
+//     X25519MLKEM768, zero P-256 / classical fallback)
 //   - Mutual authentication (tls.RequireAndVerifyClientCert) with ML-DSA
 //     certificates (FIPS 204 ML-DSA-65/87; zero classical ECDSA/RSA leaf certs)
 package zappqtls
@@ -31,27 +31,33 @@ const (
 	EnvZAPTLSCA     = "HANZO_ZAP_TLS_CA"
 	EnvPQTLSDIR     = "HANZO_PQ_TLS_DIR"
 	EnvZAPRequirePQ = "HANZO_ZAP_REQUIRE_PQ"
+
+	// DefaultPQTLSDIR is the standard cluster-mounted Pure-PQ ZAP TLS directory.
+	DefaultPQTLSDIR = "/etc/hanzo/pq-zap-tls"
 )
 
-// PQCurves restricts TLS 1.3 key exchange to post-quantum KEM groups only.
+// Overridable in tests so host filesystems never leak into test runs.
+var probePQTLSDir = DefaultPQTLSDIR
+
+// PQCurves restricts TLS 1.3 key exchange to Pure-PQ FIPS 203 ML-KEM-1024 only
+// (zero hybrid X25519MLKEM768, zero classical X25519/P-256 fallback).
 var PQCurves = []tls.CurveID{
 	tls.MLKEM1024,
-	tls.X25519MLKEM768,
 }
 
-// IsPQCurve reports whether c is an approved post-quantum TLS 1.3 key exchange.
+// IsPQCurve reports whether c is the approved Pure-PQ TLS 1.3 key exchange (MLKEM1024).
 func IsPQCurve(c tls.CurveID) bool {
-	return c == tls.MLKEM1024 || c == tls.X25519MLKEM768
+	return c == tls.MLKEM1024
 }
 
-// VerifyPQConnection enforces TLS 1.3, post-quantum key exchange, and an ML-DSA
-// peer certificate on every completed handshake.
+// VerifyPQConnection enforces TLS 1.3, Pure-PQ ML-KEM-1024 key exchange, and
+// an ML-DSA peer certificate on every completed handshake.
 func VerifyPQConnection(cs tls.ConnectionState) error {
 	if cs.Version != tls.VersionTLS13 {
 		return fmt.Errorf("zappqtls: negotiated TLS version 0x%04x, want TLS 1.3", cs.Version)
 	}
 	if !IsPQCurve(cs.CurveID) {
-		return fmt.Errorf("zappqtls: negotiated non-PQ key exchange %v, want MLKEM1024 or X25519MLKEM768", cs.CurveID)
+		return fmt.Errorf("zappqtls: negotiated non-PQ key exchange %v, want MLKEM1024", cs.CurveID)
 	}
 	if len(cs.PeerCertificates) == 0 {
 		return errors.New("zappqtls: peer presented no certificate")
@@ -119,7 +125,7 @@ func loadMLDSAKeyPair(certPath, keyPath string) (tls.Certificate, error) {
 }
 
 // LoadServerConfig builds a fail-closed Pure-PQ TLS 1.3 mTLS server config
-// requiring verified ML-DSA client certificates and MLKEM1024/X25519MLKEM768.
+// requiring verified ML-DSA client certificates and MLKEM1024 only.
 func LoadServerConfig(certPath, keyPath, caPath string) (*tls.Config, error) {
 	cert, err := loadMLDSAKeyPair(certPath, keyPath)
 	if err != nil {
@@ -143,7 +149,7 @@ func LoadServerConfig(certPath, keyPath, caPath string) (*tls.Config, error) {
 
 // LoadClientConfig builds a fail-closed Pure-PQ TLS 1.3 mTLS client config
 // authenticating with an ML-DSA client certificate and verifying the server
-// against caPath with MLKEM1024/X25519MLKEM768 only.
+// against caPath with MLKEM1024 only.
 func LoadClientConfig(caPath, certPath, keyPath, serverName string) (*tls.Config, error) {
 	caPool, err := loadCAPool(caPath)
 	if err != nil {
@@ -166,16 +172,22 @@ func LoadClientConfig(caPath, certPath, keyPath, serverName string) (*tls.Config
 }
 
 // ResolveEnvPaths resolves CA, cert, and key paths from explicit overrides,
-// HANZO_ZAP_TLS_*, and HANZO_PQ_TLS_DIR. anyConfigured is true whenever any
-// TLS path, directory, or HANZO_ZAP_REQUIRE_PQ=true is set.
+// HANZO_ZAP_TLS_*, HANZO_PQ_TLS_DIR, or a mounted DefaultPQTLSDIR bundle.
+// anyConfigured is true whenever any TLS path, directory, mounted bundle, or a
+// non-false HANZO_ZAP_REQUIRE_PQ setting is present.
 func ResolveEnvPaths(caOverride, certOverride, keyOverride string) (caPath, certPath, keyPath string, anyConfigured bool) {
 	caPath = firstNonEmpty(caOverride, os.Getenv(EnvZAPTLSCA))
 	certPath = firstNonEmpty(certOverride, os.Getenv(EnvZAPTLSCert))
 	keyPath = firstNonEmpty(keyOverride, os.Getenv(EnvZAPTLSKey))
 	dir := strings.TrimSpace(os.Getenv(EnvPQTLSDIR))
-	requirePQ := parseBoolEnv(EnvZAPRequirePQ)
+	if dir == "" && caPath == "" && certPath == "" && keyPath == "" && probePQTLSDir != "" {
+		if _, err := os.Stat(probePQTLSDir); err == nil {
+			dir = probePQTLSDir
+		}
+	}
+	requireSet, requirePQ, reqErr := requirePQConfig()
 
-	anyConfigured = caPath != "" || certPath != "" || keyPath != "" || dir != "" || requirePQ
+	anyConfigured = caPath != "" || certPath != "" || keyPath != "" || dir != "" || (requireSet && requirePQ) || reqErr != nil
 	if dir != "" {
 		if caPath == "" {
 			caPath = filepath.Join(dir, "ca.crt")
@@ -190,15 +202,53 @@ func ResolveEnvPaths(caOverride, certOverride, keyOverride string) (caPath, cert
 	return caPath, certPath, keyPath, anyConfigured
 }
 
-// ServerConfigFromEnv loads a fail-closed Pure-PQ mTLS server config when
-// HANZO_ZAP_TLS_*, HANZO_PQ_TLS_DIR, or HANZO_ZAP_REQUIRE_PQ is configured.
-// When none of those environment variables are set, it returns (nil, nil).
+// ServerConfigFromEnv loads a fail-closed Pure-PQ mTLS server config from
+// HANZO_ZAP_TLS_*, HANZO_PQ_TLS_DIR, or /etc/hanzo/pq-zap-tls.
+//
+// Silent plaintext TCP fallback is forbidden: when PQ TLS is enabled or
+// expected (including unset HANZO_ZAP_REQUIRE_PQ without certificates, partial
+// TLS configuration, invalid HANZO_ZAP_REQUIRE_PQ, or mounted invalid certs), it
+// returns an error rather than (nil, nil). Plaintext (nil, nil) is returned ONLY
+// when HANZO_ZAP_REQUIRE_PQ is explicitly set to "false" with no TLS paths.
 func ServerConfigFromEnv() (*tls.Config, error) {
+	requireSet, requirePQ, reqErr := requirePQConfig()
+	if reqErr != nil {
+		return nil, reqErr
+	}
 	caPath, certPath, keyPath, configured := ResolveEnvPaths("", "", "")
 	if !configured {
-		return nil, nil
+		if requireSet && !requirePQ {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("zappqtls: Pure-PQ mTLS is required (set %s/%s/%s, %s, or mount %s; set %s=false only for explicit plaintext dev)",
+			EnvZAPTLSCA, EnvZAPTLSCert, EnvZAPTLSKey, EnvPQTLSDIR, DefaultPQTLSDIR, EnvZAPRequirePQ)
 	}
 	return LoadServerConfig(certPath, keyPath, caPath)
+}
+
+// ServerConfigForListen loads a fail-closed Pure-PQ mTLS server config for a
+// TCP ZAP listener. Any configured TLS env/dir/bundle, HANZO_ZAP_REQUIRE_PQ=true
+// (or invalid), or non-loopback listen address fails closed unless valid Pure-PQ
+// ML-DSA mTLS certificates load (or HANZO_ZAP_REQUIRE_PQ is explicitly "false"
+// with zero partial TLS config). Loopback-only listeners (127.0.0.1/localhost/::1)
+// return (nil, nil) when unconfigured so in-process loopback tests stay self-contained.
+func ServerConfigForListen(listen string) (*tls.Config, error) {
+	requireSet, requirePQ, reqErr := requirePQConfig()
+	if reqErr != nil {
+		return nil, reqErr
+	}
+	caPath, certPath, keyPath, configured := ResolveEnvPaths("", "", "")
+	if configured {
+		return LoadServerConfig(certPath, keyPath, caPath)
+	}
+	if requireSet && !requirePQ {
+		return nil, nil
+	}
+	if strings.TrimSpace(listen) == "" || !IsLoopbackAddr(listen) {
+		return nil, fmt.Errorf("zappqtls: non-loopback ZAP TCP listener %q requires Pure-PQ mTLS (set %s/%s/%s or %s; silent plaintext fallback is forbidden)",
+			listen, EnvZAPTLSCA, EnvZAPTLSCert, EnvZAPTLSKey, EnvPQTLSDIR)
+	}
+	return nil, nil
 }
 
 // IsLoopbackAddr reports whether addr (host:port or bare host) refers to a
@@ -229,11 +279,14 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
-func parseBoolEnv(key string) bool {
-	v := strings.TrimSpace(os.Getenv(key))
+func requirePQConfig() (set bool, required bool, err error) {
+	v := strings.TrimSpace(os.Getenv(EnvZAPRequirePQ))
 	if v == "" {
-		return false
+		return false, false, nil
 	}
 	b, err := strconv.ParseBool(v)
-	return err == nil && b
+	if err != nil {
+		return true, true, fmt.Errorf("zappqtls: invalid %s=%q: %w", EnvZAPRequirePQ, v, err)
+	}
+	return true, b, nil
 }

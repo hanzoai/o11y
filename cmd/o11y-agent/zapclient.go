@@ -317,8 +317,8 @@ type tlsClientOptions struct {
 	Logger                 *slog.Logger
 }
 
-// loadClientPQTLS enforces fail-closed Pure-PQ TLS 1.3 mTLS (MLKEM1024 /
-// X25519MLKEM768 + ML-DSA-65 client & server certs, zero P-256).
+// loadClientPQTLS enforces fail-closed Pure-PQ TLS 1.3 mTLS (MLKEM1024 +
+// ML-DSA-65 client & server certs, zero hybrid X25519MLKEM768, zero P-256).
 //
 // There is ZERO silent plaintext fallback: if CA/cert/key are missing or
 // invalid, startup fails closed unless explicitly opted-in via:

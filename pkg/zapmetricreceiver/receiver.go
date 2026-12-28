@@ -115,7 +115,8 @@ type Config struct {
 
 	// TLS optionally supplies a server TLS config for TCP listeners. When nil on
 	// a TCP listener, HANZO_ZAP_TLS_* / HANZO_PQ_TLS_DIR are loaded fail-closed
-	// via zappqtls.ServerConfigFromEnv (Pure-PQ TLS 1.3 mTLS).
+	// via zappqtls.ServerConfigForListen (Pure-PQ TLS 1.3 mTLS; non-loopback TCP
+	// refuses silent plaintext fallback).
 	TLS *tls.Config
 }
 
@@ -166,7 +167,7 @@ func New(cfg Config) (*Receiver, error) {
 		tlsCfg = cfg.TLS
 		if tlsCfg == nil {
 			var err error
-			tlsCfg, err = zappqtls.ServerConfigFromEnv()
+			tlsCfg, err = zappqtls.ServerConfigForListen(cfg.Listen)
 			if err != nil {
 				return nil, fmt.Errorf("zapmetricreceiver: pq-mtls config: %w", err)
 			}

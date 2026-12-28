@@ -155,8 +155,8 @@ func extractDSNTLSParams(raw string) (cleaned, defPort string, forceTLS bool, pa
 	return u.String(), defPort, forceTLS, params
 }
 
-// configurePurePQTLS attaches fail-closed Pure-PQ TLS 1.3 mTLS (MLKEM1024 /
-// X25519MLKEM768 + FIPS 204 ML-DSA-65/87 client & server certificates) to opt
+// configurePurePQTLS attaches fail-closed Pure-PQ TLS 1.3 mTLS (MLKEM1024 +
+// FIPS 204 ML-DSA-65/87 client & server certificates) to opt
 // whenever TLS is requested via DSN, :9440/:8443, DATASTORE_TLS=true, or
 // explicit tls_* parameters.
 //

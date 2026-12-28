@@ -171,22 +171,18 @@ func TestPurePQMTLSHandshakeAndRejectsP256(t *testing.T) {
 	if cs.Version != tls.VersionTLS13 {
 		t.Fatalf("TLS version = 0x%04x, want TLS 1.3", cs.Version)
 	}
-	if !IsPQCurve(cs.CurveID) {
-		t.Fatalf("CurveID = %v, want MLKEM1024 or X25519MLKEM768", cs.CurveID)
+	if !IsPQCurve(cs.CurveID) || cs.CurveID != tls.MLKEM1024 {
+		t.Fatalf("CurveID = %v, want pure MLKEM1024", cs.CurveID)
 	}
 
-	// 1b. Pure MLKEM1024-only client negotiates MLKEM1024 with the same server.
-	mlkemCli := cliCfg.Clone()
-	mlkemCli.CurvePreferences = []tls.CurveID{tls.MLKEM1024}
-	mConn, err := tls.Dial("tcp", ln.Addr().String(), mlkemCli)
-	if err != nil {
-		t.Fatalf("MLKEM1024-only mTLS dial failed: %v", err)
+	// 1b. Hybrid X25519MLKEM768-only client MUST be rejected fail-closed (Pure MLKEM1024 only).
+	hybridCli := cliCfg.Clone()
+	hybridCli.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
+	hybridCli.VerifyConnection = nil
+	if hConn, err := tls.Dial("tcp", ln.Addr().String(), hybridCli); err == nil {
+		_ = hConn.Close()
+		t.Fatal("expected hybrid X25519MLKEM768 client to be rejected fail-closed")
 	}
-	if got := mConn.ConnectionState().CurveID; got != tls.MLKEM1024 {
-		_ = mConn.Close()
-		t.Fatalf("MLKEM1024-only CurveID = %v, want MLKEM1024", got)
-	}
-	_ = mConn.Close()
 
 	// 2. Classical P-256 client MUST be rejected with TLS handshake failure (alert 40).
 	p256Cli := cliCfg.Clone()
@@ -229,6 +225,10 @@ func TestRejectsP256CertAndPartialEnv(t *testing.T) {
 		t.Fatal("expected LoadClientConfig to reject classical P-256 certificate")
 	}
 
+	origProbe := probePQTLSDir
+	probePQTLSDir = ""
+	t.Cleanup(func() { probePQTLSDir = origProbe })
+
 	// Partial env fails closed.
 	t.Setenv(EnvZAPTLSCA, caPath)
 	t.Setenv(EnvZAPTLSCert, "")
@@ -239,6 +239,12 @@ func TestRejectsP256CertAndPartialEnv(t *testing.T) {
 		t.Fatal("expected ServerConfigFromEnv to fail closed on partial env")
 	}
 
+	// Even with HANZO_ZAP_REQUIRE_PQ=false, partial TLS env MUST still fail closed.
+	t.Setenv(EnvZAPRequirePQ, "false")
+	if _, err := ServerConfigFromEnv(); err == nil {
+		t.Fatal("expected ServerConfigFromEnv to fail closed on partial env even when HANZO_ZAP_REQUIRE_PQ=false")
+	}
+
 	// HANZO_ZAP_REQUIRE_PQ=true without certs fails closed.
 	t.Setenv(EnvZAPTLSCA, "")
 	t.Setenv(EnvZAPRequirePQ, "true")
@@ -246,11 +252,41 @@ func TestRejectsP256CertAndPartialEnv(t *testing.T) {
 		t.Fatal("expected ServerConfigFromEnv to fail closed when HANZO_ZAP_REQUIRE_PQ=true without certs")
 	}
 
-	// Empty env returns (nil, nil).
+	// Invalid HANZO_ZAP_REQUIRE_PQ fails closed.
+	t.Setenv(EnvZAPRequirePQ, "maybe")
+	if _, err := ServerConfigFromEnv(); err == nil {
+		t.Fatal("expected ServerConfigFromEnv to fail closed on invalid HANZO_ZAP_REQUIRE_PQ")
+	}
+
+	// Unset env fails closed (ZERO silent plaintext TCP fallback).
 	t.Setenv(EnvZAPRequirePQ, "")
-	cfg, err := ServerConfigFromEnv()
+	if cfg, err := ServerConfigFromEnv(); err == nil || cfg != nil {
+		t.Fatalf("expected ServerConfigFromEnv to fail closed on empty env, got (%v, %v)", cfg, err)
+	}
+
+	// Mounted default PQ TLS dir with missing files fails closed even when env is unset.
+	probePQTLSDir = t.TempDir()
+	if _, err := ServerConfigFromEnv(); err == nil {
+		t.Fatal("expected ServerConfigFromEnv to fail closed when mounted default PQ dir lacks certs")
+	}
+	probePQTLSDir = ""
+
+	// Non-loopback listener fails closed when unconfigured, while loopback returns (nil, nil).
+	for _, nonLoop := range []string{"", ":4317", "0.0.0.0:4319", "[::]:4318"} {
+		if _, err := ServerConfigForListen(nonLoop); err == nil {
+			t.Fatalf("expected ServerConfigForListen(%q) to fail closed when unconfigured", nonLoop)
+		}
+	}
+	cfg, err := ServerConfigForListen("127.0.0.1:4317")
 	if err != nil || cfg != nil {
-		t.Fatalf("expected (nil, nil) when unconfigured, got (%v, %v)", cfg, err)
+		t.Fatalf("expected loopback ServerConfigForListen to return (nil, nil) when unconfigured, got (%v, %v)", cfg, err)
+	}
+
+	// Explicit HANZO_ZAP_REQUIRE_PQ=false with zero TLS paths returns (nil, nil).
+	t.Setenv(EnvZAPRequirePQ, "false")
+	cfg, err = ServerConfigFromEnv()
+	if err != nil || cfg != nil {
+		t.Fatalf("expected (nil, nil) when HANZO_ZAP_REQUIRE_PQ=false explicitly, got (%v, %v)", cfg, err)
 	}
 }
 
@@ -260,7 +296,7 @@ func TestIsLoopbackAddr(t *testing.T) {
 			t.Errorf("IsLoopbackAddr(%q) = false, want true", addr)
 		}
 	}
-	for _, addr := range []string{"o11y-ingest.hanzo.svc.cluster.local:4318", "10.0.0.19:4317", "0.0.0.0:4318", "cloud:4319"} {
+	for _, addr := range []string{"o11y-ingest.hanzo.svc.cluster.local:4318", "10.0.0.19:4317", "0.0.0.0:4318", ":4317", "[::]:4318", "cloud:4319"} {
 		if IsLoopbackAddr(addr) {
 			t.Errorf("IsLoopbackAddr(%q) = true, want false", addr)
 		}
