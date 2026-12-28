@@ -33,11 +33,27 @@ func NewDispatcherMetrics(registerLimitMetrics bool, r prometheus.Registerer) *D
 	}
 
 	if r != nil {
-		r.MustRegister(m.aggrGroups, m.processingDuration)
+		m.aggrGroups = registerOrReuse(r, m.aggrGroups)
+		m.processingDuration = registerOrReuse(r, m.processingDuration)
 		if registerLimitMetrics {
-			r.MustRegister(m.aggrGroupLimitReached)
+			m.aggrGroupLimitReached = registerOrReuse(r, m.aggrGroupLimitReached)
 		}
 	}
 
 	return &m
+}
+
+// registerOrReuse registers collector on r and reuses any already-registered
+// instance rather than panicking when multiple servers share one registerer.
+func registerOrReuse[T prometheus.Collector](r prometheus.Registerer, collector T) T {
+	err := r.Register(collector)
+	if err == nil {
+		return collector
+	}
+	if are, ok := err.(prometheus.AlreadyRegisteredError); ok {
+		if existing, ok := are.ExistingCollector.(T); ok {
+			return existing
+		}
+	}
+	return collector
 }

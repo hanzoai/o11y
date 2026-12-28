@@ -46,3 +46,14 @@ func TestNewAgainAfterFailedStateRead(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, server.Stop(context.Background()))
 }
+
+func TestNewDispatcherMetricsIsIdempotent(t *testing.T) {
+	registry := prometheus.NewRegistry()
+	wrapped := prometheus.WrapRegistererWith(prometheus.Labels{"component": "alertmanager"}, registry)
+
+	first := NewDispatcherMetrics(true, wrapped)
+	second := NewDispatcherMetrics(true, wrapped)
+	require.Same(t, first.aggrGroups, second.aggrGroups)
+	require.Same(t, first.processingDuration, second.processingDuration)
+	require.Same(t, first.aggrGroupLimitReached, second.aggrGroupLimitReached)
+}

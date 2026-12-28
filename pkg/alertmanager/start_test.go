@@ -74,6 +74,35 @@ func (o orgs) ListByOwnedKeyRange(context.Context) ([]*types.Organization, error
 	return []*types.Organization{o.org}, nil
 }
 
+type orgList struct {
+	organization.Getter
+	list []*types.Organization
+}
+
+func (o orgList) ListByOwnedKeyRange(context.Context) ([]*types.Organization, error) {
+	return o.list, nil
+}
+
+func TestSyncServersMultipleOrgsDoNotPanic(t *testing.T) {
+	ctx := context.Background()
+	fault := &once{}
+	settings := factory.NewScopedProviderSettings(factorytest.NewSettings(), "alertmanager")
+	orgA := &types.Organization{}
+	orgA.ID = valuer.GenerateUUID()
+	orgB := &types.Organization{}
+	orgB.ID = valuer.GenerateUUID()
+	service := New(settings, alertmanagerserver.NewConfig(), stateStore{alertmanagertypestest.NewStateStore(), fault},
+		configStore{once: fault}, orgList{list: []*types.Organization{orgA, orgB}}, nfmanagertest.NewMock(), nil)
+
+	require.NoError(t, service.SyncServers(ctx))
+	require.NoError(t, service.SyncServers(ctx))
+	require.Len(t, service.servers, 2)
+	families, err := settings.PrometheusRegisterer().(prometheus.Gatherer).Gather()
+	require.NoError(t, err)
+	assert.NotEmpty(t, families)
+	require.NoError(t, service.Stop(ctx))
+}
+
 func TestSyncServersStartsAfterAFailure(t *testing.T) {
 	for _, call := range []string{"state", "channels", "matchers", "set"} {
 		t.Run(call, func(t *testing.T) {
