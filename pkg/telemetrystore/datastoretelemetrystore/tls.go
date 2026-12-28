@@ -169,7 +169,7 @@ func configurePurePQTLS(rawDSN string, opt *datastore.Options, forceTLS bool, pa
 	wantTLS := forceTLS || opt.TLS != nil || parseBoolEnv(envDatastoreTLS)
 	if !wantTLS {
 		if parseBoolEnv(zappqtls.EnvZAPRequirePQ) {
-			return fmt.Errorf("datastoretelemetrystore: %s=true refuses plaintext datastore DSN (use tcps://...:9440, secure=true, or DATASTORE_TLS=true with Pure-PQ mTLS)", zappqtls.EnvZAPRequirePQ)
+			return fmt.Errorf("datastoretelemetrystore: %s=true refuses plaintext datastore DSN (use zap+pq://...:9996 or tcps://...:9440 with Pure-PQ mTLS)", zappqtls.EnvZAPRequirePQ)
 		}
 		return nil
 	}

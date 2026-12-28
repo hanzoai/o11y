@@ -109,19 +109,30 @@ func NewFactory(hookFactories ...factory.ProviderFactory[telemetrystore.Telemetr
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config telemetrystore.Config, hookFactories ...factory.ProviderFactory[telemetrystore.TelemetryStoreHook, telemetrystore.Config]) (telemetrystore.TelemetryStore, error) {
 	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/telemetrystore/datastoretelemetrystore")
 
-	options, err := parseDSNWithZT(config.Datastore.DSN)
-	if err != nil {
-		return nil, err
-	}
-	options.MaxIdleConns = config.Connection.MaxIdleConns
-	options.MaxOpenConns = config.Connection.MaxOpenConns
-	options.DialTimeout = config.Connection.DialTimeout
-	// This is to avoid the driver decoding issues with JSON columns
-	options.Settings["output_format_native_write_json_as_string"] = 1
+	var (
+		chConn datastore.Conn
+		err    error
+	)
+	if IsZAPDSN(config.Datastore.DSN) {
+		chConn, err = openZAPConn(config.Datastore.DSN, config.Connection)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		options, err := parseDSNWithZT(config.Datastore.DSN)
+		if err != nil {
+			return nil, err
+		}
+		options.MaxIdleConns = config.Connection.MaxIdleConns
+		options.MaxOpenConns = config.Connection.MaxOpenConns
+		options.DialTimeout = config.Connection.DialTimeout
+		// This is to avoid the driver decoding issues with JSON columns
+		options.Settings["output_format_native_write_json_as_string"] = 1
 
-	chConn, err := datastore.Open(options)
-	if err != nil {
-		return nil, err
+		chConn, err = datastore.Open(options)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	hooks := make([]telemetrystore.TelemetryStoreHook, len(hookFactories))
@@ -256,7 +267,12 @@ func (p *provider) AsyncInsert(ctx context.Context, query string, wait bool, arg
 	event := telemetrystore.NewQueryEvent(query, args)
 
 	ctx = telemetrystore.WrapBeforeQuery(p.hooks, ctx, event)
-	err := p.datastoreConn.Exec(datastore.Context(ctx, datastore.WithAsync(wait)), query, args...)
+	var err error
+	if _, isZAP := p.datastoreConn.(*zapConn); isZAP {
+		err = p.datastoreConn.AsyncInsert(ctx, query, wait, args...)
+	} else {
+		err = p.datastoreConn.Exec(datastore.Context(ctx, datastore.WithAsync(wait)), query, args...)
+	}
 
 	event.Err = err
 	telemetrystore.WrapAfterQuery(p.hooks, ctx, event)
