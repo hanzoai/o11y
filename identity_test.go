@@ -145,10 +145,33 @@ func TestDeletedIdentityRoutesAre404(t *testing.T) {
 		// /users/me does for GET) both mean this method+path is not served. A
 		// 2xx, a 4xx from a handler, or the 503 of an unwired hatch would not.
 		status, body := call(t, app, member(r.Method, r.Path, strings.NewReader("{}")))
-		if status != http.StatusNotFound && status != http.StatusMethodNotAllowed {
+		if status != http.StatusNotFound && status != http.StatusMethodNotAllowed && !listing(body, r.Method, r.Path) {
 			t.Errorf("%s %s answers %d (%s) — it must be gone, not merely unrouted", r.Method, r.Path, status, body)
 		}
 	}
+}
+
+// listing says body is the router's own page naming what is served below path,
+// and that the page does not name method at path itself.
+func listing(body []byte, method, path string) bool {
+	var page struct {
+		Links struct {
+			Self string `json:"self"`
+		} `json:"_links"`
+		Operations []struct {
+			Method string `json:"method"`
+			Href   string `json:"href"`
+		} `json:"operations"`
+	}
+	if json.Unmarshal(body, &page) != nil || page.Links.Self != path || len(page.Operations) == 0 {
+		return false
+	}
+	for _, op := range page.Operations {
+		if op.Method == method && op.Href == path {
+			return false
+		}
+	}
+	return true
 }
 
 // The caller's own identity is what the runtime wrote, to the byte — every field

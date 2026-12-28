@@ -198,11 +198,7 @@ export async function runSmoke(rawOptions = {}) {
   let health = null
   let traceQuery = null
   if (options.verifyQuery && options.queryUrl) {
-    try {
-      health = await queryEndpoint(options.queryUrl, '/v1/o11y/v1/health', options)
-    } catch {
-      health = await queryEndpoint(options.queryUrl, '/api/v1/health', options)
-    }
+    health = await queryEndpoint(options.queryUrl, '/v1/o11y/health', options)
     traceQuery = await queryEndpoint(options.queryUrl, `/v1/o11y/traces/${traceId}`, options)
   }
 
@@ -274,7 +270,7 @@ export async function runSelfTest() {
       authorization: req.headers.authorization,
       orgId: req.headers['x-org-id'],
     })
-    if (req.method === 'GET' && (req.url === '/v1/o11y/v1/health' || req.url === '/api/v1/health')) {
+    if (req.method === 'GET' && req.url === '/v1/o11y/health') {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ status: 'ok' }))
       return
