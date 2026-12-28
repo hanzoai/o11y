@@ -149,21 +149,6 @@ type TTLSetting struct {
 	Condition      string `bun:"condition,type:text"`
 }
 
-type TTLParams struct {
-	Type                  string
-	ColdStorageVolume     string
-	ToColdStorageDuration int64
-	DelDuration           int64
-}
-
-type CustomRetentionTTLParams struct {
-	Type                      string                `json:"type"`
-	DefaultTTLDays            int                   `json:"defaultTTLDays"`
-	TTLConditions             []CustomRetentionRule `json:"ttlConditions"`
-	ColdStorageVolume         string                `json:"coldStorageVolume,omitempty"`
-	ToColdStorageDurationDays int64                 `json:"coldStorageDurationDays,omitempty"`
-}
-
 type GetTTLParams struct {
 	Type string
 }
@@ -179,10 +164,6 @@ type GetCustomRetentionTTLResponse struct {
 	TTLConditions      []CustomRetentionRule `json:"ttl_conditions,omitempty"`
 	ColdStorageVolume  string                `json:"cold_storage_volume,omitempty"`
 	ColdStorageTTLDays int                   `json:"cold_storage_ttl_days,omitempty"`
-}
-
-type CustomRetentionTTLResponse struct {
-	Message string `json:"message"`
 }
 
 type TTLStatusItem struct {

@@ -8,7 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"hanzo.ai/o11y/pkg/types"
 	"hanzo.ai/o11y/pkg/types/errortrackingtypes"
 	"hanzo.ai/o11y/pkg/valuer"
 )
@@ -104,27 +103,6 @@ func TestStore_OptimisticUpdateConflict(t *testing.T) {
 	stale.UpdatedAt = time.Now().UTC()
 	err = moduleStore(mod).UpdateIssue(ctx, stale, staleVersion)
 	require.Error(t, err, "a stale-version write must conflict, not clobber")
-}
-
-// --- retention/TTL ---
-
-func TestStore_DeleteStale(t *testing.T) {
-	ctx := context.Background()
-	s := NewStore(newTestStore(t))
-	org := valuer.GenerateUUID()
-
-	old := &errortrackingtypes.Issue{Identifiable: types.Identifiable{ID: valuer.GenerateUUID()}, OrgID: org, Fingerprint: "old", Type: "E", Level: "error", Status: errortrackingtypes.StatusResolved, FirstSeen: time.Now().Add(-100 * 24 * time.Hour), LastSeen: time.Now().Add(-100 * 24 * time.Hour), Count: 1}
-	recent := &errortrackingtypes.Issue{Identifiable: types.Identifiable{ID: valuer.GenerateUUID()}, OrgID: org, Fingerprint: "new", Type: "E", Level: "error", Status: errortrackingtypes.StatusUnresolved, FirstSeen: time.Now(), LastSeen: time.Now(), Count: 1}
-	_, err := s.UpsertIssues(ctx, org, []*errortrackingtypes.Issue{old, recent}, 100)
-	require.NoError(t, err)
-
-	n, err := s.DeleteStale(ctx, time.Now().Add(-90*24*time.Hour))
-	require.NoError(t, err)
-	assert.Equal(t, int64(1), n, "only the stale issue is purged")
-
-	_, total, err := s.ListIssues(ctx, org, &errortrackingtypes.IssuesQuery{})
-	require.NoError(t, err)
-	assert.Equal(t, 1, total)
 }
 
 func strp(s string) *string { return &s }

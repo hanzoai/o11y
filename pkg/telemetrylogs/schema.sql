@@ -47,7 +47,7 @@
 -- The query's `number_value IS NOT NULL` degrades to a constant-true no-op, and the
 -- real filter is the `numberValue != 0` guard at metadata.go:1689.
 --
--- PARTITION BY month (never the tenant) so TTL can drop whole parts. A value seen in
+-- PARTITION BY month (never the tenant). A value seen in
 -- two months exists in two partitions, since ReplacingMergeTree only dedups within a
 -- partition — harmless, because every read of this table is a SELECT DISTINCT.
 CREATE TABLE IF NOT EXISTS event.log_attribute
@@ -63,8 +63,7 @@ CREATE TABLE IF NOT EXISTS event.log_attribute
 ENGINE = ReplacingMergeTree(unix_milli)
 PARTITION BY toYYYYMM(toDateTime(unix_milli / 1000))
 ORDER BY (org, tag_key, tag_type, tag_data_type, string_value, number_value)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- ---------------------------------------------------------------------------
 -- log_key — attribute KEY autocomplete: the distinct (name, datatype) pairs seen as
@@ -80,8 +79,7 @@ SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
 -- (org, name, datatype) in twelve partitions a year and break the dedup that is this
 -- table's whole reason for existing — a monotonically growing table where a fixed-size
 -- one belongs. The scale rule forbidding a partition key exists to stop unbounded part
--- sets; one part set is the strictest possible compliance with it. No TTL for the same
--- reason: an attribute key going stale is not a storage problem.
+-- sets; one part set is the strictest possible compliance with it.
 --
 -- ORDER BY (org, name, datatype) matches the read exactly: WHERE is equality-or-ILIKE
 -- on name then equality on datatype, and the GROUP BY is (name, datatype), so the
@@ -147,7 +145,7 @@ SETTINGS index_granularity = 8192;
 --
 -- seen_at_ts_bucket_start is unix SECONDS, not millis — statement_builder_test.go
 -- pins start 1747947419s against bucket 1747945619, a 1800s lookback — so the
--- partition and TTL expressions take it as-is with no /1000.
+-- partition expressions take it as-is with no /1000.
 CREATE TABLE IF NOT EXISTS event.log_resource
 (
     `org`                     LowCardinality(String),
@@ -159,5 +157,4 @@ CREATE TABLE IF NOT EXISTS event.log_resource
 ENGINE = ReplacingMergeTree
 PARTITION BY toYYYYMM(toDateTime(seen_at_ts_bucket_start))
 ORDER BY (org, seen_at_ts_bucket_start, fingerprint)
-TTL toDateTime(seen_at_ts_bucket_start) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;

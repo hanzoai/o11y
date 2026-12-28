@@ -28,21 +28,12 @@
 --     high-cardinality NON-prefix column. A JOIN key gets none: ClickHouse
 --     probes the build side of a hash join and never consults a skip index, so
 --     an index there is write amplification that is never read.
---   * TTL ... SETTINGS ttl_only_drop_parts = 1 -> drop whole parts, never rewrite.
+--   * No TTL: telemetry is kept. datastoretelemetrystore.Keep removes one at startup.
 --   * No ReplicatedMergeTree — there is no ZooKeeper on this deployment.
 --
--- Note on PARTITION BY toDate(...), not toYYYYMM(...). Two reasons, both
--- functional rather than stylistic:
---   1. metric_buffer and series_buffer have a 24h TTL. ttl_only_drop_parts = 1
---      drops a WHOLE part or nothing, so a monthly part cannot be dropped until
---      the whole month has expired — a "24h buffer" would hold up to 60 days.
---      Day-granular parts are what make a sub-day TTL mean anything.
---   2. The six sample/series tables must age out in lockstep with the deployed
---      metric/series family, which is toDate + 30d. metricsexplorer and
---      inframonitoring UNION a series* read with a series_reduced read; if the
---      reduced arm lingered a month longer it would list metrics whose raw data
---      is already gone.
--- The rule this protects — never put the tenant in PARTITION BY — is honoured:
+-- PARTITION BY toDate(...), like the deployed metric/series family, so a day of any
+-- of these tables lines up with the same day of the others.
+-- The rule — never put the tenant in PARTITION BY — is honoured:
 -- org appears in no partition expression. Worst-case part-set here is ~30 daily
 -- partitions per table for ONE partition set shared by all tenants, well inside
 -- what merges want.
@@ -101,8 +92,7 @@ CREATE TABLE IF NOT EXISTS event.metric_attribute
 ENGINE = AggregatingMergeTree
 PARTITION BY toDate(last_reported_unix_milli / 1000)
 ORDER BY (org, metric_name, attr_name, attr_type, attr_datatype, attr_string_value)
-TTL toDateTime(last_reported_unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- ---------------------------------------------------------------------------
 -- metric_buffer — raw ~24h sample buffer for reduced metrics.
@@ -124,8 +114,7 @@ SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
 -- WINDOW PARTITION BY fingerprint and need physically fingerprint-ordered rows.
 -- No skip index: fingerprint here is a JOIN key, never an IN lookup.
 --
--- TTL 1 DAY is the whole point of the table — WhichSamplesTableToUse only
--- reaches for it when start >= now-1d.
+-- WhichSamplesTableToUse reaches for it when start >= now-1d.
 CREATE TABLE IF NOT EXISTS event.metric_buffer
 (
     `org`                    LowCardinality(String) DEFAULT '',
@@ -141,8 +130,7 @@ CREATE TABLE IF NOT EXISTS event.metric_buffer
 ENGINE = ReplacingMergeTree(inserted_at_unix_milli)
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, env, temporality, metric_name, fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 1 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- ---------------------------------------------------------------------------
 -- series_buffer — series dimension for the buffer.
@@ -190,8 +178,7 @@ CREATE TABLE IF NOT EXISTS event.series_buffer
 ENGINE = ReplacingMergeTree(inserted_at_unix_milli)
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, env, temporality, metric_name, fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 1 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- ---------------------------------------------------------------------------
 -- metric_reduced_last — 60s pre-aggregated samples for gauge-like reduced series.
@@ -231,8 +218,7 @@ CREATE TABLE IF NOT EXISTS event.metric_reduced_last
 ENGINE = ReplacingMergeTree(computed_at)
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, metric_name, reduced_fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- ---------------------------------------------------------------------------
 -- metric_reduced_sum — 60s pre-aggregated samples for counter/histogram reduced
@@ -261,8 +247,7 @@ CREATE TABLE IF NOT EXISTS event.metric_reduced_sum
 ENGINE = ReplacingMergeTree(computed_at)
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, metric_name, reduced_fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- ---------------------------------------------------------------------------
 -- series_reduced — series dimension for reduced (label-dropped) metrics.
@@ -306,8 +291,7 @@ CREATE TABLE IF NOT EXISTS event.series_reduced
 ENGINE = ReplacingMergeTree(inserted_at_unix_milli)
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, env, temporality, metric_name, fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- ---------------------------------------------------------------------------
 -- histogram — exponential-histogram sketch points.
@@ -349,8 +333,7 @@ CREATE TABLE IF NOT EXISTS event.histogram
 ENGINE = ReplacingMergeTree(inserted_at_unix_milli)
 PARTITION BY toDate(unix_milli / 1000)
 ORDER BY (org, env, temporality, metric_name, fingerprint, unix_milli)
-TTL toDateTime(unix_milli / 1000) + INTERVAL 30 DAY
-SETTINGS index_granularity = 8192, ttl_only_drop_parts = 1;
+SETTINGS index_granularity = 8192;
 
 -- ---------------------------------------------------------------------------
 -- NOT CREATED: event.reduction.

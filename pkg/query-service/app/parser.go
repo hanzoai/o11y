@@ -40,7 +40,6 @@ import (
 	"hanzo.ai/o11y/pkg/query-service/postprocess"
 	"hanzo.ai/o11y/pkg/query-service/utils"
 	querytemplate "hanzo.ai/o11y/pkg/query-service/utils/queryTemplate"
-	"hanzo.ai/o11y/pkg/types/retentiontypes"
 	dsVariables "hanzo.ai/o11y/pkg/variables/datastore"
 )
 
@@ -417,66 +416,6 @@ func parseTime(param string, r *http.Request) (*time.Time, error) {
 
 	return &timeFmt, nil
 
-}
-
-func parseTTLParams(r *http.Request) (*retentiontypes.TTLParams, error) {
-
-	// make sure either of the query params are present
-	typeTTL := r.URL.Query().Get("type")
-	delDuration := r.URL.Query().Get("duration")
-	coldStorage := r.URL.Query().Get("coldStorage")
-	toColdDuration := r.URL.Query().Get("toColdDuration")
-
-	if len(typeTTL) == 0 || len(delDuration) == 0 {
-		return nil, fmt.Errorf("type and duration param cannot be empty from the query")
-	}
-
-	// Validate the type parameter
-	if typeTTL != retentiontypes.TraceTTL && typeTTL != retentiontypes.MetricsTTL && typeTTL != retentiontypes.LogsTTL {
-		return nil, fmt.Errorf("type param should be metrics|traces|logs, got %v", typeTTL)
-	}
-
-	// Validate the TTL duration.
-	durationParsed, err := time.ParseDuration(delDuration)
-	if err != nil || durationParsed.Seconds() <= 0 {
-		return nil, fmt.Errorf("not a valid TTL duration %v", delDuration)
-	}
-
-	var toColdParsed time.Duration
-
-	// If some cold storage is provided, validate the cold storage move TTL.
-	if len(coldStorage) > 0 {
-		toColdParsed, err = time.ParseDuration(toColdDuration)
-		if err != nil || toColdParsed.Seconds() <= 0 {
-			return nil, fmt.Errorf("not a valid toCold TTL duration %v", toColdDuration)
-		}
-		if toColdParsed.Seconds() != 0 && toColdParsed.Seconds() >= durationParsed.Seconds() {
-			return nil, fmt.Errorf("delete TTL should be greater than cold storage move TTL")
-		}
-	}
-
-	return &retentiontypes.TTLParams{
-		Type:                  typeTTL,
-		DelDuration:           int64(durationParsed.Seconds()),
-		ColdStorageVolume:     coldStorage,
-		ToColdStorageDuration: int64(toColdParsed.Seconds()),
-	}, nil
-}
-
-func parseGetTTL(r *http.Request) (*retentiontypes.GetTTLParams, error) {
-
-	typeTTL := r.URL.Query().Get("type")
-
-	if len(typeTTL) == 0 {
-		return nil, fmt.Errorf("type param cannot be empty from the query")
-	} else {
-		// Validate the type parameter
-		if typeTTL != retentiontypes.TraceTTL && typeTTL != retentiontypes.MetricsTTL && typeTTL != retentiontypes.LogsTTL {
-			return nil, fmt.Errorf("type param should be metrics|traces|logs, got %v", typeTTL)
-		}
-	}
-
-	return &retentiontypes.GetTTLParams{Type: typeTTL}, nil
 }
 
 func parseAggregateAttributeRequest(r *http.Request) (*v3.AggregateAttributeRequest, error) {

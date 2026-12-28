@@ -2,7 +2,6 @@ package errortrackingtypes
 
 import (
 	"context"
-	"time"
 
 	"hanzo.ai/o11y/pkg/valuer"
 )
@@ -26,7 +25,4 @@ type Store interface {
 	// OPTIMISTIC concurrency: it writes only when the row's version still equals
 	// expectedVersion, bumping it. A stale version is a conflict, not a silent clobber.
 	UpdateIssue(ctx context.Context, issue *Issue, expectedVersion int64) error
-
-	// DeleteStale purges issues whose last_seen predates cutoff (retention/TTL sweep).
-	DeleteStale(ctx context.Context, cutoff time.Time) (int64, error)
 }

@@ -64,7 +64,6 @@ func mountPlatform(app *zip.App) {
 	g.Get("/metric/metric_metadata", legacyMetricMetadata)
 
 	// routes_settings.go
-	g.Post("/settings/ttl", setRetention)
 	g.Get("/settings/ttl", retention)
 	g.Post("/settings/apdex", setApdex)
 	g.Get("/settings/apdex", apdex)
@@ -235,17 +234,6 @@ func legacyMetricMetadata(ctx context.Context, in *O11yMetricMetadataIn) (*O11yM
 		"metricName", in.MetricName,
 		"serviceName", in.ServiceName,
 	), nil, out)
-}
-
-// setRetention sets the org's retention policy for one signal: the default TTL
-// in days, ordered per-label retention rules, and optional cold-storage
-// settings.
-//
-// Admin only, as the mux tree has always gated it (AdminAccess); the runtime's
-// own gate enforces it.
-func setRetention(ctx context.Context, in *O11yRetentionSetIn) (*O11yRetentionSetOut, error) {
-	out := new(O11yRetentionSetOut)
-	return out, relay(ctx, nil, in, out)
 }
 
 // retention returns the org's current retention policy: default TTL, custom
@@ -458,20 +446,6 @@ type O11yMetricMetadataIn struct {
 	MetricName string `json:"metricName"`
 	// ServiceName scopes the metadata to the metric as one service reports it.
 	ServiceName string `json:"serviceName,omitempty"`
-}
-
-// O11yRetentionSetIn is one signal's retention policy.
-type O11yRetentionSetIn struct {
-	// Type is the signal the policy applies to — traces, metrics or logs.
-	Type string `json:"type"`
-	// DefaultTTLDays is the retention for data no rule matches, in days.
-	DefaultTTLDays int `json:"defaultTTLDays"`
-	// TTLConditions are ordered per-label rules; the first matching rule wins.
-	TTLConditions []O11yRetentionRule `json:"ttlConditions,omitempty"`
-	// ColdStorageVolume names the volume aged data moves to, when set.
-	ColdStorageVolume string `json:"coldStorageVolume,omitempty"`
-	// ColdStorageDurationDays is how old data must be before it moves, in days.
-	ColdStorageDurationDays int64 `json:"coldStorageDurationDays,omitempty"`
 }
 
 // O11yApdexSetIn is one service's apdex settings.
@@ -766,12 +740,6 @@ type O11yPodOnboarding struct {
 	HasCronjobName bool `json:"hasCronjobName"`
 	// HasJobName says whether the job label is present.
 	HasJobName bool `json:"hasJobName"`
-}
-
-// O11yRetentionSetOut acknowledges a retention change.
-type O11yRetentionSetOut struct {
-	// Message says what was done.
-	Message string `json:"message"`
 }
 
 // O11yRetentionOut is the org's retention policy.

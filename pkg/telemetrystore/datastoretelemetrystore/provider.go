@@ -156,6 +156,7 @@ func New(ctx context.Context, providerSettings factory.ProviderSettings, config 
 		cluster:       config.Datastore.Cluster,
 		hooks:         hooks,
 	}
+	go p.keep(context.WithoutCancel(ctx))
 	return p, nil
 }
 

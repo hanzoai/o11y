@@ -224,19 +224,6 @@ func (s *store) UpdateIssue(ctx context.Context, issue *errortrackingtypes.Issue
 	return nil
 }
 
-func (s *store) DeleteStale(ctx context.Context, cutoff time.Time) (int64, error) {
-	res, err := s.sqlstore.
-		BunDBCtx(ctx).
-		NewDelete().
-		Model((*errortrackingtypes.Issue)(nil)).
-		Where("last_seen < ?", cutoff).
-		Exec(ctx)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
-}
-
 // sortColumn maps the API sort key to a safe ORDER BY expression (never user text).
 func sortColumn(sort string) string {
 	switch sort {

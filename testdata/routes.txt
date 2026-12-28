@@ -267,7 +267,6 @@ POST /v1/o11y/service_accounts/:id/keys
 POST /v1/o11y/service_accounts/:id/roles
 POST /v1/o11y/services
 POST /v1/o11y/settings/apdex
-POST /v1/o11y/settings/ttl
 POST /v1/o11y/span_mapper_groups
 POST /v1/o11y/span_mapper_groups/:groupId/span_mappers
 POST /v1/o11y/span_percentile

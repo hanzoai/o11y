@@ -4041,21 +4041,6 @@ func init() {
 			"O11yMessage.data":                  "Data is the acknowledgment message.",
 		},
 	})
-	zip.Describe("POST /v1/o11y/settings/ttl", zip.Doc{
-		Description: "Sets the org's retention policy for one signal: the default TTL\nin days, ordered per-label retention rules, and optional cold-storage\nsettings.\n\nAdmin only, as the mux tree has always gated it (AdminAccess); the runtime's\nown gate enforces it.",
-		Fields: map[string]string{
-			"O11yRetentionMatch.key":                     "Key is the label to test.",
-			"O11yRetentionMatch.values":                  "Values are the label values the rule matches.",
-			"O11yRetentionRule.conditions":               "Conditions all have to hold for the rule to match.",
-			"O11yRetentionRule.ttlDays":                  "TTLDays is the retention applied when it does, in days.",
-			"O11yRetentionSetIn.coldStorageDurationDays": "ColdStorageDurationDays is how old data must be before it moves, in days.",
-			"O11yRetentionSetIn.coldStorageVolume":       "ColdStorageVolume names the volume aged data moves to, when set.",
-			"O11yRetentionSetIn.defaultTTLDays":          "DefaultTTLDays is the retention for data no rule matches, in days.",
-			"O11yRetentionSetIn.ttlConditions":           "TTLConditions are ordered per-label rules; the first matching rule wins.",
-			"O11yRetentionSetIn.type":                    "Type is the signal the policy applies to — traces, metrics or logs.",
-			"O11yRetentionSetOut.message":                "Message says what was done.",
-		},
-	})
 	zip.Describe("POST /v1/o11y/span_mapper_groups", zip.Doc{
 		Description: "Creates a mapping group: the name it is known by, the\nspan and resource attributes whose presence selects a span into it, and\nwhether it is on.\n\nCallers need the admin role; the runtime's own gate enforces it.",
 		Fields: map[string]string{

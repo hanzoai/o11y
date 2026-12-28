@@ -30,7 +30,6 @@ import (
 	"hanzo.ai/o11y/pkg/licensing"
 	"hanzo.ai/o11y/pkg/o11y"
 	"hanzo.ai/o11y/pkg/query-service/app/integrations"
-	"hanzo.ai/o11y/pkg/types/retentiontypes"
 	"hanzo.ai/o11y/pkg/valuer"
 
 	"github.com/gorilla/websocket"
@@ -1058,30 +1057,6 @@ func (aH *APIHandler) getErrorFromGroupID(w http.ResponseWriter, r *http.Request
 	result, apiErr := aH.reader.GetErrorFromGroupID(r.Context(), query)
 	if apiErr != nil {
 		RespondError(w, apiErr, nil)
-		return
-	}
-
-	aH.WriteJSON(w, r, result)
-}
-
-func (aH *APIHandler) setCustomRetentionTTL(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	claims, errv2 := authtypes.ClaimsFromContext(ctx)
-	if errv2 != nil {
-		render.Error(w, errors.Newf(errors.TypeInternal, errors.CodeInternal, "failed to get org id from context"))
-		return
-	}
-
-	var params retentiontypes.CustomRetentionTTLParams
-	if err := json.NewDecoder(r.Body).Decode(&params); err != nil {
-		render.Error(w, errors.Newf(errors.TypeInvalidInput, errors.CodeInvalidInput, "Invalid data"))
-		return
-	}
-
-	// Context is not used here as TTL is long duration DB operation
-	result, apiErr := aH.reader.SetTTLV2(context.Background(), claims.OrgID, &params)
-	if apiErr != nil {
-		render.Error(w, errors.New(errors.TypeInvalidInput, errors.CodeInternal, apiErr.Error()))
 		return
 	}
 

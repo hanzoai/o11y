@@ -1,11 +1,6 @@
 package o11y
 
 import (
-	"os"
-	"strconv"
-	"strings"
-	"time"
-
 	"hanzo.ai/o11y/pkg/alertmanager"
 	"hanzo.ai/o11y/pkg/alertmanager/o11yalertmanager"
 	"hanzo.ai/o11y/pkg/analytics"
@@ -151,16 +146,4 @@ func NewHandlers(
 		SentryHandler:           implsentry.NewHandler(modules.Sentry),
 		StatsHandler:            statsreporter.NewHandler(statsAggregator),
 	}
-}
-
-// errorTrackingRetention is the age past which resolved-or-stale issues are swept.
-// Default 90 days; O11Y_ERRORTRACKING_RETENTION_DAYS overrides; 0 disables the sweep.
-func errorTrackingRetention() time.Duration {
-	days := 90
-	if v := strings.TrimSpace(os.Getenv("O11Y_ERRORTRACKING_RETENTION_DAYS")); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			days = n
-		}
-	}
-	return time.Duration(days) * 24 * time.Hour
 }

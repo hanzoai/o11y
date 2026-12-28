@@ -18,37 +18,15 @@ const (
 	// against a fingerprint-explosion DoS. New fingerprints past the cap are dropped
 	// at ingest; existing issues keep counting.
 	maxIssuesPerOrg = 10000
-
-	// retentionSweepInterval is how often the (optional) TTL sweeper runs.
-	retentionSweepInterval = 6 * time.Hour
 )
 
 type module struct {
-	store     errortrackingtypes.Store
-	retention time.Duration
+	store errortrackingtypes.Store
 }
 
-// Option configures the module at construction.
-type Option func(*module)
-
-// WithRetention enables a background TTL sweep that purges issues whose last_seen
-// predates the given age. Zero (the default) disables the sweeper — so tests that
-// construct a module never spawn a goroutine.
-func WithRetention(d time.Duration) Option {
-	return func(m *module) { m.retention = d }
-}
-
-// NewModule wires the issue store. When a positive retention is configured it
-// starts the TTL sweeper.
-func NewModule(store errortrackingtypes.Store, opts ...Option) errortracking.Module {
-	m := &module{store: store}
-	for _, o := range opts {
-		o(m)
-	}
-	if m.retention > 0 {
-		go m.retentionLoop(context.Background())
-	}
-	return m
+// NewModule serves the issue lifecycle over store. An issue is kept for good.
+func NewModule(store errortrackingtypes.Store) errortracking.Module {
+	return &module{store: store}
 }
 
 // Ingest groups a batch of occurrences into their issues. Occurrences are FIRST
@@ -131,19 +109,6 @@ func (m *module) UpdateIssue(ctx context.Context, orgID, id valuer.UUID, in *err
 	}
 	issue.Version = expectedVersion + 1
 	return issue, nil
-}
-
-func (m *module) retentionLoop(ctx context.Context) {
-	t := time.NewTicker(retentionSweepInterval)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			_, _ = m.store.DeleteStale(ctx, nowUTC().Add(-m.retention))
-		}
-	}
 }
 
 // occurrenceGroup is the per-fingerprint rollup of a batch.
