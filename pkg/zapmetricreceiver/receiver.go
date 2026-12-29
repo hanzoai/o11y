@@ -177,7 +177,7 @@ func New(cfg Config) (*Receiver, error) {
 
 	if cfg.RequirePurePQ {
 		var err error
-		tlsCfg, err = strictServerTLS(tlsCfg)
+		tlsCfg, err = zappqtls.StrictServerTLS(tlsCfg)
 		if err != nil {
 			return nil, err
 		}

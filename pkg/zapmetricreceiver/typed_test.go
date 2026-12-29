@@ -12,6 +12,7 @@ import (
 	"os"
 	"testing"
 
+	"hanzo.ai/o11y/pkg/zappqtls"
 	"lux.network/zap"
 )
 
@@ -81,7 +82,7 @@ func TestBinaryOnlyRejectsLegacy(t *testing.T) {
 }
 func TestStrictServerRejectsIncompleteTLS(t *testing.T) {
 	for _, cfg := range []*tls.Config{nil, {}} {
-		if _, err := strictServerTLS(cfg); err == nil {
+		if _, err := zappqtls.StrictServerTLS(cfg); err == nil {
 			t.Fatal("accepted incomplete TLS")
 		}
 	}
