@@ -2113,19 +2113,24 @@ func (r *DatastoreReader) GetCountOfThings(ctx context.Context, query string) (u
 }
 
 func (r *DatastoreReader) GetActiveHostsFromMetricMetadata(ctx context.Context, metricNames []string, hostNameAttr string, sinceUnixMilli int64) (map[string]bool, error) {
+	tenant, err := authtypes.TenantFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	activeHosts := map[string]bool{}
 
 	query := fmt.Sprintf(
 		`SELECT DISTINCT attr_string_value
 		FROM %s.%s
-		WHERE metric_name IN @metricNames
+		WHERE org = @org AND metric_name IN @metricNames
 		  AND attr_name = @attrName
 		  AND last_reported_unix_milli >= @sinceUnixMilli`,
 		o11yMetricDBName,
-		constants.O11Y_METADATA_TABLENAME,
+		telemetrymetrics.AttributeTableName,
 	)
 
 	rows, err := r.db.Query(ctx, query,
+		datastore.Named("org", tenant),
 		datastore.Named("metricNames", metricNames),
 		datastore.Named("attrName", hostNameAttr),
 		datastore.Named("sinceUnixMilli", sinceUnixMilli),
@@ -2968,8 +2973,8 @@ func (r *DatastoreReader) listRows(ctx context.Context, query string, args ...an
 
 }
 
-// GetHostMetricsExistenceAndEarliestTime returns (count, minFirstReportedUnixMilli, error) for the given host metric names
-// from distributed_metadata. When count is 0, minFirstReportedUnixMilli is 0.
+// GetMetricsExistenceAndEarliestTime returns (count, minFirstReportedUnixMilli, error) for the given host metric names
+// from this tenant's metric attributes. When count is 0, minFirstReportedUnixMilli is 0.
 func (r *DatastoreReader) GetMetricsExistenceAndEarliestTime(ctx context.Context, metricNames []string) (uint64, uint64, error) {
 	ctx = ctxtypes.NewContextWithCommentVals(ctx, map[string]string{
 		instrumentationtypes.TelemetrySignal:  telemetrytypes.SignalMetrics.StringValue(),
@@ -2980,14 +2985,19 @@ func (r *DatastoreReader) GetMetricsExistenceAndEarliestTime(ctx context.Context
 		return 0, 0, nil
 	}
 
+	tenant, err := authtypes.TenantFromContext(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+
 	query := fmt.Sprintf(
 		`SELECT count(*) AS cnt, min(first_reported_unix_milli) AS min_first_reported
 		FROM %s.%s
-		WHERE metric_name IN @metric_names`,
-		constants.O11Y_METRIC_DBNAME, constants.O11Y_METADATA_TABLENAME)
+		WHERE org = @org AND metric_name IN @metric_names`,
+		o11yMetricDBName, telemetrymetrics.AttributeTableName)
 
 	var count, minFirstReported uint64
-	err := r.db.QueryRow(ctx, query, datastore.Named("metric_names", metricNames)).Scan(&count, &minFirstReported)
+	err = r.db.QueryRow(ctx, query, datastore.Named("org", tenant), datastore.Named("metric_names", metricNames)).Scan(&count, &minFirstReported)
 	if err != nil {
 		r.logger.Error("error getting host metrics existence and earliest time", errorsV2.Attr(err))
 		return 0, 0, err

@@ -139,8 +139,6 @@ const (
 	// The metadata pair is NOT the plane: o11y_metadata still has a live writer.
 	O11Y_ATTRIBUTES_METADATA_TABLENAME       = telemetrymetadata.AttributesMetadataTableName
 	O11Y_ATTRIBUTES_METADATA_LOCAL_TABLENAME = telemetrymetadata.AttributesMetadataLocalTableName
-	O11Y_METADATA_TABLENAME                  = "distributed_metadata"
-	O11Y_METADATA_LOCAL_TABLENAME            = "metadata"
 )
 
 // RETIRED — the v2 span index. It was dropped with o11y_traces and the event
