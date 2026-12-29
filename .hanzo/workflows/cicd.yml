@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 jobs:
   cicd:
-    uses: hanzoai/ci/.github/workflows/build.yml@v1.0.117
+    uses: hanzoai/ci/.github/workflows/build.yml@64be3ae4bf32638890db57e0f4279ab8378cc921
     with:
       # Only linux-amd64 gates: the o11y pod runs on amd64 (nodeSelector
       # kubernetes.io/arch: amd64), and the one arm64 node is shared with every

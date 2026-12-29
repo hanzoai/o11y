@@ -13,22 +13,15 @@ serving o11y.hanzo.ai. A clean full fork of **latest O11y** (synced to upstream
 
 ## How this ships
 
-One way, and it runs on our own stack:
+Push to `git@git.hanzo.zt:hanzoai/o11y.git` with a Hanzo IAM certificate.
+Hanzo Factory runs `.hanzo/workflows/cicd.yml` using the pinned shared
+workflow. The root `hanzo.yml` runs the Go suite and builds both images.
+Hanzo Factory updates the GitHub mirror.
 
-    push  ->  github.com/hanzoai/o11y         (a mirror)
-      ->  git.hanzo.ai/hanzoai/o11y            CANONICAL
-              .hanzo/workflows/ci.yaml         go build + go test
-              .hanzo/workflows/docker.yaml     builds ghcr.io/hanzoai/o11y
-              .hanzo/workflows/docker-site.yaml builds ghcr.io/hanzoai/o11y-site
-      ->  hanzoai/universe crs/o11y-site.yaml  names the tag that is live
-      ->  hanzoai/operator                     reconciles the App
-      ->  hanzoai/static behind hanzoai/ingress serves the SPA
-
-**git.hanzo.ai is canonical; GitHub is a mirror.** Every build, check and deploy
-is a workflow under `.hanzo/workflows/`, which the forge reads. `.hanzo/workflows`
-uses GitHub Actions syntax, so a workflow moves between the two by changing
-directory and nothing else. There is no `.github/workflows/` — refs reach the
-forge by push, not by an Actions job.
+Cloud embeds the API. Update its Go dependency and closure to ship API
+changes to Platform. AI observation reads use the span attributes
+`gen_ai.system` and `gen_ai.hanzo.org_id` even before metadata arrives.
+Both the validated org slug and the event tenant remain mandatory.
 
 No GitHub Pages and no Cloudflare Pages. `Dockerfile.site` already ends at
 `FROM ghcr.io/hanzoai/static:v0.5.1` serving `frontend/build` on :3000, so the SPA
