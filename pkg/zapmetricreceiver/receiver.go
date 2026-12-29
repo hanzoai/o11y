@@ -4,10 +4,8 @@
 // Package zapmetricreceiver is the o11y-side endpoint of the ZAP-native
 // metric transport defined by luxfi/metric.
 //
-// Wire: luxfi/zap envelope, MsgType=MsgMetricBatch (=2), payload is
-// JSON-encoded MetricBatch (see luxfi/metric.MetricBatch for the type
-// definition). No protobuf, no OTLP, no gRPC — the ZAP envelope is the
-// only framing.
+// The receiver accepts typed v1 metric roots (0x82) and, during migration,
+// legacy JSON envelopes (2). BinaryOnly disables the legacy decoder.
 //
 // This sits alongside pkg/zapreceiver (which serves MsgSpanBatch=1).
 // Both bind the same canonical o11y ZAP port (:4317) but a single
@@ -90,6 +88,10 @@ type Handler func(ctx context.Context, batch *MetricBatch) error
 
 // Config drives the receiver.
 type Config struct {
+	// BinaryOnly rejects legacy JSON envelopes after exporter migration.
+	BinaryOnly bool
+	// RequirePurePQ enforces ML-DSA mTLS and ML-KEM-1024 even on loopback.
+	RequirePurePQ bool
 	// Listen is where the ZAP server binds. A host:port binds TCP; a path —
 	// anything starting /, ./, ../ or @ — binds a unix socket, because zap
 	// reads the address's form to choose the network. Empty defaults to
@@ -159,12 +161,11 @@ func New(cfg Config) (*Receiver, error) {
 	// loopback TCP today for no reason, unauthenticated on 0.0.0.0. Over a
 	// socket the filesystem's own permissions decide who may write, which is
 	// the discipline the rest of the plane already keeps (0700 dir, 0600 sock).
-	var tlsCfg *tls.Config
+	tlsCfg := cfg.TLS
 	if zap.Network(cfg.Listen) == "tcp" {
 		if _, err := portOf(cfg.Listen); err != nil {
 			return nil, fmt.Errorf("zapmetricreceiver: invalid Listen %q: %w", cfg.Listen, err)
 		}
-		tlsCfg = cfg.TLS
 		if tlsCfg == nil {
 			var err error
 			tlsCfg, err = zappqtls.ServerConfigForListen(cfg.Listen)
@@ -174,6 +175,13 @@ func New(cfg Config) (*Receiver, error) {
 		}
 	}
 
+	if cfg.RequirePurePQ {
+		var err error
+		tlsCfg, err = strictServerTLS(tlsCfg)
+		if err != nil {
+			return nil, err
+		}
+	}
 	r := &Receiver{
 		cfg:    cfg,
 		logger: cfg.Logger,
@@ -187,6 +195,7 @@ func New(cfg Config) (*Receiver, error) {
 		NoDiscovery: true,
 	})
 	r.node.Handle(MsgMetricBatch, r.handle)
+	r.node.Handle(MsgMetricBatchBinary, r.handle)
 	if err := r.node.Start(); err != nil {
 		return nil, fmt.Errorf("zapmetricreceiver: start node: %w", err)
 	}
@@ -213,12 +222,24 @@ func (r *Receiver) Stats() (batches, errors uint64) {
 }
 
 func (r *Receiver) handle(ctx context.Context, peerID string, msg *zap.Message) (*zap.Message, error) {
-	payload := msg.Root().Bytes(0)
 	var batch MetricBatch
-	if err := json.Unmarshal(payload, &batch); err != nil {
+	var err error
+	switch msg.Flags() >> 8 {
+	case MsgMetricBatchBinary:
+		batch, err = decodeBinary(msg)
+	case MsgMetricBatch:
+		if r.cfg.BinaryOnly {
+			err = errors.New("legacy metric batch disabled")
+		} else {
+			err = json.Unmarshal(msg.Root().Bytes(0), &batch)
+		}
+	default:
+		err = errors.New("unexpected metric message type")
+	}
+	if err != nil {
 		r.errors.Add(1)
 		r.logger.Warn("zapmetricreceiver: decode batch",
-			"peerID", peerID, "size", len(payload), "err", err)
+			"peerID", peerID, "size", msg.Size(), "err", err)
 		return nil, nil
 	}
 	if err := r.cfg.OnBatch(ctx, &batch); err != nil {

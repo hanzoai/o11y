@@ -47,9 +47,9 @@ func TestReceiver_DecodesBatch(t *testing.T) {
 		done = make(chan struct{}, 1)
 	)
 
-	port := freePort(t)
+	addr := filepath.Join(t.TempDir(), "metrics.sock")
 	rcv, err := New(Config{
-		Listen: fmt.Sprintf("127.0.0.1:%d", port),
+		Listen: addr,
 		NodeID: "test-rcv",
 		OnBatch: func(_ context.Context, b *MetricBatch) error {
 			mu.Lock()
@@ -78,7 +78,7 @@ func TestReceiver_DecodesBatch(t *testing.T) {
 		t.Fatalf("client start: %v", err)
 	}
 	defer cli.Stop()
-	if err := cli.ConnectDirect(fmt.Sprintf("127.0.0.1:%d", port)); err != nil {
+	if err := cli.ConnectDirect(addr); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 
@@ -155,9 +155,9 @@ func TestReceiver_DecodesBatch(t *testing.T) {
 // handler when the payload isn't valid JSON.
 func TestReceiver_DecodeError(t *testing.T) {
 	var called bool
-	port := freePort(t)
+	addr := filepath.Join(t.TempDir(), "metrics.sock")
 	rcv, err := New(Config{
-		Listen: fmt.Sprintf("127.0.0.1:%d", port),
+		Listen: addr,
 		NodeID: "test-rcv-err",
 		OnBatch: func(_ context.Context, _ *MetricBatch) error {
 			called = true
@@ -179,7 +179,7 @@ func TestReceiver_DecodeError(t *testing.T) {
 		t.Fatalf("client start: %v", err)
 	}
 	defer cli.Stop()
-	if err := cli.ConnectDirect(fmt.Sprintf("127.0.0.1:%d", port)); err != nil {
+	if err := cli.ConnectDirect(addr); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 
