@@ -9,7 +9,11 @@ import (
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
+	"github.com/uptrace/bun"
+	"github.com/uptrace/bun/migrate"
+
 	"hanzo.ai/o11y/pkg/factory"
+	"hanzo.ai/o11y/pkg/factory/factorytest"
 	"hanzo.ai/o11y/pkg/instrumentation/instrumentationtest"
 	"hanzo.ai/o11y/pkg/sqlmigration"
 	"hanzo.ai/o11y/pkg/sqlmigration/sqlmigrationtest"
@@ -47,7 +51,7 @@ func TestMigratorWithSqliteAndNoopMigration(t *testing.T) {
 	sqlstore.Mock().ExpectQuery("(.+) FROM migration").WillReturnRows(sqlstore.Mock().NewRows([]string{"id"}).AddRow(1))
 	sqlstore.Mock().ExpectQuery("INSERT INTO migration (.+)").WillReturnRows(sqlstore.Mock().NewRows([]string{"id", "migrated_at"}).AddRow(1, time.Now()))
 
-	sqlstore.Mock().ExpectExec("DELETE FROM migration_lock").WillReturnResult(sqlmock.NewResult(0, 1))
+	sqlstore.Mock().ExpectExec("DELETE FROM migration_lock WHERE table_name = .migration. AND id = 1").WillReturnResult(sqlmock.NewResult(0, 1))
 
 	require.NoError(t, migrator.Migrate(ctx))
 	require.NoError(t, sqlstore.Mock().ExpectationsWereMet())
@@ -84,10 +88,63 @@ func TestUnlockAfterCancellation(t *testing.T) {
 	m := New(ctx, settings, store, migrations, Config{}).(*migrator)
 	cancel()
 	release := errors.New("release failed")
-	store.Mock().ExpectExec("DELETE FROM migration_lock").WillReturnError(release)
+	store.Mock().ExpectExec("DELETE FROM migration_lock WHERE table_name = .migration. AND id = 1").WillReturnError(release)
 	result := ctx.Err()
-	m.unlock(ctx, &result)
+	m.release(ctx, 1, &result)
 	require.ErrorIs(t, result, context.Canceled)
 	require.ErrorIs(t, result, release)
 	require.NoError(t, store.Mock().ExpectationsWereMet())
+}
+
+// Query errors cannot be identified by Bun's "already locked" wrapper.
+// A real error must survive without another attempt or a DELETE.
+func TestMigrationLockAcquisitionError(t *testing.T) {
+	db := sqlstoretest.New(sqlstore.Config{Provider: "postgres"}, sqlmock.QueryMatcherRegexp)
+	mock := db.Mock()
+	fault := errors.New("write refused")
+	mock.ExpectQuery("INSERT INTO migration_lock").WillReturnError(fault)
+	mock.ExpectClose()
+	m := New(t.Context(), factorytest.NewSettings(), db, migrate.NewMigrations(), Config{Lock: Lock{Timeout: time.Second, Interval: time.Millisecond}})
+	require.ErrorIs(t, m.Rollback(t.Context()), fault)
+	require.NoError(t, db.SQLDB().Close())
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+type lockHook struct {
+	cancel  context.CancelFunc
+	bounded bool
+}
+
+func (h *lockHook) BeforeQuery(ctx context.Context, event *bun.QueryEvent) context.Context {
+	switch event.Operation() {
+	case "INSERT":
+		// Cancel the caller as an INSERT is being sent. It can still
+		// succeed, so allow its owner ID to come back before returning.
+		h.cancel()
+	case "DELETE":
+		deadline, ok := ctx.Deadline()
+		h.bounded = ok && ctx.Err() == nil && time.Until(deadline) <= lockReleaseTimeout
+	}
+	return ctx
+}
+func (*lockHook) AfterQuery(context.Context, *bun.QueryEvent) {}
+
+func TestMigrationLockReleaseOnCancellationDuringInsert(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	db := sqlstoretest.New(sqlstore.Config{Provider: "postgres"}, sqlmock.QueryMatcherRegexp)
+	hook := &lockHook{cancel: cancel}
+	db.BunDB().AddQueryHook(hook)
+	mock := db.Mock()
+	fault := errors.New("cleanup refused")
+	mock.ExpectQuery("INSERT INTO migration_lock").WillReturnRows(mock.NewRows([]string{"id"}).AddRow(42))
+	mock.ExpectExec("DELETE FROM migration_lock WHERE table_name = 'migration' AND id = 42").WillReturnError(fault)
+	mock.ExpectClose()
+	m := New(ctx, factorytest.NewSettings(), db, migrate.NewMigrations(), Config{Lock: Lock{Timeout: time.Second, Interval: time.Millisecond}})
+	err := m.Rollback(ctx)
+	require.ErrorIs(t, err, context.Canceled)
+	require.ErrorIs(t, err, fault)
+	require.True(t, hook.bounded)
+	require.NoError(t, db.SQLDB().Close())
+	require.NoError(t, mock.ExpectationsWereMet())
 }
