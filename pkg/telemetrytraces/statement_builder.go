@@ -15,6 +15,7 @@ import (
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/telemetryresourcefilter"
 	"hanzo.ai/o11y/pkg/telemetrystore"
+	"hanzo.ai/o11y/pkg/types/llmobstypes"
 	qbtypes "hanzo.ai/o11y/pkg/types/querybuildertypes/querybuildertypesv5"
 	"hanzo.ai/o11y/pkg/types/telemetrytypes"
 )
@@ -101,6 +102,21 @@ func (b *traceQueryStatementBuilder) Build(
 	keys, _, err := b.metadataStore.GetKeysMulti(ctx, keySelectors)
 	if err != nil {
 		return nil, err
+	}
+
+	// The AI marker and org slug are defined by the emitter. They are string
+	// attributes even before the first span reaches the metadata index.
+	// Resolve only requested keys and keep the actual map predicates in SQL.
+	for _, selector := range keySelectors {
+		switch selector.Name {
+		case llmobstypes.GenAISystem, llmobstypes.GenAIHanzoOrgID:
+			if len(keys[selector.Name]) == 0 {
+				keys[selector.Name] = []*telemetrytypes.TelemetryFieldKey{{
+					Name: selector.Name, Signal: telemetrytypes.SignalTraces,
+					FieldContext: telemetrytypes.FieldContextAttribute, FieldDataType: telemetrytypes.FieldDataTypeString,
+				}}
+			}
+		}
 	}
 
 	for _, action := range adjustTraceKeys(keys, &query, requestType) {
