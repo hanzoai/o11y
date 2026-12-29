@@ -42,9 +42,16 @@ func New(ctx context.Context, providerSettings factory.ProviderSettings, sqlstor
 	}
 }
 
-func (migrator *migrator) Migrate(ctx context.Context) error {
+func (migrator *migrator) Migrate(ctx context.Context) (err error) {
 	migrator.settings.Logger().InfoContext(ctx, "starting sqlstore migrations", slog.String("dialect", migrator.dialect))
 	if err := migrator.migrator.Init(ctx); err != nil {
+		return err
+	}
+
+	// Replicas with a current schema have no migration work. Only a
+	// confirmed pending migration needs the writer lock. Bun rechecks
+	// applied migrations under that lock before running any changes.
+	if err := migrator.Check(ctx); err == nil || !errors.Asc(err, ErrCodePendingSQLMigrations) {
 		return err
 	}
 
@@ -52,7 +59,7 @@ func (migrator *migrator) Migrate(ctx context.Context) error {
 		return err
 	}
 
-	defer migrator.migrator.Unlock(ctx) //nolint:errcheck
+	defer migrator.unlock(ctx, &err)
 
 	group, err := migrator.migrator.Migrate(ctx)
 	if err != nil {
@@ -90,11 +97,11 @@ func (migrator *migrator) Check(ctx context.Context) error {
 	return errors.Newf(errors.TypeNotFound, ErrCodePendingSQLMigrations, "%d pending migration(s): %v", len(unapplied), names)
 }
 
-func (migrator *migrator) Rollback(ctx context.Context) error {
+func (migrator *migrator) Rollback(ctx context.Context) (err error) {
 	if err := migrator.Lock(ctx); err != nil {
 		return err
 	}
-	defer migrator.migrator.Unlock(ctx) //nolint:errcheck
+	defer migrator.unlock(ctx, &err)
 
 	group, err := migrator.migrator.Rollback(ctx)
 	if err != nil {
@@ -108,6 +115,16 @@ func (migrator *migrator) Rollback(ctx context.Context) error {
 
 	migrator.settings.Logger().InfoContext(ctx, "rolled back", slog.String("group", group.String()), slog.String("dialect", migrator.dialect))
 	return nil
+}
+
+// Bun holds a persistent row. A canceled startup must still release its
+// own lock, and a failed release must be visible to the caller.
+func (migrator *migrator) unlock(ctx context.Context, result *error) {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err := migrator.migrator.Unlock(cleanup); err != nil {
+		*result = errors.Join(*result, err)
+	}
 }
 
 func (migrator *migrator) Lock(ctx context.Context) error {

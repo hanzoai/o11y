@@ -23,6 +23,10 @@ changes to Platform. AI observation reads use the span attributes
 `gen_ai.system` and `gen_ai.hanzo.org_id` even before metadata arrives.
 Both the validated org slug and the event tenant remain mandatory.
 
+Replicas read migration status at startup. A current schema needs no writer
+lock. Pending migrations and rollbacks take the shared lock and release it
+with a bounded cleanup context even if startup was canceled.
+
 No GitHub Pages and no Cloudflare Pages. `Dockerfile.site` already ends at
 `FROM ghcr.io/hanzoai/static:v0.5.1` serving `frontend/build` on :3000, so the SPA
 is an image the operator runs, like every other Hanzo surface.
