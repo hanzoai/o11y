@@ -4,9 +4,8 @@
 // Package zaplogreceiver is the o11y-side endpoint of the ZAP-native log
 // transport defined by luxfi/log.
 //
-// Wire: luxfi/zap envelope, MsgType=MsgLogBatch, payload is JSON-encoded
-// LogBatch (see luxfi/log.LogBatch for the type definition). No protobuf, no
-// OTLP, no gRPC — the ZAP envelope is the only framing.
+// Wire format 3 carries JSON log batches. Format 0x83 carries native ZAP
+// request records over local Unix sockets or authenticated Pure-PQ TCP.
 //
 // It is the third of three: pkg/zapreceiver takes spans, pkg/zapmetricreceiver
 // takes metrics, this takes logs. Before it existed, a service that wanted its
@@ -16,7 +15,7 @@
 // Usage:
 //
 //	rcv, err := zaplogreceiver.New(zaplogreceiver.Config{
-//	    Listen: ":4317",
+//	    Listen: ":4318",
 //	    OnBatch: func(ctx context.Context, b *LogBatch) error {
 //	        return datastoreWriter.WriteLogs(ctx, b)
 //	    },
@@ -36,6 +35,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"hanzo.ai/o11y/pkg/internal/zapwire"
 	"hanzo.ai/o11y/pkg/zappqtls"
 	"lux.network/zap"
 )
@@ -71,6 +71,11 @@ type Handler func(ctx context.Context, batch *LogBatch) error
 
 // Config drives the receiver.
 type Config struct {
+	// BinaryOnly disables legacy type 3 after all senders have migrated.
+	BinaryOnly bool
+	// RequirePurePQ also enforces authenticated Pure-PQ on loopback.
+	RequirePurePQ bool
+
 	// Listen is where the ZAP server binds. A host:port binds TCP; a path —
 	// anything starting /, ./, ../ or @ — binds a unix socket, because zap
 	// reads the address's form to choose the network. Empty defaults to
@@ -151,6 +156,14 @@ func New(cfg Config) (*Receiver, error) {
 		}
 	}
 
+	if zap.Network(cfg.Listen) == "tcp" && (cfg.RequirePurePQ || cfg.BinaryOnly || tlsCfg != nil) {
+		var err error
+		tlsCfg, err = zappqtls.StrictServerTLS(tlsCfg)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	node := zap.NewNode(zap.NodeConfig{
 		NodeID:      cfg.NodeID,
 		ServiceType: "_o11y._tcp",
@@ -162,6 +175,9 @@ func New(cfg Config) (*Receiver, error) {
 
 	r := &Receiver{cfg: cfg, node: node}
 	node.Handle(MsgLogBatch, r.handle)
+	if zap.Network(cfg.Listen) == "unix" || tlsCfg != nil {
+		node.Handle(MsgLogBatchBinary, r.handle)
+	}
 
 	if err := node.Start(); err != nil {
 		return nil, fmt.Errorf("zaplogreceiver: zap.Node start: %w", err)
@@ -179,21 +195,27 @@ func (r *Receiver) Stats() (batches uint64, dropped uint64) {
 	return r.batches.Load(), r.dropped.Load()
 }
 
-// handle is the ZAP-level callback. It decodes the JSON payload out of the
+// handle is the ZAP-level callback. It decodes the typed or JSON payload from the
 // envelope and hands the batch to the registered Handler. It never returns a
 // non-nil error — that would shut down the connection — so a misbehaving client
 // cannot take down the receive loop for everyone. Bad input is logged and
 // counted instead.
 func (r *Receiver) handle(ctx context.Context, from string, msg *zap.Message) (*zap.Message, error) {
-	payload := msg.Root().Bytes(0)
-	if len(payload) == 0 {
-		r.cfg.Logger.Warn("zaplogreceiver: empty log batch payload", "from", from)
-		r.dropped.Add(1)
-		return nil, nil
-	}
-
 	var batch LogBatch
-	if err := json.Unmarshal(payload, &batch); err != nil {
+	var err error
+	switch msg.Flags() >> 8 {
+	case MsgLogBatchBinary:
+		batch, err = decodeBinary(msg)
+	case MsgLogBatch:
+		if r.cfg.BinaryOnly {
+			err = errors.New("legacy logs disabled")
+		} else {
+			err = json.Unmarshal(msg.Root().Bytes(0), &batch)
+		}
+	default:
+		err = zapwire.ErrFrame
+	}
+	if err != nil {
 		r.cfg.Logger.Warn("zaplogreceiver: unmarshal log batch", "from", from, "err", err)
 		r.dropped.Add(1)
 		return nil, nil
