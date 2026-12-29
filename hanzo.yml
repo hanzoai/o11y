@@ -45,7 +45,7 @@ images:
   - name: o11y
     context: .
     dockerfile: Dockerfile
-    repo: ghcr.io/hanzoai/o11y
+    repo: oci.hanzo.ai/hanzoai/o11y
     args:
       # The Dockerfile ldflags these into pkg/version, so the binary can name
       # its own release. They are per-build values, so they are the shared
@@ -70,7 +70,7 @@ images:
   - name: o11y-site
     context: .
     dockerfile: Dockerfile.site
-    repo: ghcr.io/hanzoai/o11y-site
+    repo: oci.hanzo.ai/hanzoai/o11y-site
 
 # No `site:`. People read telemetry at platform.hanzo.ai/o11y, which signs in
 # through IAM itself and reads cloud's /v1/o11y; o11y.hanzo.ai, obs.hanzo.ai and

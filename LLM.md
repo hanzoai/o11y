@@ -282,38 +282,23 @@ the document exists in the process and answers on no port.
 
 Since a green build is NOT sufficient evidence (`hanzoai/zip` → `zap-proto/zip` can
 boot-panic while CI stays green), smoke-test the binary: it must reach
-`Query server started listening on 0.0.0.0:8080`. `TestEmailRejected`
-(`alertmanagernotify/email`) fails on any go.mod — upstream string mismatch; ci.yaml
-already `-skip`s it by name.
+`Query server started listening on 0.0.0.0:8080`. The test gate includes
+`TestEmailRejected` and runs the suite without reusing cached results.
 
-## Container image (`ghcr.io/hanzoai/o11y`)
+## Container images
 
-Root `Dockerfile` + `.hanzo/workflows/docker.yaml` build a standalone community
-server image on push to `main` and `v*` tags → `ghcr.io/hanzoai/o11y:<sha>` (+ `:main`).
-This replaces an unrelated upstream image that previously squatted the tags.
+`.hanzo/workflows/cicd.yml` pins the shared workflow. The workflow reads
+`hanzo.yml`, runs the required tests and delegates publication to the native
+build service. The AMD64 test job gates publication. ARM64 currently reports
+a separate advisory result. Check both results before a mixed-architecture rollout.
 
-- Builds `./cmd/community`, the binary the image runs. No cloud sibling, no
-  replace, no pin — the module does not name cloud at all any more (see "There is
-  no cloud pin" above). The build is scoped to the one package because that is the
-  binary, not because a whole-module resolve would fail; it no longer would.
-- Its graph pulls **PRIVATE** forks — `hanzoai/sqlite` and `hanzo-ds/go` (the
-  sqlite + datastore drivers added by the driver swap) — alongside the public
-  ones (otel-collector, govaluate, hanzo-ds/mock, expr). So the module fetch
-  DOES need git auth: the
-  Dockerfile mounts a `gh_token` build secret (docker.yaml passes
-  `secrets.GH_PAT`) and wires `git url.insteadOf` before `go build`. Without it
-  the build 128s on `git ls-remote https://github.com/hanzoai/sqlite` ("could
-  not read Username … terminal prompts disabled"). `GOPRIVATE=github.com/hanzoai/*
-  GOSUMDB=off` still route hanzoai/* direct and skip the sumdb. GHCR push uses
-  `GH_PAT || GITHUB_TOKEN` (package linked to hanzoai/o11y, so
-  GITHUB_TOKEN+`packages: write` suffices for the push; GH_PAT is needed for the
-  cross-repo private module fetch).
-- Runs headless: `O11Y_WEB_ENABLED=false`. `routerweb` os.Stat()s its web dir at
-  boot and fatals if missing; the SPA is served by hanzoai/static at the edge. The
-  `frontend/` tree is NOT bundled — its `pnpm-lock.yaml` is STALE vs `package.json`
-  (mid rolldown-vite/oxlint migration), fails `--frozen-lockfile`. TODO: regen lockfile.
-- Listens on `0.0.0.0:8080` (constants.HTTPHostPort); sqlstore default = sqlite at
-  `/var/lib/o11y/o11y.db`; needs an external Datastore for telemetry.
+- `oci.hanzo.ai/hanzoai/o11y` runs `./cmd/community` headless with
+  `O11Y_WEB_ENABLED=false`. It listens on port 8080, stores its local SQLite
+  database at `/var/lib/o11y/o11y.db` and needs a Datastore for telemetry.
+- `oci.hanzo.ai/hanzoai/o11y-site` is the separate static frontend built by
+  `Dockerfile.site`. The platform console reads the Cloud API at `/v1/o11y`.
+- The Dockerfile reads private module credentials from a BuildKit secret.
+  Keep module fetch permissions separate from registry publication.
 
 Boot fix: `pkg/instrumentation/sdk.go` hard-pinned `semconv/v1.40.0.SchemaURL`,
 which contrib `NewSDK` merges against `resource.Default()` (schema 1.41.0, from the
