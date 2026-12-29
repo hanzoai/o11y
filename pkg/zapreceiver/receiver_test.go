@@ -37,9 +37,9 @@ func TestReceiverIngestsZAPSpanBatch(t *testing.T) {
 		done = make(chan struct{}, 1)
 	)
 
-	port := freePort(t)
+	addr := filepath.Join(t.TempDir(), "traces.sock")
 	rcv, err := zapreceiver.New(zapreceiver.Config{
-		Listen: fmt.Sprintf("127.0.0.1:%d", port),
+		Listen: addr,
 		OnBatch: func(_ context.Context, b *zapreceiver.SpanBatch) error {
 			mu.Lock()
 			got = b
@@ -98,7 +98,7 @@ func TestReceiverIngestsZAPSpanBatch(t *testing.T) {
 	}
 	defer cli.Stop()
 
-	if err := cli.ConnectDirect(fmt.Sprintf("127.0.0.1:%d", port)); err != nil {
+	if err := cli.ConnectDirect(addr); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 	peers := cli.Peers()

@@ -4,9 +4,8 @@
 // Package zapreceiver is the o11y-side endpoint of the ZAP-native trace
 // transport defined by luxfi/trace.
 //
-// Wire: luxfi/zap envelope, MsgType=MsgSpanBatch, payload is JSON-encoded
-// SpanBatch (see luxfi/trace.SpanBatch for the type definition). No
-// protobuf, no OTLP, no gRPC — the ZAP envelope is the only framing.
+// Typed v1 batches use message type 0x81. Legacy type 1 remains supported
+// until BinaryOnly is selected after all exporters migrate.
 //
 // Usage:
 //
@@ -42,10 +41,13 @@ const MsgSpanBatch uint16 = 1
 // SpanBatch is the JSON shape decoded out of the ZAP envelope.
 // Field layout mirrors luxfi/trace.SpanBatch — keep these in lockstep.
 type SpanBatch struct {
-	AppName  string            `json:"appName,omitempty"`
-	Version  string            `json:"version,omitempty"`
-	Resource map[string]string `json:"resource,omitempty"`
-	Spans    []Span            `json:"spans"`
+	// ResourceAttributes retains the original OTel value types alongside the
+	// string resource map consumed by existing storage adapters.
+	ResourceAttributes map[string]any    `json:"-"`
+	AppName            string            `json:"appName,omitempty"`
+	Version            string            `json:"version,omitempty"`
+	Resource           map[string]string `json:"resource,omitempty"`
+	Spans              []Span            `json:"spans"`
 }
 
 type Span struct {
@@ -75,6 +77,10 @@ type Handler func(ctx context.Context, batch *SpanBatch) error
 
 // Config drives the receiver.
 type Config struct {
+	// BinaryOnly rejects legacy JSON messages. RequirePurePQ enforces
+	// authenticated ML-DSA over TLS 1.3 with ML-KEM-1024.
+	BinaryOnly    bool
+	RequirePurePQ bool
 	// Listen is where the ZAP server binds. A host:port binds TCP; a path —
 	// anything starting /, ./, ../ or @ — binds a unix socket, because zap
 	// reads the address's form to choose the network. Empty defaults to
@@ -135,12 +141,11 @@ func New(cfg Config) (*Receiver, error) {
 	// loopback TCP today for no reason, unauthenticated on 0.0.0.0. Over a
 	// socket the filesystem's own permissions decide who may write, which is
 	// the discipline the rest of the plane already keeps (0700 dir, 0600 sock).
-	var tlsCfg *tls.Config
+	tlsCfg := cfg.TLS
 	if zap.Network(cfg.Listen) == "tcp" {
 		if _, err := parsePort(cfg.Listen); err != nil {
 			return nil, fmt.Errorf("zapreceiver: invalid Listen %q: %w", cfg.Listen, err)
 		}
-		tlsCfg = cfg.TLS
 		if tlsCfg == nil {
 			var err error
 			tlsCfg, err = zappqtls.ServerConfigForListen(cfg.Listen)
@@ -150,6 +155,19 @@ func New(cfg Config) (*Receiver, error) {
 		}
 	}
 
+	// Legacy-only TCP listeners keep their existing transport. Never enable
+	// the typed handler on a plaintext or classical TCP listener.
+	binaryReady := zap.Network(cfg.Listen) == "unix"
+	pureListener := tlsCfg != nil && tlsCfg.ClientAuth == tls.RequireAndVerifyClientCert &&
+		len(tlsCfg.CurvePreferences) == 1 && tlsCfg.CurvePreferences[0] == tls.MLKEM1024
+	if cfg.RequirePurePQ || (cfg.BinaryOnly && !binaryReady) || pureListener {
+		var err error
+		tlsCfg, err = zappqtls.StrictServerTLS(tlsCfg)
+		if err != nil {
+			return nil, err
+		}
+		binaryReady = true
+	}
 	node := zap.NewNode(zap.NodeConfig{
 		NodeID:      cfg.NodeID,
 		ServiceType: "_o11y._tcp",
@@ -161,6 +179,9 @@ func New(cfg Config) (*Receiver, error) {
 
 	r := &Receiver{cfg: cfg, node: node}
 	node.Handle(MsgSpanBatch, r.handle)
+	if binaryReady {
+		node.Handle(MsgSpanBatchBinary, r.handle)
+	}
 
 	if err := node.Start(); err != nil {
 		return nil, fmt.Errorf("zapreceiver: zap.Node start: %w", err)
@@ -178,21 +199,27 @@ func (r *Receiver) Stats() (batches uint64, dropped uint64) {
 	return r.batches.Load(), r.dropped.Load()
 }
 
-// handle is the ZAP-level callback. It decodes the JSON payload out of
+// handle is the ZAP-level callback. It decodes the selected format out of
 // the envelope and hands the batch to the registered Handler. We never
 // return a non-nil error here — that would shut down the connection.
 // Instead, we log and increment the dropped counter, so a misbehaving
 // client doesn't take down the receive loop for everyone.
 func (r *Receiver) handle(ctx context.Context, from string, msg *zap.Message) (*zap.Message, error) {
-	payload := msg.Root().Bytes(0)
-	if len(payload) == 0 {
-		r.cfg.Logger.Warn("zapreceiver: empty span batch payload", "from", from)
-		r.dropped.Add(1)
-		return nil, nil
-	}
-
 	var batch SpanBatch
-	if err := json.Unmarshal(payload, &batch); err != nil {
+	var err error
+	switch msg.Flags() >> 8 {
+	case MsgSpanBatchBinary:
+		batch, err = decodeSpans(msg)
+	case MsgSpanBatch:
+		if r.cfg.BinaryOnly {
+			err = errors.New("legacy span batch disabled")
+		} else {
+			err = json.Unmarshal(msg.Root().Bytes(0), &batch)
+		}
+	default:
+		err = errors.New("unexpected span message type")
+	}
+	if err != nil {
 		r.cfg.Logger.Warn("zapreceiver: unmarshal span batch", "from", from, "err", err)
 		r.dropped.Add(1)
 		return nil, nil

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"hanzo.ai/o11y/pkg/zappqtls"
 	"hanzo.ai/o11y/pkg/zapreceiver"
 )
 
@@ -49,8 +50,14 @@ func TestListenOnAPathBindsASocket(t *testing.T) {
 // this receiver — the otel agent on every node, the gateway, another cluster
 // through the otlz endpoint — are unaffected. The socket is ADDITIVE.
 func TestListenOnAPortStillBindsTCP(t *testing.T) {
+	ca, cert, key := generateSpanMLDSAPKI(t)
+	tlsCfg, err := zappqtls.LoadServerConfig(cert, key, ca)
+	if err != nil {
+		t.Fatal(err)
+	}
 	r, err := zapreceiver.New(zapreceiver.Config{
 		Listen:  "127.0.0.1:0",
+		TLS:     tlsCfg,
 		OnBatch: func(context.Context, *zapreceiver.SpanBatch) error { return nil },
 	})
 	if err != nil {
