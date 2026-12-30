@@ -4,8 +4,11 @@
 
 [![Open in Hanzo](https://hanzo.app/badges/open-in-hanzo.svg)](https://hanzo.app/dev/open?repo=github.com/hanzoai/o11y&ref=main&action=open) [![Edit with Hanzo](https://hanzo.app/badges/edit-with-hanzo.svg)](https://hanzo.app/dev/open?repo=github.com/hanzoai/o11y&ref=main&action=edit) [![Deploy with Hanzo](https://hanzo.app/badges/deploy-with-hanzo.svg)](https://hanzo.app/dev/open?repo=github.com/hanzoai/o11y&ref=main&action=deploy)
 
-Metrics, traces and logs for the Hanzo platform, in one place. OpenTelemetry on the wire,
-[Hanzo Datastore](https://github.com/hanzoai/datastore) — an OLAP column store — on disk.
+Metrics, traces and logs for the Hanzo platform, in one place. OpenTelemetry and native
+Pure-PQ binary ZAP on the wire, [Hanzo Datastore](https://github.com/hanzoai/datastore)
+(`datastore.zt`) — an OLAP column store — on disk.
+
+[hanzo.ai/o11y](https://hanzo.ai/o11y) · [docs.hanzo.ai/docs/o11y](https://docs.hanzo.ai/docs/o11y) · [platform.hanzo.ai](https://platform.hanzo.ai)
 
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -21,18 +24,23 @@ checks, and `deploy/docker/docker-compose.ha.yaml` is the multi-replica variant.
 
 ## Send it data
 
-The collector listens for OTLP on `4317` (gRPC) and `4318` (HTTP). Point any
-OpenTelemetry SDK or the OTel Collector at it:
+In production over the `.zt` Zero-Trust fabric, telemetry flows over Pure-PQ mTLS 1.3
+(`MLKEM1024` + `ML-DSA-65`, CA `/etc/hanzo/pki/ca.crt`) via native binary ZAP
+(`zap+pq://o11y.zt:9655`) or OTLP HTTPS (`https://o11y.zt:4318`), writing into
+Hanzo Datastore (`datastore.zt`):
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://o11y.zt:4318
+export OTEL_EXPORTER_OTLP_CERTIFICATE=/etc/hanzo/pki/ca.crt
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
 export OTEL_SERVICE_NAME=hanzo-cloud
-export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=local
+export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=production
 export OTEL_EXPORTER_OTLP_HEADERS="X-Org-Id=<org-id>"
 ```
 
-Run the OTLP ingest and query round-trip smoke check against a running stack (or `--self-test` in isolation):
+For local development, the collector also listens for OTLP on `localhost:4318` (HTTP)
+and `localhost:4317`. Run the OTLP ingest and query round-trip smoke check against a
+running stack (or `--self-test` in isolation):
 
 ```bash
 node scripts/otlp-smoke.mjs --otlp-endpoint http://localhost:4318 --query-url http://localhost:8080
@@ -60,20 +68,17 @@ Hanzo subsystems, and mounts under the unified cloud binary per HIP-0106.
                           dashboards | alerting | exceptions
 ```
 
-## Docs
+## Docs & Links
 
+- [hanzo.ai/o11y](https://hanzo.ai/o11y) — Hanzo Observability product page
+- [docs.hanzo.ai/docs/o11y](https://docs.hanzo.ai/docs/o11y) — Hanzo Observability documentation
+- [platform.hanzo.ai](https://platform.hanzo.ai) — Hanzo Platform console
 - [`deploy/README.md`](deploy/README.md) — every deployment path in detail
 - [`docs/`](docs/) — configuration, contributing notes, the OTel demo walkthrough
 - [`LLM.md`](LLM.md) — architecture and the conventions that apply in this repo
 - [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
-## Lineage
-
-Forked from [SigNoz](https://github.com/SigNoz/signoz) (MIT Expat, copyright
-2020–present SigNoz Inc.), synced to upstream `main` at commit `3e6339019`. The import
-history was squashed, so the root commit here is a Hanzo branding commit rather than
-upstream's history. See [`NOTICE`](NOTICE).
-
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE) and [NOTICE](NOTICE) for full license terms and third-party
+copyright notices.
