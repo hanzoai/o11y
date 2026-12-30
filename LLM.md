@@ -16,7 +16,9 @@ serving o11y.hanzo.ai. A clean full fork of **latest O11y** (synced to upstream
 Push to `git@git.hanzo.zt:hanzoai/o11y.git` with a Hanzo IAM certificate.
 Hanzo Factory runs `.hanzo/workflows/cicd.yml` using the pinned shared
 workflow. The root `hanzo.yml` runs the Go suite and builds both images.
-Hanzo Factory updates the GitHub mirror.
+Hanzo Factory updates the GitHub mirror. The Go suite uses the runner's
+`hanzo-test-postgres` command for an isolated database on a local Unix
+socket. The helper supplies `O11Y_TEST_POSTGRES_DSN` for that command only.
 
 Cloud embeds the API. Update its Go dependency and closure to ship API
 changes to Platform. AI observation reads use the span attributes

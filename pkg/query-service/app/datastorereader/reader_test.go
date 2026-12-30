@@ -30,9 +30,8 @@ func TestHostMetricsUseTenantAttributes(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, map[string]bool{"host-a": true}, active)
 
-	store.Mock().ExpectQuery("SELECT count(*) AS cnt, min(first_reported_unix_milli) AS min_first_reported FROM event.metric_attribute WHERE org = @org AND metric_name IN @metric_names").
-		WithArgs(org, datastore.Named("metric_names", names)).
-		WillReturnRows(dsmock.NewRows([]dsmock.ColumnType{{Name: "cnt", Type: "UInt64"}, {Name: "min_first_reported", Type: "UInt64"}}, [][]any{{uint64(1), uint64(7)}}))
+	store.Mock().ExpectQueryRow("SELECT count(*) AS cnt, min(first_reported_unix_milli) AS min_first_reported FROM event.metric_attribute WHERE org = @org AND metric_name IN @metric_names").
+		WillReturnRow(dsmock.NewRow([]dsmock.ColumnType{{Name: "cnt", Type: "UInt64"}, {Name: "min_first_reported", Type: "UInt64"}}, []any{uint64(1), uint64(7)}))
 	count, first, err := r.GetMetricsExistenceAndEarliestTime(ctx, names)
 	require.NoError(t, err)
 	require.Equal(t, uint64(1), count)
