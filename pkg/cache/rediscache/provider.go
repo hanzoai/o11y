@@ -26,15 +26,39 @@ func NewFactory() factory.ProviderFactory[cache.Cache, cache.Config] {
 	return factory.NewProviderFactory(factory.MustNewName("redis"), New)
 }
 
+func kvOptions(cfg cache.Redis) (*kv.Options, error) {
+	host := strings.TrimSpace(cfg.Host)
+	if strings.Contains(host, "://") {
+		opts, err := kv.ParseURL(host)
+		if err != nil {
+			return nil, err
+		}
+		if cfg.Password != "" {
+			opts.Password = cfg.Password
+		}
+		if cfg.DB != 0 {
+			opts.DB = cfg.DB
+		}
+		return opts, nil
+	}
+
+	return &kv.Options{
+		Addr:     strings.Join([]string{host, fmt.Sprint(cfg.Port)}, ":"),
+		Password: cfg.Password,
+		DB:       cfg.DB,
+	}, nil
+}
+
 func New(ctx context.Context, providerSettings factory.ProviderSettings, config cache.Config) (cache.Cache, error) {
 	settings := factory.NewScopedProviderSettings(providerSettings, "hanzo.ai/o11y/pkg/cache/rediscache")
-	client := kv.NewClient(&kv.Options{
-		Addr:     strings.Join([]string{config.Redis.Host, fmt.Sprint(config.Redis.Port)}, ":"),
-		Password: config.Redis.Password,
-		DB:       config.Redis.DB,
-	})
+	opts, err := kvOptions(config.Redis)
+	if err != nil {
+		return nil, err
+	}
+	client := kv.NewClient(opts)
 
 	if err := client.Ping(ctx).Err(); err != nil {
+		_ = client.Close()
 		return nil, err
 	}
 
