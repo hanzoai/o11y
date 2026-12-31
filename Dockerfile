@@ -31,13 +31,14 @@
 ########################################
 # Stage 1 — Go build (./cmd/community)
 ########################################
-FROM golang:1.27.1-alpine AS backend
+FROM golang:1.27.5-alpine AS backend
 RUN apk add --no-cache git ca-certificates
 WORKDIR /src
 
-# hanzoai/* modules fetched via direct git (some private — auth'd by the
-# gh_token secret mounted on the build RUN below); trust go.sum.
-ENV GOPRIVATE=github.com/hanzoai/* \
+# hanzoai/* and hanzokv/* modules fetched via direct git (auth'd by gh_token or
+# Factory GIT_AUTH_TOKEN/package_token mounted on the build RUN below); trust go.sum.
+ENV GOPRIVATE=github.com/hanzoai/*,github.com/hanzokv/* \
+    GONOSUMDB=github.com/hanzoai/*,github.com/hanzokv/* \
     GOSUMDB=off \
     CGO_ENABLED=0 \
     GOOS=linux
@@ -59,11 +60,22 @@ ARG VARIANT=community
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=secret,id=gh_token \
+    --mount=type=secret,id=GIT_AUTH_TOKEN \
+    --mount=type=secret,id=package_token \
+    n=0; \
     if [ -s /run/secrets/gh_token ]; then \
-      export GIT_CONFIG_COUNT=1 \
-             GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/gh_token)@github.com/.insteadOf" \
+      export GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/gh_token)@github.com/.insteadOf" \
              GIT_CONFIG_VALUE_0="https://github.com/"; \
+      n=1; \
     fi; \
+    FORGE_TOK=""; \
+    if [ -s /run/secrets/GIT_AUTH_TOKEN ]; then FORGE_TOK=$(cat /run/secrets/GIT_AUTH_TOKEN); \
+    elif [ -s /run/secrets/package_token ]; then FORGE_TOK=$(cat /run/secrets/package_token); fi; \
+    if [ -n "$FORGE_TOK" ]; then \
+      eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv-go.git.insteadOf' GIT_CONFIG_VALUE_${n}='https://github.com/hanzokv/go.git'"; n=$((n+1)); \
+      eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv-go.insteadOf' GIT_CONFIG_VALUE_${n}='https://github.com/hanzokv/go'"; n=$((n+1)); \
+    fi; \
+    if [ "$n" -gt 0 ]; then export GIT_CONFIG_COUNT=$n; fi; \
     VERPKG=hanzo.ai/o11y/pkg/version && \
     go build -trimpath -tags timetzdata \
       -ldflags "-s -w \

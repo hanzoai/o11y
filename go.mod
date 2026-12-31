@@ -1,6 +1,6 @@
 module hanzo.ai/o11y
 
-go 1.27.1
+go 1.27.5
 
 require (
 	dario.cat/mergo v1.0.2
@@ -27,7 +27,7 @@ require (
 	github.com/hanzo-ds/sqlparser v0.4.17
 	github.com/hanzoai/govaluate v0.1.0
 	github.com/hanzokv/go/extra/kvotel/v9 v9.22.0
-	github.com/hanzokv/go/v9 v9.22.0
+	github.com/hanzokv/go/v9 v9.23.0
 	github.com/hanzokv/mock/v9 v9.2.2
 	github.com/hanzozt/sdk-golang v1.6.1
 	github.com/jackc/pgx/v5 v5.13.0
