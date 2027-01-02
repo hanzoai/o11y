@@ -29,6 +29,7 @@ export enum SignalType {
 }
 
 export interface IQuickFiltersConfig {
+	hostScope?: string;
 	type: FiltersType;
 	title: string;
 	attributeKey: BaseAutocompleteData;

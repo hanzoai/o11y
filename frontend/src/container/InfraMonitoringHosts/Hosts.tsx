@@ -45,7 +45,7 @@ function Hosts(): JSX.Element {
 	const [, setCurrentPage] = useInfraMonitoringPageListing();
 	const [urlFilters, setUrlFilters] = useInfraMonitoringFiltersK8s();
 
-	const { featureFlags } = useAppContext();
+	const { featureFlags, user, isFetchingUser, userFetchError } = useAppContext();
 	const dotMetricsEnabled =
 		featureFlags?.find((flag) => flag.name === FeatureKeys.DOT_METRICS_ENABLED)
 			?.active || false;
@@ -110,9 +110,8 @@ function Hosts(): JSX.Element {
 	);
 
 	const getSelectedItemFilters = useCallback(
-		(selectedItem: string) =>
-			hostGetSelectedItemFilters(selectedItem, dotMetricsEnabled),
-		[dotMetricsEnabled],
+		(selectedItem: string) => hostGetSelectedItemFilters(selectedItem, true),
+		[],
 	);
 
 	const getInitialLogTracesFilters = useCallback(
@@ -121,6 +120,15 @@ function Hosts(): JSX.Element {
 		[dotMetricsEnabled],
 	);
 
+	if (!user.orgId || userFetchError) {
+		return isFetchingUser ? (
+			<></>
+		) : (
+			<Typography.Text>Select an organization to view hosts.</Typography.Text>
+		);
+	}
+
+	const scope = `hosts:${user.orgId}:`;
 	const controlListPrefix = !showFilters ? (
 		<div className={styles.quickFiltersToggleContainer}>
 			<Button
@@ -151,8 +159,9 @@ function Hosts(): JSX.Element {
 								</Tooltip>
 							</div>
 							<QuickFilters
+								key={scope}
 								source={QuickFiltersSource.INFRA_MONITORING}
-								config={getHostsQuickFiltersConfig(dotMetricsEnabled)}
+								config={getHostsQuickFiltersConfig(scope)}
 								handleFilterVisibilityChange={handleFilterVisibilityChange}
 								onFilterChange={handleQuickFiltersChange}
 							/>
@@ -164,6 +173,8 @@ function Hosts(): JSX.Element {
 						}`}
 					>
 						<K8sBaseList
+							key={scope}
+							queryKeyPrefix={scope}
 							controlListPrefix={controlListPrefix}
 							entity={InfraMonitoringEntity.HOSTS}
 							tableColumns={hostColumnsConfig}
@@ -176,6 +187,7 @@ function Hosts(): JSX.Element {
 				</div>
 			</div>
 			<K8sBaseDetails
+				key={scope}
 				category={InfraMonitoringEntity.HOSTS}
 				eventCategory={InfraMonitoringEvents.HostEntity}
 				getSelectedItemFilters={getSelectedItemFilters}
@@ -186,7 +198,7 @@ function Hosts(): JSX.Element {
 				metadataConfig={hostDetailsMetadataConfig}
 				entityWidgetInfo={hostWidgetInfo}
 				getEntityQueryPayload={getHostMetricsQueryPayload}
-				queryKeyPrefix="hosts"
+				queryKeyPrefix={scope}
 				tabsConfig={{
 					showEvents: false,
 					showContainers: true,

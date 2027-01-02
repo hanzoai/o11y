@@ -84,8 +84,8 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 	hanzo.ai/backoff v0.1.0
 	hanzo.ai/fabric v0.1.1
-	hanzo.ai/kv/extra/kvotel/v10 v10.0.0
-	hanzo.ai/kv/v10 v10.1.0
+	hanzo.ai/kv v1.0.0
+	hanzo.ai/kv/o11y v1.0.0
 	hanzo.ai/sqlite v0.5.12
 	hanzo.ai/ttl v0.1.0
 	k8s.io/apimachinery v0.36.2
@@ -283,7 +283,6 @@ require (
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 	hanzo.ai/csqlite v0.1.4 // indirect
-	hanzo.ai/kv/extra/kvcmd/v10 v10.0.0 // indirect
 	hanzo.ai/sqlcipher v0.1.2 // indirect
 	k8s.io/client-go v0.36.2 // indirect
 	k8s.io/klog/v2 v2.140.0 // indirect

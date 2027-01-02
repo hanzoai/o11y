@@ -11,6 +11,7 @@ import (
 
 	datastore "github.com/hanzo-ds/go"
 	"hanzo.ai/o11y/pkg/errors"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/telemetrytraces"
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
@@ -65,7 +66,19 @@ func newBuilderQuery[T any](
 	}
 }
 
+func (q *builderQuery[T]) isHost() bool {
+	if len(q.spec.Aggregations) != 1 || q.spec.Source == telemetrytypes.SourceMeter {
+		return false
+	}
+	agg, ok := any(q.spec.Aggregations[0]).(qbtypes.MetricAggregation)
+	return ok && telemetrymetrics.IsHostMetric(agg.MetricName)
+}
+
 func (q *builderQuery[T]) Fingerprint() string {
+	// Existing buckets predate event.host and have no verified tenant slug.
+	if q.isHost() {
+		return ""
+	}
 
 	if (q.spec.Signal == telemetrytypes.SignalTraces ||
 		q.spec.Signal == telemetrytypes.SignalLogs) && q.kind != qbtypes.RequestTypeTimeSeries {
@@ -220,7 +233,7 @@ func (q *builderQuery[T]) Statement(ctx context.Context) (*qbtypes.Statement, er
 func (q *builderQuery[T]) Execute(ctx context.Context) (*qbtypes.Result, error) {
 
 	// can we do window based pagination?
-	if q.kind == qbtypes.RequestTypeRaw && q.isWindowList() {
+	if q.kind == qbtypes.RequestTypeRaw && q.isWindowList() && !q.isHost() {
 		return q.executeWindowList(ctx)
 	}
 
@@ -243,9 +256,20 @@ func (q *builderQuery[T]) Execute(ctx context.Context) (*qbtypes.Result, error) 
 		return nil, err
 	}
 
-	// Execute the query with proper context for partial value detection
+	host := q.isHost()
+	if host {
+		if q.telemetryStore == nil || q.telemetryStore.Datastore() == nil {
+			return nil, telemetrymetrics.ErrHostMetricsUnavailable
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+	}
 	result, err := q.executeWithContext(ctx, stmt.Query, stmt.Args)
 	if err != nil {
+		if host && !errors.Is(err, context.Canceled) {
+			return nil, telemetrymetrics.ErrHostMetricsUnavailable
+		}
 		return nil, err
 	}
 

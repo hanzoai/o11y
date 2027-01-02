@@ -4,7 +4,7 @@ import { Card, Skeleton } from 'antd';
 import { Typography } from 'components/ui/typography';
 import cx from 'classnames';
 import Uplot from 'components/Uplot';
-import { ENTITY_VERSION_V4 } from 'constants/app';
+import { ENTITY_VERSION_V4, ENTITY_VERSION_V5 } from 'constants/app';
 import dayjs from 'dayjs';
 import { useQueryBuilder } from 'hooks/queryBuilder/useQueryBuilder';
 import { useIsDarkMode } from 'hooks/useDarkMode';
@@ -53,7 +53,7 @@ function NodeMetrics({
 		};
 	}, [timestamp]);
 
-	const { featureFlags } = useAppContext();
+	const { featureFlags, user } = useAppContext();
 	const dotMetricsEnabled =
 		featureFlags?.find((flag) => flag.name === FeatureKeys.DOT_METRICS_ENABLED)
 			?.active || false;
@@ -72,12 +72,16 @@ function NodeMetrics({
 	}, [nodeName, hostName, clusterName, start, end, dotMetricsEnabled]);
 
 	const widgetInfo = nodeName ? nodeWidgetInfo : hostWidgetInfo;
+	const version = nodeName ? ENTITY_VERSION_V4 : ENTITY_VERSION_V5;
 	const queries = useQueries(
 		queryPayloads.map((payload) => ({
-			queryKey: ['metrics', payload, ENTITY_VERSION_V4, 'NODE'],
+			queryKey: nodeName
+				? ['metrics', payload, version, 'NODE']
+				: ['metrics', user.orgId, payload, version, 'HOST'],
 			queryFn: (): Promise<SuccessResponse<MetricRangePayloadProps>> =>
-				GetMetricQueryRange(payload, ENTITY_VERSION_V4),
-			enabled: !!payload,
+				GetMetricQueryRange(payload, version),
+			enabled: !!payload && !!(nodeName || user.orgId),
+			keepPreviousData: false,
 		})),
 	);
 

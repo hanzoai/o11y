@@ -2112,48 +2112,8 @@ func (r *DatastoreReader) GetCountOfThings(ctx context.Context, query string) (u
 	return count, nil
 }
 
-func (r *DatastoreReader) GetActiveHostsFromMetricMetadata(ctx context.Context, metricNames []string, hostNameAttr string, sinceUnixMilli int64) (map[string]bool, error) {
-	tenant, err := authtypes.TenantFromContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	activeHosts := map[string]bool{}
-
-	query := fmt.Sprintf(
-		`SELECT DISTINCT attr_string_value
-		FROM %s.%s
-		WHERE org = @org AND metric_name IN @metricNames
-		  AND attr_name = @attrName
-		  AND last_reported_unix_milli >= @sinceUnixMilli`,
-		o11yMetricDBName,
-		telemetrymetrics.AttributeTableName,
-	)
-
-	rows, err := r.db.Query(ctx, query,
-		datastore.Named("org", tenant),
-		datastore.Named("metricNames", metricNames),
-		datastore.Named("attrName", hostNameAttr),
-		datastore.Named("sinceUnixMilli", sinceUnixMilli),
-	)
-	if err != nil {
-		return nil, errorsV2.WrapInternalf(err, errorsV2.CodeInternal, "error querying active hosts")
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var hostName string
-		if err := rows.Scan(&hostName); err != nil {
-			return nil, errorsV2.WrapInternalf(err, errorsV2.CodeInternal, "error scanning active host row")
-		}
-		if hostName != "" {
-			activeHosts[hostName] = true
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, errorsV2.WrapInternalf(err, errorsV2.CodeInternal, "error iterating active host rows")
-	}
-
-	return activeHosts, nil
+func (r *DatastoreReader) HostMetrics() telemetrymetrics.HostStore {
+	return telemetrymetrics.NewHostStore(r.db)
 }
 
 func (r *DatastoreReader) GetLatestReceivedMetric(
@@ -2971,38 +2931,6 @@ func (r *DatastoreReader) listRows(ctx context.Context, query string, args ...an
 
 	return rowList, getPersonalisedError(rows.Err())
 
-}
-
-// GetMetricsExistenceAndEarliestTime returns (count, minFirstReportedUnixMilli, error) for the given host metric names
-// from this tenant's metric attributes. When count is 0, minFirstReportedUnixMilli is 0.
-func (r *DatastoreReader) GetMetricsExistenceAndEarliestTime(ctx context.Context, metricNames []string) (uint64, uint64, error) {
-	ctx = ctxtypes.NewContextWithCommentVals(ctx, map[string]string{
-		instrumentationtypes.TelemetrySignal:  telemetrytypes.SignalMetrics.StringValue(),
-		instrumentationtypes.CodeNamespace:    "datastore-reader",
-		instrumentationtypes.CodeFunctionName: "GetMetricsExistenceAndEarliestTime",
-	})
-	if len(metricNames) == 0 {
-		return 0, 0, nil
-	}
-
-	tenant, err := authtypes.TenantFromContext(ctx)
-	if err != nil {
-		return 0, 0, err
-	}
-
-	query := fmt.Sprintf(
-		`SELECT count(*) AS cnt, min(first_reported_unix_milli) AS min_first_reported
-		FROM %s.%s
-		WHERE org = @org AND metric_name IN @metric_names`,
-		o11yMetricDBName, telemetrymetrics.AttributeTableName)
-
-	var count, minFirstReported uint64
-	err = r.db.QueryRow(ctx, query, datastore.Named("org", tenant), datastore.Named("metric_names", metricNames)).Scan(&count, &minFirstReported)
-	if err != nil {
-		r.logger.Error("error getting host metrics existence and earliest time", errorsV2.Attr(err))
-		return 0, 0, err
-	}
-	return count, minFirstReported, nil
 }
 
 func getPersonalisedError(err error) error {

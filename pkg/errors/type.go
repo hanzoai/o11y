@@ -4,6 +4,7 @@ var (
 	TypeInvalidInput       typ = typ{"invalid-input"}
 	TypeInternal               = typ{"internal"}
 	TypeUnsupported            = typ{"unsupported"}
+	TypeUnavailable            = typ{"unavailable"}
 	TypeNotFound               = typ{"not-found"}
 	TypeMethodNotAllowed       = typ{"method-not-allowed"}
 	TypeAlreadyExists          = typ{"already-exists"}

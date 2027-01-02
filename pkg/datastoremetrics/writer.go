@@ -141,10 +141,9 @@ func NewWriter(conn datastore.Conn, opts ...Option) *Writer {
 	return w
 }
 
-// WriteMetrics is the zapmetricreceiver.Handler: it decomposes a batch into
-// series + samples and writes both tables. A nil / empty batch is a no-op.
-// WriteMetricsMany writes N batches in TWO inserts instead of 2N, and that
-// ratio is the whole point.
+// WriteMetricsMany takes either one owner's host gauges (one insert) or
+// ordinary metrics (series + samples). SplitHosts separates mixed batches
+// before durable delivery. A mixed window is rejected before any write.
 //
 // Every insert into the samples table fans out through the 5m and 30m rollup
 // views, so one INSERT becomes three parts — and the ZAP wire carries one
@@ -165,6 +164,25 @@ func NewWriter(conn datastore.Conn, opts ...Option) *Writer {
 // A nil or empty batch is skipped rather than refused — one bad sender must not
 // discard a window's worth of everyone else's metrics.
 func (w *Writer) WriteMetricsMany(ctx context.Context, batches []*zapmetricreceiver.MetricBatch) error {
+	var hosts, other bool
+	for _, batch := range batches {
+		if batch == nil {
+			continue
+		}
+		for _, family := range batch.Families {
+			if telemetrymetrics.IsHostMetric(family.Name) {
+				hosts = true
+			} else {
+				other = true
+			}
+			if hosts && other {
+				return fmt.Errorf("datastoremetrics: split host metrics before delivery")
+			}
+		}
+	}
+	if hosts {
+		return w.writeHosts(ctx, batches)
+	}
 	ts, samples := w.buildRowsMany(batches)
 	if len(ts) == 0 && len(samples) == 0 {
 		return nil
@@ -205,23 +223,7 @@ func (w *Writer) buildRowsMany(batches []*zapmetricreceiver.MetricBatch) ([]tsRo
 }
 
 func (w *Writer) WriteMetrics(ctx context.Context, batch *zapmetricreceiver.MetricBatch) error {
-	if batch == nil || len(batch.Families) == 0 {
-		return nil
-	}
-	if batch.TimestampNs == 0 {
-		batch.TimestampNs = w.nowMilli() * 1e6
-	}
-	ts, samples := buildRows(batch)
-	if len(ts) == 0 && len(samples) == 0 {
-		return nil
-	}
-	if err := w.writeTimeSeries(ctx, ts); err != nil {
-		return fmt.Errorf("datastoremetrics: write time_series: %w", err)
-	}
-	if err := w.writeSamples(ctx, samples); err != nil {
-		return fmt.Errorf("datastoremetrics: write samples: %w", err)
-	}
-	return nil
+	return w.WriteMetricsMany(ctx, []*zapmetricreceiver.MetricBatch{batch})
 }
 
 func estimateBatchSamples(batch *zapmetricreceiver.MetricBatch) int {

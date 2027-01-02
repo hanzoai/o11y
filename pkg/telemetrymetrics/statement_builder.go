@@ -10,6 +10,7 @@ import (
 
 	"github.com/hanzo-ds/sqlbuilder"
 	"golang.org/x/exp/slices"
+	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/flagger"
 	"hanzo.ai/o11y/pkg/querybuilder"
@@ -94,10 +95,18 @@ func (b *MetricQueryStatementBuilder) Build(
 	ctx context.Context,
 	start uint64,
 	end uint64,
-	_ qbtypes.RequestType,
+	kind qbtypes.RequestType,
 	query qbtypes.QueryBuilderQuery[qbtypes.MetricAggregation],
 	variables map[string]qbtypes.VariableItem,
 ) (*qbtypes.Statement, error) {
+	for _, agg := range query.Aggregations {
+		if query.Source != telemetrytypes.SourceMeter && IsHostMetric(agg.MetricName) {
+			if len(query.Aggregations) != 1 || (kind != qbtypes.RequestTypeTimeSeries && kind != qbtypes.RequestTypeScalar) {
+				return nil, errors.NewInvalidInputf(errors.CodeInvalidInput, "use a scalar or time series query for one host metric")
+			}
+			return b.hostRange(ctx, start, end, query, variables)
+		}
+	}
 	keySelectors := GetKeySelectors(query)
 	keys, _, err := b.metadataStore.GetKeysMulti(ctx, keySelectors)
 	if err != nil {

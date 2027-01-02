@@ -396,10 +396,6 @@ func getParamsForTopItems(start, end int64) (int64, string, string) {
 	return step, timeSeriesTableName, samplesTableName
 }
 
-func getParamsForTopHosts(req model.HostListRequest) (int64, string, string) {
-	return getParamsForTopItems(req.Start, req.End)
-}
-
 func getParamsForTopProcesses(req model.ProcessListRequest) (int64, string, string) {
 	return getParamsForTopItems(req.Start, req.End)
 }

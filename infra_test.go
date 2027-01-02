@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"hanzo.ai/o11y"
+	"hanzo.ai/o11y/pkg/http/render"
 	"hanzo.ai/o11y/pkg/query-service/model"
 	v3 "hanzo.ai/o11y/pkg/query-service/model/v3"
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
 	"zap-proto.io/zip"
 )
@@ -29,7 +32,7 @@ func fullHosts() *model.HostListResponse {
 		Type: model.ResponseTypeList,
 		Records: []model.HostListRecord{{
 			HostName: "node-7", Active: true, OS: "linux",
-			CPU: 0.42, Memory: 0.73, Wait: 0.01, Load15: 1.5,
+			CPU: 0.42, Memory: 0.73, Wait: -1, Load15: 1.5, DiskUsage: 0.67,
 			Meta: map[string]string{"os.type": "linux", "region": "sfo"},
 		}},
 		Total:                    1,
@@ -58,6 +61,9 @@ func TestHostListAnswerIsTheRuntimeAnswer(t *testing.T) {
 	}
 	if !bytes.Equal(got, *wrote) {
 		t.Fatalf("the op changed the bytes.\n runtime: %s\n op:      %s", *wrote, got)
+	}
+	if !bytes.Contains(got, []byte(`"diskUsage":0.67`)) {
+		t.Fatalf("missing root filesystem usage in %s", got)
 	}
 	if r := *asked; r.URL.Path != "/v1/o11y/hosts/list" || r.Method != http.MethodPost {
 		t.Fatalf("runtime was asked %s %s", r.Method, r.URL.Path)
@@ -439,6 +445,24 @@ func TestInfraIdentityIsPropagated(t *testing.T) {
 	} {
 		if got.Get(header) != want {
 			t.Errorf("%s reached the runtime as %q, want %q", header, got.Get(header), want)
+		}
+	}
+}
+
+func TestHostUnavailableReachesCloud(t *testing.T) {
+	app := mounted(t)
+	o11y.SetRuntime(o11y.Whole(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := authtypes.NewContextWithTenant(r.Context(), "acme")
+		_, _, err := telemetrymetrics.NewHostStore(nil).Present(ctx)
+		render.Error(w, err)
+	})))
+	t.Cleanup(func() { o11y.SetRuntime(nil) })
+
+	for _, target := range []string{"/v1/o11y/hosts/list", "/v1/o11y/infra_monitoring/hosts"} {
+		body := strings.NewReader(`{"start":1,"end":2,"limit":10}`)
+		status, got := call(t, app, member(http.MethodPost, target, body))
+		if status != http.StatusServiceUnavailable || !bytes.Contains(got, []byte("Host metrics are unavailable")) {
+			t.Fatalf("%s status=%d body=%s", target, status, got)
 		}
 	}
 }

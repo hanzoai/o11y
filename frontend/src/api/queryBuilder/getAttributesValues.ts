@@ -9,6 +9,7 @@ import {
 } from 'types/api/queryBuilder/getAttributesValues';
 
 export const getAttributesValues = async ({
+	hostScope,
 	aggregateOperator,
 	dataSource,
 	aggregateAttribute,
@@ -20,8 +21,9 @@ export const getAttributesValues = async ({
 	SuccessResponse<IAttributeValuesResponse> | ErrorResponse
 > => {
 	try {
+		const path = hostScope ? 'hosts' : 'autocomplete';
 		const response = await ApiV3Instance.get(
-			`/autocomplete/attribute_values?${createQueryParams({
+			`/${path}/attribute_values?${createQueryParams({
 				aggregateOperator,
 				dataSource,
 				aggregateAttribute,

@@ -117,3 +117,8 @@ test:
       fi
       hanzo-test-postgres O11Y_TEST_POSTGRES_DSN go test -p 2 -count=1 ./pkg/sqlmigrator ./pkg/telemetrytraces ./pkg/modules/llmobs/impllmobs ./...
       go build -p 2 ./...
+      cd frontend
+      bun install --frozen-lockfile --ignore-scripts
+      bun --bun run jest --runInBand --runTestsByPath \
+        src/container/LogDetailedView/InfraMetrics/hosts.test.ts \
+        src/components/QuickFilters/FilterRenderers/Checkbox/Checkbox.test.tsx

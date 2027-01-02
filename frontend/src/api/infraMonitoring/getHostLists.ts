@@ -18,17 +18,6 @@ export interface HostListPayload {
 	end?: number;
 }
 
-export interface TimeSeriesValue {
-	timestamp: number;
-	value: string;
-}
-
-export interface TimeSeries {
-	labels: Record<string, string>;
-	labelsArray: Array<Record<string, string>>;
-	values: TimeSeriesValue[];
-}
-
 export interface HostData {
 	hostName: string;
 	active: boolean;
@@ -36,13 +25,10 @@ export interface HostData {
 	/** Present when the list API returns grouped rows or extra resource attributes. */
 	meta?: Record<string, string>;
 	cpu: number;
-	cpuTimeSeries: TimeSeries;
 	memory: number;
-	memoryTimeSeries: TimeSeries;
 	wait: number;
-	waitTimeSeries: TimeSeries;
+	diskUsage: number;
 	load15: number;
-	load15TimeSeries: TimeSeries;
 }
 
 export interface HostListResponse {
@@ -50,7 +36,8 @@ export interface HostListResponse {
 	data: {
 		type: string;
 		records: HostData[];
-		groups: null;
+		clusterNames: string[] | null;
+		nodeNames: string[] | null;
 		total: number;
 		sentAnyHostMetricsData: boolean;
 		isSendingK8SAgentMetrics: boolean;

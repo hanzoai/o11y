@@ -47,6 +47,24 @@ export function getMemoryProgressColor(percent: number): string {
 	return Color.BG_FOREST_500;
 }
 
+function usage(
+	label: string,
+	field: 'cpu' | 'memory' | 'diskUsage',
+	color = getProgressColor,
+): K8sDetailsMetadataConfig<HostData> {
+	return {
+		label,
+		getValue: (host): string | number =>
+			host[field] >= 0 ? Number((host[field] * 100).toFixed(1)) : '-',
+		render: (value): React.ReactNode =>
+			typeof value === 'number' ? (
+				<Progress percent={value} strokeColor={color(value)} showInfo />
+			) : (
+				value
+			),
+	};
+}
+
 export const hostDetailsMetadataConfig: K8sDetailsMetadataConfig<HostData>[] = [
 	{
 		label: 'STATUS',
@@ -74,27 +92,12 @@ export const hostDetailsMetadataConfig: K8sDetailsMetadataConfig<HostData>[] = [
 				<Typography.Text>-</Typography.Text>
 			),
 	},
+	usage('CPU USAGE', 'cpu'),
+	usage('MEMORY USAGE', 'memory', getMemoryProgressColor),
+	usage('ROOT DISK', 'diskUsage'),
 	{
-		label: 'CPU USAGE',
-		getValue: (h): number => h.cpu * 100,
-		render: (value): React.ReactNode => (
-			<Progress
-				percent={Number(Number(value).toFixed(1))}
-				strokeColor={getProgressColor(Number(value))}
-				showInfo
-			/>
-		),
-	},
-	{
-		label: 'MEMORY USAGE',
-		getValue: (h): number => h.memory * 100,
-		render: (value): React.ReactNode => (
-			<Progress
-				percent={Number(Number(value).toFixed(1))}
-				strokeColor={getMemoryProgressColor(Number(value))}
-				showInfo
-			/>
-		),
+		label: 'LOAD AVG (15 MIN)',
+		getValue: (host): string | number => (host.load15 >= 0 ? host.load15 : '-'),
 	},
 ];
 

@@ -267,18 +267,17 @@ export default function K8sBaseDetails<T>({
 		[tabsConfig],
 	);
 
-	const { startMs, endMs } = useMemo(
-		() => ({
-			startMs: Math.floor(lastComputedMinMax.minTime / NANO_SECOND_MULTIPLIER),
-			endMs: Math.floor(lastComputedMinMax.maxTime / NANO_SECOND_MULTIPLIER),
-		}),
-		[lastComputedMinMax],
-	);
-
-	const [modalTimeRange, setModalTimeRange] = useState(() => ({
-		startTime: startMs,
-		endTime: endMs,
-	}));
+	const [modalTimeRange, setModalTimeRange] = useState(() => {
+		// Host charts take seconds. The v1 serializer converts them to milliseconds.
+		const divisor =
+			category === InfraMonitoringEntity.HOSTS
+				? TimeRangeOffset
+				: NANO_SECOND_MULTIPLIER;
+		return {
+			startTime: Math.floor(lastComputedMinMax.minTime / divisor),
+			endTime: Math.floor(lastComputedMinMax.maxTime / divisor),
+		};
+	});
 
 	// TODO(h4ad): Remove this and use context/zustand
 	const lastSelectedInterval = useRef<Time | null>(null);

@@ -127,6 +127,7 @@ export default function CheckboxFilter(props: ICheckboxProps): JSX.Element {
 
 	const { data, isLoading } = useGetAggregateValues(
 		{
+			...(filter.hostScope ? { hostScope: filter.hostScope } : {}),
 			aggregateOperator: filter.aggregateOperator || 'noop',
 			dataSource: filter.dataSource || DataSource.LOGS,
 			aggregateAttribute: filter.aggregateAttribute || '',
@@ -137,7 +138,7 @@ export default function CheckboxFilter(props: ICheckboxProps): JSX.Element {
 		},
 		{
 			enabled: isOpen && source !== QuickFiltersSource.METER_EXPLORER,
-			keepPreviousData: true,
+			keepPreviousData: !filter.hostScope,
 		},
 	);
 

@@ -430,19 +430,20 @@ table names. Those are interop identifiers other tools match on, not naming surf
 
 ## Native datastore metrics driver (`pkg/datastoremetrics`) — the fork unblock
 
-- **What**: the o11y-native write path for metrics. `Writer.WriteMetrics` satisfies
-  `zapmetricreceiver.Handler`, decoding a ZAP `MetricBatch` straight into the datastore
-  `time_series_v4` + `samples_v4` tables over the `hanzo-ds/go` driver (via
-  `telemetrystore.TelemetryStore.Datastore()`), reusing the `telemetrymetrics`
-  table-name constants so a series written here is immediately queryable.
+- `Writer.WriteMetrics` accepts one signal per delivery. `SplitHosts` separates
+  the four native host gauges before durable append. Bind the authenticated
+  org with `authtypes.NewContextWithTenant` and validate with `ValidateHosts`.
+  Host rows go only to `event.host` (schema owner migration `0006_host.sql`).
+  Both host lists use `telemetrymetrics.HostStore`. The metric builder for
+  `/query_range` and preview uses the same tenant filter and time bounds.
+  Other metrics continue to use `event.metric` and `event.series`.
 - **Why it exists**: the stock `o11ydatastoremetrics` exporter serialises OTLP
   exponential histograms as a DDSketch into `exp_hist.sketch`, which needs the FORKED
   ch-go (`proto.DD/.Store/.IndexMapping`). That fork conflicts with the upstream ch-go
   the query plane pins — the reason metrics ingest could not move in-process. This driver
   sidesteps the fork: the ZAP wire carries CLASSIC Prometheus shapes, so histograms
   decompose into `<name>.bucket{le=…}` / `.count` / `.sum` samples and summaries into
-  `.quantile{quantile=…}` — no sketch, no `exp_hist`, NO fork. Only the two tables the
-  query plane already reads.
+  `.quantile{quantile=…}` without an exponential histogram fork.
 - **Fingerprint parity**: the labels→fingerprint hash (FNV-1a, hierarchical
   resource→scope→point, salted with `__name__`) is ported verbatim from the fork's
   `internal/common/fingerprint` (which is import-walled), so join keys are byte-identical

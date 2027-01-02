@@ -25,6 +25,7 @@ import (
 	"hanzo.ai/o11y/pkg/telemetryplane"
 	"hanzo.ai/o11y/pkg/telemetrystore"
 	"hanzo.ai/o11y/pkg/telemetrytraces"
+	"hanzo.ai/o11y/pkg/types/authtypes"
 	"hanzo.ai/o11y/pkg/types/ctxtypes"
 	"hanzo.ai/o11y/pkg/types/instrumentationtypes"
 	"hanzo.ai/o11y/pkg/types/metrictypes"
@@ -328,7 +329,8 @@ func (q *querier) populateQBEvent(event *qbtypes.QBEvent, queries []qbtypes.Quer
 func SignalsInSQL(sql string) (metrics, logs, traces bool) {
 	const qualify = telemetryplane.DBName + "."
 	metrics = strings.Contains(sql, qualify+telemetrymetrics.MetricTableName) ||
-		strings.Contains(sql, qualify+telemetrymetrics.SeriesTableName)
+		strings.Contains(sql, qualify+telemetrymetrics.SeriesTableName) ||
+		strings.Contains(sql, qualify+telemetrymetrics.HostTableName)
 	logs = strings.Contains(sql, qualify+telemetrylogs.LogTableName)
 	traces = strings.Contains(sql, qualify+telemetrytraces.SpanTableName)
 	return metrics, logs, traces
@@ -365,7 +367,24 @@ func (q *querier) resolveMetricMetadata(ctx context.Context, orgID valuer.UUID, 
 		if !ok {
 			continue
 		}
-		for _, agg := range spec.Aggregations {
+		for i, agg := range spec.Aggregations {
+			// Native host gauges carry their labels and values together. They
+			// have no row in the ordinary metric metadata store.
+			if spec.Source != telemetrytypes.SourceMeter && telemetrymetrics.IsHostMetric(agg.MetricName) {
+				if _, err := authtypes.TenantFromContext(ctx); err != nil {
+					return nil, nil, err
+				}
+				if len(spec.Aggregations) != 1 {
+					return nil, nil, errors.NewInvalidInputf(errors.CodeInvalidInput, "use one query per host metric")
+				}
+				agg.Type, agg.Temporality = metrictypes.GaugeType, metrictypes.Unspecified
+				agg.Reduced, agg.TableHints = false, nil
+				if err := agg.ValidateForType(); err != nil {
+					return nil, nil, err
+				}
+				spec.Aggregations[i] = agg
+				continue
+			}
 			if agg.MetricName != "" {
 				metricNames = append(metricNames, agg.MetricName)
 			}
@@ -413,7 +432,8 @@ func (q *querier) resolveMetricMetadata(ctx context.Context, orgID valuer.UUID, 
 			if err := spec.Aggregations[i].ValidateForType(); err != nil {
 				return nil, nil, err
 			}
-			if reducedMetricsSet[spec.Aggregations[i].MetricName] {
+			if reducedMetricsSet[spec.Aggregations[i].MetricName] &&
+				(spec.Source == telemetrytypes.SourceMeter || !telemetrymetrics.IsHostMetric(spec.Aggregations[i].MetricName)) {
 				spec.Aggregations[i].Reduced = true
 			}
 			presentAggregations = append(presentAggregations, spec.Aggregations[i])
