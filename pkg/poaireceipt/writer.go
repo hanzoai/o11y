@@ -117,8 +117,16 @@ func (w *Writer) EnsureSchema(ctx context.Context) error {
 
 // WriteReceipt appends one ComputeReceiptRow into event.compute_receipt.
 func (w *Writer) WriteReceipt(ctx context.Context, row ComputeReceiptRow) error {
+	return w.WriteReceipts(ctx, []ComputeReceiptRow{row})
+}
+
+// WriteReceipts appends rows into event.compute_receipt in one insert.
+func (w *Writer) WriteReceipts(ctx context.Context, rows []ComputeReceiptRow) error {
 	if w == nil || w.conn == nil {
 		return errors.New("poaireceipt: nil datastore connection")
+	}
+	if len(rows) == 0 {
+		return nil
 	}
 	q := fmt.Sprintf(
 		"INSERT INTO %s.%s (ingested_at_unix, network, epoch, receipt_id, claim_id, receipt_leaf, node_id, workload_id, model, model_hash, input_tokens, output_tokens, compute_ms, issued_at_unix, nonce, payload_sha256, sig_alg, verified, rejection_reason, user_addr, provider_addr, requests, paid_usd_micros) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -128,19 +136,21 @@ func (w *Writer) WriteReceipt(ctx context.Context, row ComputeReceiptRow) error 
 	if err != nil {
 		return fmt.Errorf("poaireceipt prepare receipt batch: %w", err)
 	}
-	var verified uint8
-	if row.Verified {
-		verified = 1
-	}
-	r := row.Receipt
-	if err := batch.Append(
-		row.IngestedAtUnix, row.Network, row.Epoch, r.ReceiptID, row.ClaimID, row.ReceiptLeaf,
-		r.NodeID, r.WorkloadID, r.Model, r.ModelHash, r.InputTokens, r.OutputTokens, r.ComputeMs,
-		r.IssuedAtUnix, r.Nonce, r.PayloadSHA256, r.SigAlg, verified, row.RejectionReason,
-		row.User, row.Provider, row.Requests, row.PaidMicroUSD,
-	); err != nil {
-		_ = batch.Abort()
-		return err
+	for _, row := range rows {
+		var verified uint8
+		if row.Verified {
+			verified = 1
+		}
+		r := row.Receipt
+		if err := batch.Append(
+			row.IngestedAtUnix, row.Network, row.Epoch, r.ReceiptID, row.ClaimID, row.ReceiptLeaf,
+			r.NodeID, r.WorkloadID, r.Model, r.ModelHash, r.InputTokens, r.OutputTokens, r.ComputeMs,
+			r.IssuedAtUnix, r.Nonce, r.PayloadSHA256, r.SigAlg, verified, row.RejectionReason,
+			row.User, row.Provider, row.Requests, row.PaidMicroUSD,
+		); err != nil {
+			_ = batch.Abort()
+			return err
+		}
 	}
 	return batch.Send()
 }

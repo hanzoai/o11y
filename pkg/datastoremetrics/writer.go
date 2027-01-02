@@ -34,6 +34,7 @@ import (
 
 	datastore "github.com/hanzo-ds/go"
 	"github.com/hanzo-ds/go/lib/driver"
+	"hanzo.ai/o11y/pkg/sightings"
 	"hanzo.ai/o11y/pkg/telemetrymetrics"
 	"hanzo.ai/o11y/pkg/zapmetricreceiver"
 )
@@ -58,6 +59,10 @@ const (
 
 	// unitCount is the unit stamped on synthesised `.count` series.
 	unitCount = "1"
+
+	// seriesSize is how many series one generation of Writer.seen remembers.
+	// Forgetting one early costs a repeated row, nothing else.
+	seriesSize = 100_000
 )
 
 // INSERT templates — identical column order to the datastore metrics schema.
@@ -105,6 +110,9 @@ type Writer struct {
 	tsSQL        string
 	samplesSQL   string
 	nowMilli     func() int64
+	// seen holds the (fingerprint, hour) series rows already written: a row is
+	// the same for the whole hour its time is floored to.
+	seen         *sightings.Set[[2]uint64]
 }
 
 // Option configures a Writer.
@@ -132,6 +140,7 @@ func NewWriter(conn datastore.Conn, opts ...Option) *Writer {
 		tsTable:      telemetrymetrics.SeriesTableName,
 		samplesTable: telemetrymetrics.MetricTableName,
 		nowMilli:     func() int64 { return time.Now().UnixMilli() },
+		seen:         sightings.New[[2]uint64](seriesSize),
 	}
 	for _, o := range opts {
 		o(w)
@@ -141,35 +150,22 @@ func NewWriter(conn datastore.Conn, opts ...Option) *Writer {
 	return w
 }
 
-// WriteMetrics is the zapmetricreceiver.Handler: it decomposes a batch into
-// series + samples and writes both tables. A nil / empty batch is a no-op.
-// WriteMetricsMany writes N batches in TWO inserts instead of 2N, and that
-// ratio is the whole point.
+// WriteMetricsMany writes N batches in at most two inserts, one per table.
 //
-// Every insert into the samples table fans out through the 5m and 30m rollup
-// views, so one INSERT becomes three parts — and the ZAP wire carries one
-// batch per RESOURCE, so a fleet of collectors produces inserts in proportion
-// to the number of OBJECTS it observes rather than the amount of data. Measured
-// 2026-08-08 on hanzo-k8s: ~518 writes a minute against a merge pool already
-// pinned 32/32, event.metric_30m climbing past 3,000 parts in one partition,
-// and ClickHouse then answering code 252 to EVERY metric write — app telemetry
-// that had been landing for months included. A k8s_cluster receiver, which
-// models each object as its own resource, would have been ~16,000 a minute.
+// Every insert into the samples table also feeds the 5m and 30m rollup views,
+// and the ZAP wire carries one batch per resource, so a caller collects batches
+// (see pkg/batch) and lands them together. Each batch is built on its own, so it
+// keeps its own resource attributes and fingerprints.
 //
-// Rows are cheap to concatenate and inserts are not, so the caller can buffer
-// whatever arrives in a window and land it as one pair of statements. The
-// per-batch semantics are untouched: buildRows still runs per batch, so each
-// batch keeps its own resource attributes and fingerprints exactly as it would
-// alone. Only the STATEMENT COUNT changes.
-//
-// A nil or empty batch is skipped rather than refused — one bad sender must not
-// discard a window's worth of everyone else's metrics.
+// A series row is written once per hour and remembered only after its insert
+// succeeds. A nil or empty batch is skipped, so one bad sender does not discard
+// everyone else's metrics.
 func (w *Writer) WriteMetricsMany(ctx context.Context, batches []*zapmetricreceiver.MetricBatch) error {
 	ts, samples := w.buildRowsMany(batches)
-	if len(ts) == 0 && len(samples) == 0 {
-		return nil
-	}
-	if err := w.writeTimeSeries(ctx, ts); err != nil {
+	err := sightings.Write(w.seen, ts,
+		func(r tsRow) [2]uint64 { return [2]uint64{r.fingerprint, uint64(r.unixMilli)} },
+		func(novel []tsRow) error { return w.writeTimeSeries(ctx, novel) })
+	if err != nil {
 		return fmt.Errorf("datastoremetrics: write time_series: %w", err)
 	}
 	if err := w.writeSamples(ctx, samples); err != nil {
@@ -204,24 +200,9 @@ func (w *Writer) buildRowsMany(batches []*zapmetricreceiver.MetricBatch) ([]tsRo
 	return ts, samples
 }
 
+// WriteMetrics is the zapmetricreceiver.Handler: WriteMetricsMany of one batch.
 func (w *Writer) WriteMetrics(ctx context.Context, batch *zapmetricreceiver.MetricBatch) error {
-	if batch == nil || len(batch.Families) == 0 {
-		return nil
-	}
-	if batch.TimestampNs == 0 {
-		batch.TimestampNs = w.nowMilli() * 1e6
-	}
-	ts, samples := buildRows(batch)
-	if len(ts) == 0 && len(samples) == 0 {
-		return nil
-	}
-	if err := w.writeTimeSeries(ctx, ts); err != nil {
-		return fmt.Errorf("datastoremetrics: write time_series: %w", err)
-	}
-	if err := w.writeSamples(ctx, samples); err != nil {
-		return fmt.Errorf("datastoremetrics: write samples: %w", err)
-	}
-	return nil
+	return w.WriteMetricsMany(ctx, []*zapmetricreceiver.MetricBatch{batch})
 }
 
 func estimateBatchSamples(batch *zapmetricreceiver.MetricBatch) int {
