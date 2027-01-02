@@ -233,3 +233,9 @@ pyrightconfig.json
 
 
 community
+
+# Agent instruction files are symlinks to LLM.md, local only (HIP-1528).
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+QWEN.md
