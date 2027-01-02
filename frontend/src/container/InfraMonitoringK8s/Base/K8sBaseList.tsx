@@ -46,6 +46,7 @@ export type K8sEntityData = { meta?: Record<string, string> };
 
 export type K8sBaseListProps<T extends K8sEntityData> = {
 	controlListPrefix?: React.ReactNode;
+	queryKeyPrefix?: string;
 	entity: InfraMonitoringEntity;
 	tableColumns: TableColumnDef<T>[];
 	fetchListData: (
@@ -69,6 +70,7 @@ export type K8sBaseListProps<T extends K8sEntityData> = {
 
 export function K8sBaseList<T extends K8sEntityData>({
 	controlListPrefix,
+	queryKeyPrefix = 'k8sBaseList',
 	entity,
 	tableColumns,
 	fetchListData,
@@ -101,7 +103,7 @@ export function K8sBaseList<T extends K8sEntityData>({
 	const queryKey = useMemo(() => {
 		return getAutoRefreshQueryKey(
 			selectedTime,
-			'k8sBaseList',
+			queryKeyPrefix,
 			entity,
 			String(currentPageSize),
 			String(currentPage),
@@ -111,6 +113,7 @@ export function K8sBaseList<T extends K8sEntityData>({
 		);
 	}, [
 		getAutoRefreshQueryKey,
+		queryKeyPrefix,
 		selectedTime,
 		entity,
 		currentPageSize,

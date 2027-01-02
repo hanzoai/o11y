@@ -26,14 +26,15 @@ type HostListRequest struct {
 }
 
 type HostListRecord struct {
-	HostName string            `json:"hostName"`
-	Active   bool              `json:"active"`
-	OS       string            `json:"os"`
-	CPU      float64           `json:"cpu"`
-	Memory   float64           `json:"memory"`
-	Wait     float64           `json:"wait"`
-	Load15   float64           `json:"load15"`
-	Meta     map[string]string `json:"meta"`
+	HostName  string            `json:"hostName"`
+	Active    bool              `json:"active"`
+	OS        string            `json:"os"`
+	CPU       float64           `json:"cpu"`
+	Memory    float64           `json:"memory"`
+	Wait      float64           `json:"wait"`
+	Load15    float64           `json:"load15"`
+	DiskUsage float64           `json:"diskUsage"`
+	Meta      map[string]string `json:"meta"`
 }
 
 type HostListResponse struct {
@@ -45,34 +46,6 @@ type HostListResponse struct {
 	ClusterNames             []string         `json:"clusterNames"`
 	NodeNames                []string         `json:"nodeNames"`
 	EndTimeBeforeRetention   bool             `json:"endTimeBeforeRetention"`
-}
-
-func (r *HostListResponse) SortBy(orderBy *v3.OrderBy) {
-	switch orderBy.ColumnName {
-	case "cpu":
-		sort.Slice(r.Records, func(i, j int) bool {
-			return r.Records[i].CPU > r.Records[j].CPU
-		})
-	case "memory":
-		sort.Slice(r.Records, func(i, j int) bool {
-			return r.Records[i].Memory > r.Records[j].Memory
-		})
-	case "load15":
-		sort.Slice(r.Records, func(i, j int) bool {
-			return r.Records[i].Load15 > r.Records[j].Load15
-		})
-	case "wait":
-		sort.Slice(r.Records, func(i, j int) bool {
-			return r.Records[i].Wait > r.Records[j].Wait
-		})
-	}
-	// the default is descending
-	if orderBy.Order == v3.DirectionAsc {
-		// reverse the list
-		for i, j := 0, len(r.Records)-1; i < j; i, j = i+1, j-1 {
-			r.Records[i], r.Records[j] = r.Records[j], r.Records[i]
-		}
-	}
 }
 
 type ProcessListRequest struct {

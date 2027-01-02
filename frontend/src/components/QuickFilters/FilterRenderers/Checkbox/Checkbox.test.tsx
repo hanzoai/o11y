@@ -1,6 +1,8 @@
 import { UseQueryResult } from 'react-query';
 import userEvent from '@testing-library/user-event';
+import { getAttributesValues } from 'api/queryBuilder/getAttributesValues';
 import { FiltersType, QuickFiltersSource } from 'components/QuickFilters/types';
+import { getHostsQuickFiltersConfig } from 'container/InfraMonitoringHosts/utils';
 import { useGetAggregateValues } from 'hooks/queryBuilder/useGetAggregateValues';
 import { useQueryBuilder } from 'hooks/queryBuilder/useQueryBuilder';
 import { useGetQueryKeyValueSuggestions } from 'hooks/querySuggestions/useGetQueryKeyValueSuggestions';
@@ -132,6 +134,49 @@ describe('CheckboxFilter - User Flows', () => {
 				res(ctx.status(200), ctx.json(quickFiltersAttributeValuesResponse)),
 			),
 		);
+	});
+
+	it('keeps host suggestions in the current organization and uses only the host endpoint', async () => {
+		mockUseQueryBuilder.mockReturnValue(createMockQueryBuilderData());
+		const requests: URL[] = [];
+		server.use(
+			rest.get('*/v1/o11y/hosts/attribute_values', (req, res, ctx) => {
+				requests.push(req.url);
+				return res(ctx.status(200), ctx.json(quickFiltersAttributeValuesResponse));
+			}),
+		);
+		const config = getHostsQuickFiltersConfig('hosts:east:');
+		expect(config.map((item) => item.attributeKey.key)).toEqual([
+			'host.name',
+			'os.type',
+			'deployment.environment',
+		]);
+		expect(config.every((item) => item.dataSource === DataSource.METRICS)).toBe(true);
+		const { rerender } = render(
+			<CheckboxFilter filter={config[0]} source={QuickFiltersSource.INFRA_MONITORING} />,
+		);
+		const [east, options] = mockUseGetAggregateValues.mock.calls[0];
+		expect(options?.keepPreviousData).toBe(false);
+		expect(east.hostScope).toBe('hosts:east:');
+		rerender(
+			<CheckboxFilter
+				filter={getHostsQuickFiltersConfig('hosts:west:')[0]}
+				source={QuickFiltersSource.INFRA_MONITORING}
+			/>,
+		);
+		const calls = mockUseGetAggregateValues.mock.calls;
+		const [west] = calls[calls.length - 1];
+		expect(west.hostScope).toBe('hosts:west:');
+		expect(west).not.toEqual(east);
+
+		await getAttributesValues({ ...west, searchText: 'edge & disk' });
+		expect(requests).toHaveLength(1);
+		expect(requests[0].searchParams.get('attributeKey')).toBe('host.name');
+		expect(requests[0].searchParams.get('searchText')).toBe('edge & disk');
+		expect(requests[0].searchParams.has('hostScope')).toBe(false);
+		expect(requests[0].search).not.toContain('west');
+		await getAttributesValues({ ...west, hostScope: undefined });
+		expect(requests).toHaveLength(1);
 	});
 
 	it('should auto-open filter and prioritize checked items with visual separator when user opens page with active filters', async () => {

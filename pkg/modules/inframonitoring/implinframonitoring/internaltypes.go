@@ -11,12 +11,6 @@ type rankedGroup struct {
 	compositeKey string
 }
 
-// groupHostStatusCounts holds per-group active and inactive host counts.
-type groupHostStatusCounts struct {
-	Active   int
-	Inactive int
-}
-
 // podPhaseCounts holds per-group pod counts bucketed by latest phase in window.
 type podPhaseCounts struct {
 	Pending   int

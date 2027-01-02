@@ -118,12 +118,10 @@ func hostAttributeValues(ctx context.Context, in *O11yInfraAttributeValuesIn) (*
 	return infraAttributeValues(ctx, "hosts", in)
 }
 
-// hostList lists monitored hosts over a time range, each with its CPU,
-// memory, I/O wait and 15-minute load, whether it is actively reporting, its
-// OS and its attributes; filterable, groupable and paginated. The answer also
-// says whether any host metrics were received at all and which clusters and
-// nodes sent them, so an empty page is distinguishable from a fleet that never
-// reported.
+// hostList lists hosts with CPU, memory and root filesystem usage as
+// fractions, 15-minute load, activity, OS and attributes. Missing gauges
+// return -1. The response includes clusters, nodes and whether any host has
+// reported, even when the requested page is empty.
 func hostList(ctx context.Context, in *model.HostListRequest) (*O11yHostListOut, error) {
 	out := new(O11yHostListOut)
 	return out, relay(ctx, nil, in, out)
@@ -355,13 +353,11 @@ func jobList(ctx context.Context, in *model.JobListRequest) (*O11yJobListOut, er
 
 // ── infra_monitoring rollups ──────────────────────────────────────────────────
 
-// infraHosts lists hosts with key infrastructure metrics — CPU, memory, I/O
-// wait and disk usage percentages and 15-minute load — plus an
-// active/inactive status from whether the host reported in the last ten
-// minutes. Rows answer as 'list' under the default host.name grouping or
-// 'grouped_list' under a custom groupBy; a metric with no data in the window
-// answers -1. Filterable by expression and by status, orderable by any of the
-// five metrics, paginated by offset and limit.
+// infraHosts lists hosts with CPU, memory and root filesystem usage as
+// fractions, 15-minute load and activity in the last ten minutes. Missing
+// gauges return -1. The default host.name grouping returns 'list' and a
+// custom groupBy returns 'grouped_list'. Filter by expression or status,
+// sort by metric and paginate by offset and limit.
 func infraHosts(ctx context.Context, in *inframonitoringtypes.PostableHosts) (*O11yInfraHostsOut, error) {
 	out := new(O11yInfraHostsOut)
 	return out, relay(ctx, nil, in, out)

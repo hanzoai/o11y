@@ -71,6 +71,8 @@ func ErrorTypeFromStatusCode(statusCode int) string {
 		return errors.TypeUnauthenticated.String()
 	case http.StatusNotImplemented:
 		return errors.TypeUnsupported.String()
+	case http.StatusServiceUnavailable:
+		return errors.TypeUnavailable.String()
 	case http.StatusForbidden:
 		return errors.TypeForbidden.String()
 	case statusClientClosedConnection:
@@ -102,6 +104,8 @@ func Error(rw http.ResponseWriter, cause error) {
 		httpCode = http.StatusUnauthorized
 	case errors.TypeUnsupported:
 		httpCode = http.StatusNotImplemented
+	case errors.TypeUnavailable:
+		httpCode = http.StatusServiceUnavailable
 	case errors.TypeForbidden:
 		httpCode = http.StatusForbidden
 	case errors.TypeCanceled:

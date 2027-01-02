@@ -1,6 +1,9 @@
 package implinframonitoring
 
-import "hanzo.ai/o11y/pkg/types/inframonitoringtypes"
+import (
+	"hanzo.ai/o11y/pkg/telemetrymetrics"
+	"hanzo.ai/o11y/pkg/types/inframonitoringtypes"
+)
 
 // Component names — the 5 OTel collector receivers/processors that produce
 // metrics and resource attributes consumed by infra-monitoring tabs. Bare
@@ -71,10 +74,10 @@ var hostsSpec = checkSpec{
 		{
 			Component: componentHostMetricsReceiver,
 			DefaultMetrics: []string{
-				"system.cpu.time",
-				"system.memory.usage",
-				"system.cpu.load_average.15m",
-				"system.filesystem.usage",
+				telemetrymetrics.HostCPU,
+				telemetrymetrics.HostMemory,
+				telemetrymetrics.HostLoad,
+				telemetrymetrics.HostDisk,
 			},
 			DocumentationLink: docLinkHostMetricsReceiver,
 		},

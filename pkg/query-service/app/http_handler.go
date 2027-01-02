@@ -168,7 +168,7 @@ func NewAPIHandler(opts APIHandlerOpts, config o11y.Config) (*APIHandler, error)
 	querier := querier.NewQuerier(querierOpts)
 	querierv2 := querierV2.NewQuerier(querierOptsV2)
 
-	hostsRepo := inframetrics.NewHostsRepo(opts.Reader, querierv2)
+	hostsRepo := inframetrics.NewHostsRepo(opts.Reader)
 	processesRepo := inframetrics.NewProcessesRepo(opts.Reader, querierv2)
 	podsRepo := inframetrics.NewPodsRepo(opts.Reader, querierv2)
 	nodesRepo := inframetrics.NewNodesRepo(opts.Reader, querierv2)

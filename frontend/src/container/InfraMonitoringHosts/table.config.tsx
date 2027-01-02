@@ -155,23 +155,23 @@ export const hostColumnsConfig: TableColumnDef<HostData>[] = [
 		},
 	},
 	{
-		id: 'wait',
+		id: 'disk_usage',
 		header: (): React.ReactNode => (
-			<div className={styles.columnHeaderRight}>IOWait</div>
+			<div className={styles.columnHeaderRight}>Root disk</div>
 		),
-		accessorFn: (row): number => row.wait,
+		accessorFn: (row): number => row.diskUsage,
 		width: { min: 100, default: 100 },
 		enableSort: true,
 		cell: ({ value }): React.ReactNode => {
-			const wait = value as number;
+			const diskUsage = value as number;
 
 			return (
 				<ValidateColumnValueWrapper
-					value={wait}
+					value={diskUsage}
 					entity={InfraMonitoringEntity.HOSTS}
-					attribute="IOWait metric"
+					attribute="root filesystem usage"
 				>
-					<TanStackTable.Text>{`${Number((wait * 100).toFixed(1))}%`}</TanStackTable.Text>
+					<TanStackTable.Text>{`${Number((diskUsage * 100).toFixed(1))}%`}</TanStackTable.Text>
 				</ValidateColumnValueWrapper>
 			);
 		},

@@ -3,7 +3,6 @@ package implinframonitoring
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/flagger"
@@ -70,7 +69,15 @@ func (m *module) GetChecks(ctx context.Context, orgID valuer.UUID, req *inframon
 	allMetrics := spec.getAllMetrics()
 	allAttrs := spec.getAllAttrs()
 
-	presentMetrics, err := m.getMetricsExistence(ctx, allMetrics)
+	var presentMetrics, presentAttrs map[string]bool
+	if req.Type == inframonitoringtypes.CheckTypeHosts {
+		presentMetrics, presentAttrs, err = m.hosts().Present(ctx)
+	} else {
+		presentMetrics, err = m.getMetricsExistence(ctx, allMetrics)
+		if err == nil {
+			presentAttrs, err = m.getAttributesExistence(ctx, allMetrics, allAttrs)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -81,10 +88,6 @@ func (m *module) GetChecks(ctx context.Context, orgID valuer.UUID, req *inframon
 		}
 	}
 
-	presentAttrs, err := m.getAttributesExistence(ctx, allMetrics, allAttrs)
-	if err != nil {
-		return nil, err
-	}
 	missingAttrsMap := make(map[string]bool, len(allAttrs))
 	for _, name := range allAttrs {
 		if !presentAttrs[name] {
@@ -131,111 +134,19 @@ func (m *module) GetChecks(ctx context.Context, orgID valuer.UUID, req *inframon
 	return resp, nil
 }
 
-func (m *module) ListHosts(ctx context.Context, orgID valuer.UUID, req *inframonitoringtypes.PostableHosts) (*inframonitoringtypes.Hosts, error) {
-	ctx = m.withInfraMonitoringContext(ctx, "ListHosts")
-
-	if err := req.Validate(); err != nil {
-		return nil, err
+func (m *module) hosts() telemetrymetrics.HostStore {
+	if m.telemetryStore == nil {
+		return telemetrymetrics.HostStore{}
 	}
+	return telemetrymetrics.NewHostStore(m.telemetryStore.Datastore())
+}
 
-	resp := &inframonitoringtypes.Hosts{}
-
-	// default to cpu order by
-	if req.OrderBy == nil {
-		req.OrderBy = &qbtypes.OrderBy{
-			Key: qbtypes.OrderByKey{
-				TelemetryFieldKey: telemetrytypes.TelemetryFieldKey{
-					Name: "cpu",
-				},
-			},
-			Direction: qbtypes.OrderDirectionDesc,
-		}
-	}
-
-	// default to host name group by
-	if len(req.GroupBy) == 0 {
-		req.GroupBy = []qbtypes.GroupByKey{hostNameGroupByKey}
-		resp.Type = inframonitoringtypes.ResponseTypeList
-	} else {
-		resp.Type = inframonitoringtypes.ResponseTypeGroupedList
-	}
-
-	// If req.End is before the earliest reported time for these metrics, return early
-	// with endTimeBeforeRetention=true.
-	minFirstReportedUnixMilli, err := m.getEarliestMetricTime(ctx, hostsTableMetricNamesList)
+func (m *module) ListHosts(ctx context.Context, _ valuer.UUID, req *inframonitoringtypes.PostableHosts) (*inframonitoringtypes.Hosts, error) {
+	page, err := m.hosts().List(m.withInfraMonitoringContext(ctx, "ListHosts"), req, nil)
 	if err != nil {
 		return nil, err
 	}
-	if req.End < int64(minFirstReportedUnixMilli) {
-		resp.EndTimeBeforeRetention = true
-		resp.Records = []inframonitoringtypes.HostRecord{}
-		resp.Total = 0
-		return resp, nil
-	}
-
-	// TOD(nikhilmantri0902): replace this separate Datastore query with a sub-query inside the main query builder query
-	// once QB supports sub-queries.
-	// Determine active hosts: those with metrics reported in the last 10 minutes.
-	// Compute the cutoff once so every downstream query/subquery agrees on what "active" means.
-	sinceUnixMilli := time.Now().Add(-10 * time.Minute).UTC().UnixMilli()
-	activeHostsMap, err := m.getActiveHosts(ctx, hostsTableMetricNamesList, inframonitoringtypes.HostNameAttrKey, sinceUnixMilli)
-	if err != nil {
-		return nil, err
-	}
-
-	// this check below modifies req.Filter by adding `AND active hosts filter` if req.FilterByStatus is set.
-	if m.applyHostsActiveStatusFilter(req, activeHostsMap) {
-		resp.Records = []inframonitoringtypes.HostRecord{}
-		resp.Total = 0
-		return resp, nil
-	}
-
-	metadataMap, err := m.getHostsTableMetadata(ctx, orgID, req)
-	if err != nil {
-		return nil, err
-	}
-
-	resp.Total = len(metadataMap)
-
-	pageGroups, err := m.getTopHostGroups(ctx, orgID, req, metadataMap)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(pageGroups) == 0 {
-		resp.Records = []inframonitoringtypes.HostRecord{}
-		return resp, nil
-	}
-
-	hostsFilterExpr := ""
-	if req.Filter != nil {
-		hostsFilterExpr = req.Filter.Expression
-	}
-
-	fullQueryReq := buildFullQueryRequest(req.Start, req.End, hostsFilterExpr, req.GroupBy, pageGroups, m.newListHostsQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
-
-	// Compute per-group active/inactive host counts.
-	// When host.name is in groupBy, each row = one host, so counts are derived
-	// directly from activeHostsMap in buildHostRecords (no extra query needed).
-	// When host.name is not in groupBy, we need to run an additional query to get the counts per group for the current page,
-	// using the same filter expression as the main query (including user filters + page groups IN clause).
-	hostCounts := make(map[string]groupHostStatusCounts)
-	isHostNameInGroupBy := isKeyInGroupByAttrs(req.GroupBy, inframonitoringtypes.HostNameAttrKey)
-	if !isHostNameInGroupBy {
-		hostCounts, err = m.getPerGroupHostStatusCounts(ctx, orgID, req, hostsTableMetricNamesList, pageGroups, sinceUnixMilli)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	resp.Records = buildHostRecords(isHostNameInGroupBy, queryResp, pageGroups, req.GroupBy, metadataMap, activeHostsMap, hostCounts)
-	resp.Warning = queryResp.Warning
-
-	return resp, nil
+	return &page.Hosts, nil
 }
 
 func (m *module) ListPods(ctx context.Context, orgID valuer.UUID, req *inframonitoringtypes.PostablePods) (*inframonitoringtypes.Pods, error) {

@@ -21,7 +21,8 @@ import (
 // distinguish the two roles, and a sharded deployment would reintroduce the split in
 // exactly one place: here.
 const (
-	DBName = telemetryplane.DBName
+	DBName        = telemetryplane.DBName
+	HostTableName = "host"
 
 	DescriptorTableName      = "descriptor"
 	DescriptorLocalTableName = "descriptor"
@@ -47,6 +48,26 @@ const (
 	Series1wTableName      = "series_1w"
 	Series1wLocalTableName = "series_1w"
 )
+
+var ErrHostMetricsUnavailable = errors.New(errors.TypeUnavailable, errors.MustNewCode("host_metrics_unavailable"),
+	"Host metrics are unavailable for this organization.")
+
+// Native gauges sent by hanzod. Utilization is a fraction, not bytes or time.
+const (
+	HostCPU    = "system.cpu.utilization"
+	HostMemory = "system.memory.utilization"
+	HostLoad   = "system.cpu.load_average.15m"
+	HostDisk   = "system.filesystem.utilization"
+)
+
+// IsHostMetric identifies the host dashboard signals at ingress and storage.
+func IsHostMetric(name string) bool {
+	switch name {
+	case HostCPU, HostMemory, HostLoad, HostDisk:
+		return true
+	}
+	return false
+}
 
 // The names below are NOT part of the applied event schema — the deployed database
 // holds metric, metric_5m, metric_30m, series, series_6h, series_1d, series_1w and
@@ -341,9 +362,12 @@ func AggregationColumnForSamplesTable(
 		}
 	case metrictypes.Unspecified:
 		switch tableName {
-		case MetricTableName, MetricBufferTableName:
+		case MetricTableName, MetricBufferTableName, HostTableName:
 			switch timeAggregation {
 			case metrictypes.TimeAggregationLatest:
+				if tableName == HostTableName {
+					return "argMax(value, unix_milli)", nil
+				}
 				aggregationColumn = "anyLast(value)"
 			case metrictypes.TimeAggregationSum:
 				aggregationColumn = "sum(value)"

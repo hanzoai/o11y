@@ -29,7 +29,11 @@ func (h *handler) GetChecks(rw http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	orgID := valuer.MustNewUUID(claims.OrgID)
+	orgID, err := valuer.NewUUID(claims.OrgID)
+	if err != nil {
+		render.Error(rw, err)
+		return
+	}
 
 	var parsedReq inframonitoringtypes.PostableChecks
 	if err := binding.Query.BindQuery(req.URL.Query(), &parsedReq); err != nil {
@@ -53,7 +57,11 @@ func (h *handler) ListHosts(rw http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	orgID := valuer.MustNewUUID(claims.OrgID)
+	orgID, err := valuer.NewUUID(claims.OrgID)
+	if err != nil {
+		render.Error(rw, err)
+		return
+	}
 
 	var parsedReq inframonitoringtypes.PostableHosts
 	if err := binding.JSON.BindBody(req.Body, &parsedReq); err != nil {

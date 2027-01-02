@@ -10,90 +10,68 @@ import (
 	"hanzo.ai/o11y/pkg/valuer"
 )
 
-func (aH *APIHandler) getHostAttributeKeys(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	req, err := parseFilterAttributeKeyRequest(r)
-
-	if err != nil {
-		RespondError(w, &model.ApiError{Typ: model.ErrorInternal, Err: err}, nil)
-		return
-	}
-
-	// get attribute keys
+func hostOrg(r *http.Request) (valuer.UUID, error) {
 	claims, err := authtypes.ClaimsFromContext(r.Context())
+	if err != nil {
+		return valuer.UUID{}, err
+	}
+	return valuer.NewUUID(claims.OrgID)
+}
+
+func (aH *APIHandler) getHostAttributeKeys(w http.ResponseWriter, r *http.Request) {
+	orgID, err := hostOrg(r)
 	if err != nil {
 		render.Error(w, err)
 		return
 	}
-	orgID := valuer.MustNewUUID(claims.OrgID)
-
-	keys, err := aH.hostsRepo.GetHostAttributeKeys(ctx, orgID, *req)
+	req, err := parseFilterAttributeKeyRequest(r)
 	if err != nil {
-		RespondError(w, &model.ApiError{Typ: model.ErrorInternal, Err: err}, nil)
+		RespondError(w, model.BadRequest(err), nil)
 		return
 	}
-
-	// write response
+	keys, err := aH.hostsRepo.GetHostAttributeKeys(r.Context(), orgID, *req)
+	if err != nil {
+		render.Error(w, err)
+		return
+	}
 	aH.Respond(w, keys)
 }
 
 func (aH *APIHandler) getHostAttributeValues(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	// parse request
-	req, err := parseFilterAttributeValueRequest(r)
-
-	if err != nil {
-		RespondError(w, &model.ApiError{Typ: model.ErrorInternal, Err: err}, nil)
-		return
-	}
-
-	// get attribute values
-	claims, err := authtypes.ClaimsFromContext(r.Context())
+	orgID, err := hostOrg(r)
 	if err != nil {
 		render.Error(w, err)
 		return
 	}
-	orgID := valuer.MustNewUUID(claims.OrgID)
-
-	values, err := aH.hostsRepo.GetHostAttributeValues(ctx, orgID, *req)
+	req, err := parseFilterAttributeValueRequest(r)
 	if err != nil {
-		RespondError(w, &model.ApiError{Typ: model.ErrorInternal, Err: err}, nil)
+		RespondError(w, model.BadRequest(err), nil)
 		return
 	}
-
-	// write response
+	values, err := aH.hostsRepo.GetHostAttributeValues(r.Context(), orgID, *req)
+	if err != nil {
+		render.Error(w, err)
+		return
+	}
 	aH.Respond(w, values)
 }
 
 func (aH *APIHandler) getHostList(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	claims, err := authtypes.ClaimsFromContext(r.Context())
+	orgID, err := hostOrg(r)
 	if err != nil {
 		render.Error(w, err)
 		return
 	}
-	orgID, err := valuer.NewUUID(claims.OrgID)
+	var req model.HostListRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		RespondError(w, model.BadRequest(err), nil)
+		return
+	}
+	hostList, err := aH.hostsRepo.GetHostList(r.Context(), orgID, req)
 	if err != nil {
 		render.Error(w, err)
 		return
 	}
-
-	req := model.HostListRequest{}
-	// parse request
-	err = json.NewDecoder(r.Body).Decode(&req)
-	if err != nil {
-		RespondError(w, &model.ApiError{Typ: model.ErrorInternal, Err: err}, nil)
-		return
-	}
-
-	// get host list
-	hostList, err := aH.hostsRepo.GetHostList(ctx, orgID, req)
-	if err != nil {
-		RespondError(w, &model.ApiError{Typ: model.ErrorInternal, Err: err}, nil)
-		return
-	}
-
-	// write response
 	aH.Respond(w, hostList)
 }
 
