@@ -154,8 +154,8 @@ func NewWriter(conn datastore.Conn, opts ...Option) *Writer {
 //
 // Every insert into the samples table also feeds the 5m and 30m rollup views,
 // and the ZAP wire carries one batch per resource, so a caller collects batches
-// (see pkg/batch) and lands them together. Each batch is built on its own, so it
-// keeps its own resource attributes and fingerprints.
+// and lands them together. Each batch is built on its own, so it keeps its own
+// resource attributes and fingerprints.
 //
 // A series row is written once per hour and remembered only after its insert
 // succeeds. A nil or empty batch is skipped, so one bad sender does not discard

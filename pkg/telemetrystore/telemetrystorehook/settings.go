@@ -25,13 +25,7 @@ func NewSettings(ctx context.Context, providerSettings factory.ProviderSettings,
 	}, nil
 }
 
-func (h *provider) BeforeQuery(ctx context.Context, event *telemetrystore.QueryEvent) context.Context {
-	// These are limits on reads. Setting them replaces the settings already on
-	// ctx, and an insert brings its own (see pkg/batch).
-	if event.Operation == "INSERT" {
-		return ctx
-	}
-
+func (h *provider) BeforeQuery(ctx context.Context, _ *telemetrystore.QueryEvent) context.Context {
 	settings := datastore.Settings{}
 
 	settings["log_comment"] = ctxtypes.CommentFromContext(ctx).String()
