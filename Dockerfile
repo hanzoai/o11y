@@ -37,8 +37,8 @@ WORKDIR /src
 
 # hanzoai/* and hanzokv/* modules fetched via direct git (auth'd by gh_token or
 # Factory GIT_AUTH_TOKEN/package_token mounted on the build RUN below); trust go.sum.
-ENV GOPRIVATE=github.com/hanzoai/*,github.com/hanzokv/* \
-    GONOSUMDB=github.com/hanzoai/*,github.com/hanzokv/* \
+ENV GOPRIVATE=github.com/hanzoai/*,github.com/hanzokv/*,hanzo.ai/kv,hanzo.ai/kv/* \
+    GONOSUMDB=github.com/hanzoai/*,github.com/hanzokv/*,hanzo.ai/kv,hanzo.ai/kv/* \
     GOSUMDB=off \
     CGO_ENABLED=0 \
     GOOS=linux
@@ -74,6 +74,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     if [ -n "$FORGE_TOK" ]; then \
       eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv-go.git.insteadOf' GIT_CONFIG_VALUE_${n}='https://github.com/hanzokv/go.git'"; n=$((n+1)); \
       eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv-go.insteadOf' GIT_CONFIG_VALUE_${n}='https://github.com/hanzokv/go'"; n=$((n+1)); \
+      eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv.git.insteadOf' GIT_CONFIG_VALUE_${n}='https://git.hanzo.ai/hanzoai/kv.git'"; n=$((n+1)); \
+      eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv.insteadOf' GIT_CONFIG_VALUE_${n}='https://git.hanzo.ai/hanzoai/kv'"; n=$((n+1)); \
     fi; \
     if [ "$n" -gt 0 ]; then export GIT_CONFIG_COUNT=$n; fi; \
     VERPKG=hanzo.ai/o11y/pkg/version && \

@@ -26,9 +26,6 @@ require (
 	github.com/hanzo-ds/sqlbuilder v1.42.2
 	github.com/hanzo-ds/sqlparser v0.4.17
 	github.com/hanzoai/govaluate v0.1.0
-	github.com/hanzokv/go/extra/kvotel/v9 v9.22.0
-	github.com/hanzokv/go/v9 v9.23.0
-	github.com/hanzokv/mock/v9 v9.2.2
 	github.com/hanzozt/sdk-golang v1.6.1
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/json-iterator/go v1.1.13-0.20220915233716-71ac16282d12
@@ -87,6 +84,8 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 	hanzo.ai/backoff v0.1.0
 	hanzo.ai/fabric v0.1.1
+	hanzo.ai/kv/extra/kvotel/v10 v10.0.0
+	hanzo.ai/kv/v10 v10.1.0
 	hanzo.ai/sqlite v0.5.12
 	hanzo.ai/ttl v0.1.0
 	k8s.io/apimachinery v0.36.2
@@ -170,7 +169,6 @@ require (
 	github.com/grafana/regexp v0.0.0-20250905093917-f7b3be9d1853 // indirect
 	github.com/grandcat/zeroconf v1.0.0 // indirect
 	github.com/hanzo-ds/native v0.72.0 // indirect
-	github.com/hanzokv/go/extra/kvcmd/v9 v9.22.0 // indirect
 	github.com/hanzozt/channel/v4 v4.3.10 // indirect
 	github.com/hanzozt/edge-api v0.27.7 // indirect
 	github.com/hanzozt/foundation/v2 v2.0.92 // indirect
@@ -285,6 +283,7 @@ require (
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 	hanzo.ai/csqlite v0.1.4 // indirect
+	hanzo.ai/kv/extra/kvcmd/v10 v10.0.0 // indirect
 	hanzo.ai/sqlcipher v0.1.2 // indirect
 	k8s.io/client-go v0.36.2 // indirect
 	k8s.io/klog/v2 v2.140.0 // indirect

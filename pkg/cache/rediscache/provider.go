@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hanzokv/go/extra/kvotel/v9"
-	kv "github.com/hanzokv/go/v9"
+	"hanzo.ai/kv/extra/kvotel/v10"
+	kv "hanzo.ai/kv/v10"
 
 	"hanzo.ai/o11y/pkg/cache"
 	"hanzo.ai/o11y/pkg/errors"

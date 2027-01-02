@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	kvmock "github.com/hanzokv/mock/v9"
+	kvmock "hanzo.ai/kv/v10/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"hanzo.ai/o11y/pkg/cache"
