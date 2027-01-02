@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"hanzo.ai/kv/extra/kvotel/v10"
-	kv "hanzo.ai/kv/v10"
+	kv "hanzo.ai/kv"
+	kvo11y "hanzo.ai/kv/o11y"
 
 	"hanzo.ai/o11y/pkg/cache"
 	"hanzo.ai/o11y/pkg/errors"
@@ -62,11 +62,11 @@ func New(ctx context.Context, providerSettings factory.ProviderSettings, config 
 		return nil, err
 	}
 
-	if err := kvotel.InstrumentTracing(client, kvotel.WithTracerProvider(providerSettings.TracerProvider), kvotel.WithDBStatement(true)); err != nil {
+	if err := kvo11y.InstrumentTracing(client, kvo11y.WithTracerProvider(providerSettings.TracerProvider), kvo11y.WithDBStatement(true)); err != nil {
 		return nil, err
 	}
 
-	if err := kvotel.InstrumentMetrics(client, kvotel.WithMeterProvider(providerSettings.MeterProvider)); err != nil {
+	if err := kvo11y.InstrumentMetrics(client, kvo11y.WithMeterProvider(providerSettings.MeterProvider)); err != nil {
 		return nil, err
 	}
 
