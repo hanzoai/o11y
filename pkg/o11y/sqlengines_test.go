@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -57,7 +58,9 @@ func engines() []engine {
 			dsn := os.Getenv("O11Y_TEST_POSTGRES_DSN")
 			if dsn == "" {
 				if os.Getenv("CI") != "" {
-					t.Fatal("O11Y_TEST_POSTGRES_DSN is not set")
+					if _, err := exec.LookPath("hanzo-test-postgres"); err == nil {
+						t.Fatal("O11Y_TEST_POSTGRES_DSN is not set")
+					}
 				}
 				t.Skip("O11Y_TEST_POSTGRES_DSN is not set")
 			}

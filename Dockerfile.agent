@@ -10,8 +10,8 @@ RUN apk add --no-cache git ca-certificates
 WORKDIR /src
 ENV CGO_ENABLED=0 \
     GOOS=linux \
-    GOPRIVATE=github.com/hanzoai/*,github.com/hanzokv/* \
-    GONOSUMDB=github.com/hanzoai/*,github.com/hanzokv/*
+    GOPRIVATE=github.com/hanzoai/*,github.com/hanzokv/*,hanzo.ai/kv,hanzo.ai/kv/* \
+    GONOSUMDB=github.com/hanzoai/*,github.com/hanzokv/*,hanzo.ai/kv,hanzo.ai/kv/*
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=secret,id=gh_token \
@@ -29,6 +29,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     if [ -n "$FORGE_TOK" ]; then \
       eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv-go.git.insteadOf' GIT_CONFIG_VALUE_${n}='https://github.com/hanzokv/go.git'"; n=$((n+1)); \
       eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv-go.insteadOf' GIT_CONFIG_VALUE_${n}='https://github.com/hanzokv/go'"; n=$((n+1)); \
+      eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv.git.insteadOf' GIT_CONFIG_VALUE_${n}='https://git.hanzo.ai/hanzoai/kv.git'"; n=$((n+1)); \
+      eval "export GIT_CONFIG_KEY_${n}='url.https://x:${FORGE_TOK}@git.hanzo.ai/hanzoai/kv.insteadOf' GIT_CONFIG_VALUE_${n}='https://git.hanzo.ai/hanzoai/kv'"; n=$((n+1)); \
     fi; \
     if [ "$n" -gt 0 ]; then export GIT_CONFIG_COUNT=$n; fi; \
     go mod download
