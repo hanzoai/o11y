@@ -1,7 +1,6 @@
 package querier
 
 import (
-	"fmt"
 	"math"
 	"reflect"
 	"regexp"
@@ -68,9 +67,66 @@ func readAsTimeSeries(rows driver.Rows, queryWindow *qbtypes.TimeRange, step qbt
 		}
 	}
 
+	// Pre-classify each column once before scanning rows so we never run
+	// regexes, slice scans, or reflection per row.
+	type tsColKind uint8
+	const (
+		tsColIgnore tsColKind = iota
+		tsColTime
+		tsColAgg
+		tsColFallback
+		tsColNumLabel
+		tsColStrLabel
+		tsColStrPtrLabel
+	)
+	type tsColSpec struct {
+		kind     tsColKind
+		aggIdx   int
+		fieldKey telemetrytypes.TelemetryFieldKey
+	}
+
+	colSpecs := make([]tsColSpec, len(colTypes))
+	labelColCount := 0
+	aggColCount := 0
+	for i, ptr := range slots {
+		name := colNames[i]
+		spec := tsColSpec{
+			fieldKey: telemetrytypes.TelemetryFieldKey{Name: name},
+		}
+		switch ptr.(type) {
+		case *time.Time:
+			spec.kind = tsColTime
+		case *float64, *float32, *int64, *int32, *uint64, *uint32,
+			**float64, **float32, **int64, **int32, **uint64, **uint32:
+			if m := aggRe.FindStringSubmatch(name); m != nil {
+				spec.aggIdx, _ = strconv.Atoi(m[1])
+				spec.kind = tsColAgg
+				aggColCount++
+			} else if numericColsCount == 1 || slices.Contains(legacyReservedColumnTargetAliases, name) {
+				spec.kind = tsColFallback
+			} else {
+				spec.kind = tsColNumLabel
+				labelColCount++
+			}
+		case *string:
+			spec.kind = tsColStrLabel
+			labelColCount++
+		case **string:
+			spec.kind = tsColStrPtrLabel
+			labelColCount++
+		default:
+			spec.kind = tsColIgnore
+		}
+		colSpecs[i] = spec
+	}
+
 	type sKey struct {
 		agg int
 		key string // deterministic join of label values
+	}
+	type aggEntry struct {
+		idx int
+		val float64
 	}
 	seriesMap := map[sKey]*qbtypes.TimeSeries{}
 
@@ -105,11 +161,9 @@ func readAsTimeSeries(rows driver.Rows, queryWindow *qbtypes.TimeRange, step qbt
 		return false
 	}
 
-	// Pre-allocate for labels based on column count
-	lblValsCapacity := len(colNames) - 1 // -1 for timestamp
-	if lblValsCapacity < 0 {
-		lblValsCapacity = 0
-	}
+	// Reusable per-row scratch buffers to avoid per-row heap allocations.
+	lblVals := make([]string, 0, labelColCount)
+	rowAggs := make([]aggEntry, 0, max(aggColCount, 1))
 
 	for rows.Next() {
 		if err := rows.Scan(slots...); err != nil {
@@ -118,116 +172,115 @@ func readAsTimeSeries(rows driver.Rows, queryWindow *qbtypes.TimeRange, step qbt
 
 		var (
 			ts            int64
-			lblVals       = make([]string, 0, lblValsCapacity)
-			lblObjs       = make([]*qbtypes.Label, 0, lblValsCapacity)
-			aggValues     = map[int]float64{} // all __result_N in this row
-			fallbackValue float64             // value when NO __result_N columns exist
+			fallbackValue float64 // value when NO __result_N columns exist
 			fallbackSeen  bool
 		)
+		lblVals = lblVals[:0]
+		rowAggs = rowAggs[:0]
 
 		for idx, ptr := range slots {
-			name := colNames[idx]
+			spec := &colSpecs[idx]
+			switch spec.kind {
+			case tsColTime:
+				ts = ptr.(*time.Time).UnixMilli()
 
-			switch v := ptr.(type) {
-			case *time.Time:
-				ts = v.UnixMilli()
+			case tsColAgg:
+				if val, ok := extractFloat64(ptr); ok {
+					rowAggs = append(rowAggs, aggEntry{idx: spec.aggIdx, val: val})
+				}
 
-			case *float64, *float32, *int64, *int32, *uint64, *uint32:
-				val := numericAsFloat(reflect.ValueOf(ptr).Elem().Interface())
-				if m := aggRe.FindStringSubmatch(name); m != nil {
-					id, _ := strconv.Atoi(m[1])
-					aggValues[id] = val
-				} else if numericColsCount == 1 { // classic single-value query
+			case tsColFallback:
+				if val, ok := extractFloat64(ptr); ok {
 					fallbackValue = val
 					fallbackSeen = true
-				} else if slices.Contains(legacyReservedColumnTargetAliases, name) {
-					fallbackValue = val
-					fallbackSeen = true
+				}
+
+			case tsColNumLabel:
+				if val, ok := extractFloat64(ptr); ok {
+					lblVals = append(lblVals, strconv.FormatFloat(val, 'g', -1, 64))
+				}
+
+			case tsColStrLabel:
+				lblVals = append(lblVals, *ptr.(*string))
+
+			case tsColStrPtrLabel:
+				if sp := *ptr.(**string); sp != nil {
+					lblVals = append(lblVals, *sp)
 				} else {
-					// numeric label
-					lblVals = append(lblVals, fmt.Sprint(val))
-					lblObjs = append(lblObjs, &qbtypes.Label{
-						Key:   telemetrytypes.TelemetryFieldKey{Name: name},
-						Value: val,
-					})
+					lblVals = append(lblVals, "")
 				}
-
-			case **float64, **float32, **int64, **int32, **uint64, **uint32:
-				tempVal := reflect.ValueOf(ptr)
-				if tempVal.IsValid() && !tempVal.IsNil() && !tempVal.Elem().IsNil() {
-					val := numericAsFloat(tempVal.Elem().Elem().Interface())
-					if m := aggRe.FindStringSubmatch(name); m != nil {
-						id, _ := strconv.Atoi(m[1])
-						aggValues[id] = val
-					} else if numericColsCount == 1 { // classic single-value query
-						fallbackValue = val
-						fallbackSeen = true
-					} else if slices.Contains(legacyReservedColumnTargetAliases, name) {
-						fallbackValue = val
-						fallbackSeen = true
-					} else {
-						// numeric label
-						lblVals = append(lblVals, fmt.Sprint(val))
-						lblObjs = append(lblObjs, &qbtypes.Label{
-							Key:   telemetrytypes.TelemetryFieldKey{Name: name},
-							Value: val,
-						})
-					}
-				}
-
-			case *string:
-				lblVals = append(lblVals, *v)
-				lblObjs = append(lblObjs, &qbtypes.Label{
-					Key:   telemetrytypes.TelemetryFieldKey{Name: name},
-					Value: *v,
-				})
-
-			case **string:
-				val := *v
-				if val == nil {
-					var empty string
-					val = &empty
-				}
-				lblVals = append(lblVals, *val)
-				lblObjs = append(lblObjs, &qbtypes.Label{
-					Key:   telemetrytypes.TelemetryFieldKey{Name: name},
-					Value: *val,
-				})
-
-			default:
-				continue
 			}
 		}
 
 		// Edge-case: no __result_N columns, but a single numeric column present
-		if len(aggValues) == 0 && fallbackSeen {
-			aggValues[0] = fallbackValue
+		if len(rowAggs) == 0 && fallbackSeen {
+			rowAggs = append(rowAggs, aggEntry{idx: 0, val: fallbackValue})
 		}
 
-		if ts == 0 || len(aggValues) == 0 {
+		if ts == 0 || len(rowAggs) == 0 {
 			continue // nothing useful
 		}
 
-		sort.Strings(lblVals)
-		labelsKey := strings.Join(lblVals, ",")
+		var labelsKey string
+		switch len(lblVals) {
+		case 0:
+		case 1:
+			labelsKey = lblVals[0]
+		default:
+			sort.Strings(lblVals)
+			labelsKey = strings.Join(lblVals, ",")
+		}
+
+		partial := isPartialValue(ts)
+		var builtLblObjs []*qbtypes.Label
 
 		// one point per aggregation in this row
-		for aggIdx, val := range aggValues {
+		for _, ae := range rowAggs {
+			val := ae.val
 			if math.IsNaN(val) || math.IsInf(val, 0) {
 				continue
 			}
 
-			key := sKey{agg: aggIdx, key: labelsKey}
+			key := sKey{agg: ae.idx, key: labelsKey}
 
 			series, ok := seriesMap[key]
 			if !ok {
-				series = &qbtypes.TimeSeries{Labels: lblObjs}
+				if builtLblObjs == nil {
+					builtLblObjs = make([]*qbtypes.Label, 0, labelColCount)
+					for idx, ptr := range slots {
+						spec := &colSpecs[idx]
+						switch spec.kind {
+						case tsColNumLabel:
+							if numVal, ok := extractFloat64(ptr); ok {
+								builtLblObjs = append(builtLblObjs, &qbtypes.Label{
+									Key:   spec.fieldKey,
+									Value: numVal,
+								})
+							}
+						case tsColStrLabel:
+							builtLblObjs = append(builtLblObjs, &qbtypes.Label{
+								Key:   spec.fieldKey,
+								Value: *ptr.(*string),
+							})
+						case tsColStrPtrLabel:
+							s := ""
+							if sp := *ptr.(**string); sp != nil {
+								s = *sp
+							}
+							builtLblObjs = append(builtLblObjs, &qbtypes.Label{
+								Key:   spec.fieldKey,
+								Value: s,
+							})
+						}
+					}
+				}
+				series = &qbtypes.TimeSeries{Labels: builtLblObjs}
 				seriesMap[key] = series
 			}
 			series.Values = append(series.Values, &qbtypes.TimeSeriesValue{
 				Timestamp: ts,
 				Value:     val,
-				Partial:   isPartialValue(ts),
+				Partial:   partial,
 			})
 		}
 	}
@@ -348,9 +401,117 @@ func readAsScalar(rows driver.Rows, queryName string) (*qbtypes.ScalarData, erro
 	}, nil
 }
 
+func extractFloat64(ptr any) (float64, bool) {
+	switch v := ptr.(type) {
+	case *float64:
+		return *v, true
+	case *float32:
+		return float64(*v), true
+	case *int64:
+		return float64(*v), true
+	case *int32:
+		return float64(*v), true
+	case *uint64:
+		return float64(*v), true
+	case *uint32:
+		return float64(*v), true
+	case **float64:
+		if v != nil && *v != nil {
+			return **v, true
+		}
+	case **float32:
+		if v != nil && *v != nil {
+			return float64(**v), true
+		}
+	case **int64:
+		if v != nil && *v != nil {
+			return float64(**v), true
+		}
+	case **int32:
+		if v != nil && *v != nil {
+			return float64(**v), true
+		}
+	case **uint64:
+		if v != nil && *v != nil {
+			return float64(**v), true
+		}
+	case **uint32:
+		if v != nil && *v != nil {
+			return float64(**v), true
+		}
+	}
+	return 0, false
+}
+
 func derefValue(v any) any {
 	if v == nil {
 		return nil
+	}
+
+	switch x := v.(type) {
+	case *string:
+		return *x
+	case *float64:
+		return *x
+	case *float32:
+		return *x
+	case *int64:
+		return *x
+	case *int32:
+		return *x
+	case *uint64:
+		return *x
+	case *uint32:
+		return *x
+	case *bool:
+		return *x
+	case *time.Time:
+		return *x
+	case **string:
+		if x == nil || *x == nil {
+			return nil
+		}
+		return **x
+	case **float64:
+		if x == nil || *x == nil {
+			return nil
+		}
+		return **x
+	case **float32:
+		if x == nil || *x == nil {
+			return nil
+		}
+		return **x
+	case **int64:
+		if x == nil || *x == nil {
+			return nil
+		}
+		return **x
+	case **int32:
+		if x == nil || *x == nil {
+			return nil
+		}
+		return **x
+	case **uint64:
+		if x == nil || *x == nil {
+			return nil
+		}
+		return **x
+	case **uint32:
+		if x == nil || *x == nil {
+			return nil
+		}
+		return **x
+	case **bool:
+		if x == nil || *x == nil {
+			return nil
+		}
+		return **x
+	case **time.Time:
+		if x == nil || *x == nil {
+			return nil
+		}
+		return **x
 	}
 
 	val := reflect.ValueOf(v)
@@ -365,27 +526,61 @@ func derefValue(v any) any {
 	return val.Interface()
 }
 
+func derefRawCell(cellPtr any) any {
+	switch x := cellPtr.(type) {
+	case *string:
+		return *x
+	case *time.Time:
+		return *x
+	case *uint64:
+		return *x
+	case *int64:
+		return *x
+	case *float64:
+		return *x
+	case *float32:
+		return *x
+	case *uint32:
+		return *x
+	case *int32:
+		return *x
+	case *uint16:
+		return *x
+	case *int16:
+		return *x
+	case *uint8:
+		return *x
+	case *int8:
+		return *x
+	case *bool:
+		return *x
+	case *[]byte:
+		return *x
+	case *[]string:
+		return *x
+	case *map[string]string:
+		return *x
+	case *map[string]float64:
+		return *x
+	case *map[string]bool:
+		return *x
+	}
+	return reflect.ValueOf(cellPtr).Elem().Interface()
+}
+
 func readAsRaw(rows driver.Rows, queryName string) (*qbtypes.RawData, error) {
 	colNames := rows.Columns()
 	colTypes := rows.ColumnTypes()
 	colCnt := len(colNames)
 
-	// Helper that decides scan target per column based on DB type
-	makeScanTarget := func(i int) any {
-		dbt := strings.ToUpper(colTypes[i].DatabaseTypeName())
-		if strings.HasPrefix(dbt, "JSON") {
-			// Since the driver fails to decode JSON/Dynamic into native Go values, we read it as raw bytes
-			// TODO: check in future if fixed in the driver
-			var v []byte
-			return &v
-		}
-		return reflect.New(colTypes[i].ScanType()).Interface()
-	}
-
-	// Build a template slice of correctly-typed pointers once
-	scanTpl := make([]any, colCnt)
+	// Precompute per-column metadata once instead of uppercasing DB types per cell.
+	isJSON := make([]bool, colCnt)
+	isTimestamp := make([]bool, colCnt)
+	scanTypes := make([]reflect.Type, colCnt)
 	for i := range colTypes {
-		scanTpl[i] = makeScanTarget(i)
+		isJSON[i] = strings.HasPrefix(strings.ToUpper(colTypes[i].DatabaseTypeName()), "JSON")
+		isTimestamp[i] = colNames[i] == "timestamp" || colNames[i] == "timestamp_datetime"
+		scanTypes[i] = colTypes[i].ScanType()
 	}
 
 	var outRows []*qbtypes.RawRow
@@ -393,8 +588,15 @@ func readAsRaw(rows driver.Rows, queryName string) (*qbtypes.RawData, error) {
 	for rows.Next() {
 		// fresh copy of the scan slice (otherwise the driver reuses pointers)
 		scan := make([]any, colCnt)
-		for i := range scanTpl {
-			scan[i] = makeScanTarget(i)
+		for i := range scan {
+			if isJSON[i] {
+				// Since the driver fails to decode JSON/Dynamic into native Go values, we read it as raw bytes
+				// TODO: check in future if fixed in the driver
+				var v []byte
+				scan[i] = &v
+			} else {
+				scan[i] = reflect.New(scanTypes[i]).Interface()
+			}
 		}
 
 		if err := rows.Scan(scan...); err != nil {
@@ -409,9 +611,9 @@ func readAsRaw(rows driver.Rows, queryName string) (*qbtypes.RawData, error) {
 			name := colNames[i]
 
 			// de-reference the typed pointer to any
-			val := reflect.ValueOf(cellPtr).Elem().Interface()
+			val := derefRawCell(cellPtr)
 			// Post-process JSON columns: unmarshal bytes into map[string]any
-			if strings.HasPrefix(strings.ToUpper(colTypes[i].DatabaseTypeName()), "JSON") {
+			if isJSON[i] {
 				switch x := val.(type) {
 				case []byte:
 					var m map[string]any
@@ -426,7 +628,7 @@ func readAsRaw(rows driver.Rows, queryName string) (*qbtypes.RawData, error) {
 			}
 
 			// special-case: timestamp column
-			if name == "timestamp" || name == "timestamp_datetime" {
+			if isTimestamp[i] {
 				switch t := val.(type) {
 				case time.Time:
 					rr.Timestamp = t

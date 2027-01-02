@@ -34,6 +34,7 @@ import (
 
 	datastore "github.com/hanzo-ds/go"
 	"github.com/hanzo-ds/go/lib/driver"
+	"hanzo.ai/o11y/pkg/sightings"
 	"hanzo.ai/o11y/pkg/telemetrymetrics"
 	"hanzo.ai/o11y/pkg/zapmetricreceiver"
 )
@@ -105,6 +106,11 @@ type Writer struct {
 	tsSQL        string
 	samplesSQL   string
 	nowMilli     func() int64
+
+	// seenSeries suppresses repeat writes of identical (fingerprint, hour)
+	// dimension rows into event.series within the same hour bucket, matching
+	// the sightings pattern used by datastorelogs and datastoretraces.
+	seenSeries *sightings.Set[[2]uint64]
 }
 
 // Option configures a Writer.
@@ -132,6 +138,7 @@ func NewWriter(conn datastore.Conn, opts ...Option) *Writer {
 		tsTable:      telemetrymetrics.SeriesTableName,
 		samplesTable: telemetrymetrics.MetricTableName,
 		nowMilli:     func() int64 { return time.Now().UnixMilli() },
+		seenSeries:   sightings.New[[2]uint64](0),
 	}
 	for _, o := range opts {
 		o(w)
@@ -432,26 +439,37 @@ func (w *Writer) writeTimeSeries(ctx context.Context, rows []tsRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	sql := w.tsSQL
-	if sql == "" {
-		sql = fmt.Sprintf(timeSeriesSQLTmpl, w.db, w.tsTable)
-	}
-	stmt, err := w.conn.PrepareBatch(ctx, sql, driver.WithReleaseConnection())
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
-	now := w.nowMilli()
-	for _, r := range rows {
-		if err := stmt.Append(
-			r.env, r.temporality, r.metricName, r.description, r.unit, r.typ,
-			r.isMonotonic, r.fingerprint, r.unixMilli, r.labels,
-			r.attrs, r.scopeAttrs, r.resourceAttrs, false, now,
-		); err != nil {
+	sendBatch := func(batchRows []tsRow) error {
+		sql := w.tsSQL
+		if sql == "" {
+			sql = fmt.Sprintf(timeSeriesSQLTmpl, w.db, w.tsTable)
+		}
+		stmt, err := w.conn.PrepareBatch(ctx, sql, driver.WithReleaseConnection())
+		if err != nil {
 			return err
 		}
+		defer stmt.Close()
+		now := w.nowMilli()
+		for _, r := range batchRows {
+			if err := stmt.Append(
+				r.env, r.temporality, r.metricName, r.description, r.unit, r.typ,
+				r.isMonotonic, r.fingerprint, r.unixMilli, r.labels,
+				r.attrs, r.scopeAttrs, r.resourceAttrs, false, now,
+			); err != nil {
+				return err
+			}
+		}
+		return stmt.Send()
 	}
-	return stmt.Send()
+	if w.seenSeries != nil {
+		return sightings.Write(
+			w.seenSeries,
+			rows,
+			func(r tsRow) [2]uint64 { return [2]uint64{r.fingerprint, uint64(r.unixMilli)} },
+			sendBatch,
+		)
+	}
+	return sendBatch(rows)
 }
 
 func (w *Writer) writeSamples(ctx context.Context, rows []sampleRow) error {

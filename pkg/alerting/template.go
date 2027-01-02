@@ -26,6 +26,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	texttemplate "text/template"
 	"time"
 
@@ -151,6 +152,30 @@ type Template struct {
 	ExternalURL *url.URL
 }
 
+var (
+	alertRegexCacheMu sync.RWMutex
+	alertRegexCache   = make(map[string]*regexp.Regexp)
+)
+
+const maxAlertRegexCache = 256
+
+func mustCompileAlertRegexp(pattern string) *regexp.Regexp {
+	alertRegexCacheMu.RLock()
+	re, ok := alertRegexCache[pattern]
+	alertRegexCacheMu.RUnlock()
+	if ok {
+		return re
+	}
+	compiled := regexp.MustCompile(pattern)
+	alertRegexCacheMu.Lock()
+	if len(alertRegexCache) >= maxAlertRegexCache {
+		clear(alertRegexCache)
+	}
+	alertRegexCache[pattern] = compiled
+	alertRegexCacheMu.Unlock()
+	return compiled
+}
+
 // DefaultFuncs returns the standard Alertmanager template function map.
 func DefaultFuncs() texttemplate.FuncMap {
 	return texttemplate.FuncMap{
@@ -170,7 +195,7 @@ func DefaultFuncs() texttemplate.FuncMap {
 			return s
 		},
 		"reReplaceAll": func(pattern, repl, text string) string {
-			re := regexp.MustCompile(pattern)
+			re := mustCompileAlertRegexp(pattern)
 			return re.ReplaceAllString(text, repl)
 		},
 		"toJson": func(v any) string {

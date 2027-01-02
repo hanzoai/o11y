@@ -10,6 +10,7 @@ import (
 	"hanzo.ai/o11y/pkg/datastoresql"
 
 	sqlbuilder "github.com/hanzo-ds/sqlbuilder"
+	"golang.org/x/sync/errgroup"
 	"hanzo.ai/o11y/pkg/querybuilder"
 	"hanzo.ai/o11y/pkg/telemetryplane"
 	"hanzo.ai/o11y/pkg/telemetrystore"
@@ -140,11 +141,6 @@ func (s *store) ReadRuleStateHistoryByRuleID(ctx context.Context, ruleID string,
 
 	selectQuery, args := sb.BuildWithFlavor(datastoresql.Flavor)
 
-	history := []rulestatehistorytypes.RuleStateHistory{}
-	if err := s.telemetryStore.Datastore().Select(ctx, &history, selectQuery, args...); err != nil {
-		return nil, 0, err
-	}
-
 	countSB := sqlbuilder.NewSelectBuilder()
 	countSB.Select("count(*)")
 	countSB.From(historyTable())
@@ -152,10 +148,19 @@ func (s *store) ReadRuleStateHistoryByRuleID(ctx context.Context, ruleID string,
 	if whereClause != nil {
 		countSB.AddWhereClause(sqlbuilder.CopyWhereClause(whereClause))
 	}
-
-	var total uint64
 	countQuery, countArgs := countSB.BuildWithFlavor(datastoresql.Flavor)
-	if err := s.telemetryStore.Datastore().QueryRow(ctx, countQuery, countArgs...).Scan(&total); err != nil {
+
+	history := []rulestatehistorytypes.RuleStateHistory{}
+	var total uint64
+
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		return s.telemetryStore.Datastore().Select(gctx, &history, selectQuery, args...)
+	})
+	g.Go(func() error {
+		return s.telemetryStore.Datastore().QueryRow(gctx, countQuery, countArgs...).Scan(&total)
+	})
+	if err := g.Wait(); err != nil {
 		return nil, 0, err
 	}
 

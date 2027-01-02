@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/metric"
+	"golang.org/x/sync/errgroup"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/modules/tracedetail"
 	"hanzo.ai/o11y/pkg/types/spantypes"
@@ -85,29 +86,94 @@ func (m *module) GetTraceAggregations(ctx context.Context, traceID string, req *
 
 	traceDurationNs := uint64(summary.End.UnixNano()) - uint64(summary.Start.UnixNano())
 
-	results := make([]spantypes.SpanAggregationResult, 0, len(req.Aggregations))
+	type fieldKey struct {
+		name string
+		ctx  telemetrytypes.FieldContext
+	}
+	type countTask struct {
+		field telemetrytypes.TelemetryFieldKey
+		out   map[string]uint64
+	}
+	type durTask struct {
+		field telemetrytypes.TelemetryFieldKey
+		out   map[string]uint64
+	}
+
+	countTasks := make(map[fieldKey]*countTask)
+	durTasks := make(map[fieldKey]*durTask)
 	for _, agg := range req.Aggregations {
-		result := spantypes.SpanAggregationResult{Field: agg.Field, Aggregation: agg.Aggregation}
+		fk := fieldKey{name: agg.Field.Name, ctx: agg.Field.FieldContext}
 		switch agg.Aggregation {
 		case spantypes.SpanAggregationSpanCount:
-			result.Value, err = m.store.GetSpanCountByField(ctx, traceID, summary, agg.Field)
+			if _, ok := countTasks[fk]; !ok {
+				countTasks[fk] = &countTask{field: agg.Field}
+			}
+		case spantypes.SpanAggregationDuration, spantypes.SpanAggregationExecutionTimePercentage:
+			if _, ok := durTasks[fk]; !ok {
+				durTasks[fk] = &durTask{field: agg.Field}
+			}
+		}
+	}
+
+	totalTasks := len(countTasks) + len(durTasks)
+	if totalTasks == 1 {
+		for _, ct := range countTasks {
+			ct.out, err = m.store.GetSpanCountByField(ctx, traceID, summary, ct.field)
 			if err != nil {
 				return nil, err
 			}
-		case spantypes.SpanAggregationDuration:
-			durationNs, err2 := m.store.GetSpanDurationByField(ctx, traceID, summary, agg.Field)
-			if err2 != nil {
-				return nil, err2
+		}
+		for _, dt := range durTasks {
+			dt.out, err = m.store.GetSpanDurationByField(ctx, traceID, summary, dt.field)
+			if err != nil {
+				return nil, err
 			}
+		}
+	} else if totalTasks > 1 {
+		g, gctx := errgroup.WithContext(ctx)
+		g.SetLimit(4)
+		for _, ct := range countTasks {
+			task := ct
+			g.Go(func() error {
+				res, qErr := m.store.GetSpanCountByField(gctx, traceID, summary, task.field)
+				if qErr != nil {
+					return qErr
+				}
+				task.out = res
+				return nil
+			})
+		}
+		for _, dt := range durTasks {
+			task := dt
+			g.Go(func() error {
+				res, qErr := m.store.GetSpanDurationByField(gctx, traceID, summary, task.field)
+				if qErr != nil {
+					return qErr
+				}
+				task.out = res
+				return nil
+			})
+		}
+		if err := g.Wait(); err != nil {
+			return nil, err
+		}
+	}
+
+	results := make([]spantypes.SpanAggregationResult, 0, len(req.Aggregations))
+	for _, agg := range req.Aggregations {
+		fk := fieldKey{name: agg.Field.Name, ctx: agg.Field.FieldContext}
+		result := spantypes.SpanAggregationResult{Field: agg.Field, Aggregation: agg.Aggregation}
+		switch agg.Aggregation {
+		case spantypes.SpanAggregationSpanCount:
+			result.Value = countTasks[fk].out
+		case spantypes.SpanAggregationDuration:
+			durationNs := durTasks[fk].out
 			result.Value = make(map[string]uint64, len(durationNs))
 			for k, ns := range durationNs {
 				result.Value[k] = ns / 1_000_000
 			}
 		case spantypes.SpanAggregationExecutionTimePercentage:
-			durationNs, err2 := m.store.GetSpanDurationByField(ctx, traceID, summary, agg.Field)
-			if err2 != nil {
-				return nil, err2
-			}
+			durationNs := durTasks[fk].out
 			result.Value = make(map[string]uint64, len(durationNs))
 			if traceDurationNs > 0 {
 				for k, ns := range durationNs {

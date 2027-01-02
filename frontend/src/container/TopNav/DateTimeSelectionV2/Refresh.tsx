@@ -13,15 +13,16 @@ function RefreshText({
 	// this is to update the refresh text
 	useEffect(() => {
 		const interval = setInterval(() => {
-			const text = onLastRefreshHandler();
-			if (refreshText !== text) {
-				setRefreshText(text);
+			if (typeof document !== 'undefined' && document.hidden) {
+				return;
 			}
+			const text = onLastRefreshHandler();
+			setRefreshText((prev) => (prev === text ? prev : text));
 		}, 2000);
 		return (): void => {
 			clearInterval(interval);
 		};
-	}, [onLastRefreshHandler, refreshText]);
+	}, [onLastRefreshHandler]);
 
 	return (
 		<RefreshTextContainer refreshButtonHidden={refreshButtonHidden}>

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync/atomic"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" database/sql driver
@@ -65,6 +66,12 @@ func New(ctx context.Context, providerSettings factory.ProviderSettings, config 
 		return nil, err
 	}
 	sqldb.SetMaxOpenConns(config.Connection.MaxOpenConns)
+	maxIdleConns := 10
+	if config.Connection.MaxOpenConns > 0 {
+		maxIdleConns = min(config.Connection.MaxOpenConns, 25)
+	}
+	sqldb.SetMaxIdleConns(maxIdleConns)
+	sqldb.SetConnMaxIdleTime(5 * time.Minute)
 	sqldb.SetConnMaxLifetime(config.Connection.MaxConnLifetime)
 	if err := sqldb.PingContext(ctx); err != nil {
 		_ = sqldb.Close()

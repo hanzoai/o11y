@@ -536,14 +536,10 @@ func (q *querier) QueryRawStream(ctx context.Context, orgID valuer.UUID, req *qb
 	ticker := time.NewTicker(q.liveDataRefresh)
 	defer ticker.Stop()
 
-	// we are creating a custom ticker wrapper to trigger it instantly
-	tick := make(chan time.Time, 1)
-	tick <- time.Now() // initial tick
-	go func() {
-		for t := range ticker.C {
-			tick <- t
-		}
-	}()
+	// Fire the initial poll immediately without spawning an extra goroutine
+	// (ticker.Stop never closes ticker.C, so a forwarding goroutine would leak).
+	firstTick := make(chan time.Time, 1)
+	firstTick <- time.Now()
 
 	for {
 		select {
@@ -551,38 +547,39 @@ func (q *querier) QueryRawStream(ctx context.Context, orgID valuer.UUID, req *qb
 			done := true
 			client.Done <- &done
 			return
-		case <-tick:
-			// timestamp end is not specified here
-			timeRange := adjustTimeRangeForShift(spec, qbtypes.TimeRange{From: tsStart}, req.RequestType)
-			liveTailStmtBuilder := q.logStmtBuilder
-			if spec.Source == telemetrytypes.SourceAudit {
-				liveTailStmtBuilder = q.auditStmtBuilder
-			}
-			bq := newBuilderQuery(q.logger, q.telemetryStore, liveTailStmtBuilder, spec, timeRange, req.RequestType, map[string]qbtypes.VariableItem{
-				"id": {
-					Value: updatedLogID,
-				},
-			}, q.builderConfig)
-			queries[spec.Name] = bq
+		case <-firstTick:
+		case <-ticker.C:
+		}
 
-			qbResp, qbErr := q.run(ctx, orgID, queries, req, nil, event, nil)
-			if qbErr != nil {
-				client.Error <- qbErr
-				return
-			}
+		// timestamp end is not specified here
+		timeRange := adjustTimeRangeForShift(spec, qbtypes.TimeRange{From: tsStart}, req.RequestType)
+		liveTailStmtBuilder := q.logStmtBuilder
+		if spec.Source == telemetrytypes.SourceAudit {
+			liveTailStmtBuilder = q.auditStmtBuilder
+		}
+		bq := newBuilderQuery(q.logger, q.telemetryStore, liveTailStmtBuilder, spec, timeRange, req.RequestType, map[string]qbtypes.VariableItem{
+			"id": {
+				Value: updatedLogID,
+			},
+		}, q.builderConfig)
+		queries[spec.Name] = bq
 
-			if qbResp == nil || len(qbResp.Data.Results) == 0 || qbResp.Data.Results[0] == nil {
-				continue
-			}
-			data := qbResp.Data.Results[0].(*qbtypes.RawData)
-			for i := len(data.Rows) - 1; i >= 0; i-- {
-				client.Logs <- data.Rows[i]
-				if i == 0 {
-					tsStart = uint64(data.Rows[i].Timestamp.UnixNano())
-					updatedLogID = data.Rows[i].Data["id"].(string)
-				}
-			}
+		qbResp, qbErr := q.run(ctx, orgID, queries, req, nil, event, nil)
+		if qbErr != nil {
+			client.Error <- qbErr
+			return
+		}
 
+		if qbResp == nil || len(qbResp.Data.Results) == 0 || qbResp.Data.Results[0] == nil {
+			continue
+		}
+		data := qbResp.Data.Results[0].(*qbtypes.RawData)
+		for i := len(data.Rows) - 1; i >= 0; i-- {
+			client.Logs <- data.Rows[i]
+			if i == 0 {
+				tsStart = uint64(data.Rows[i].Timestamp.UnixNano())
+				updatedLogID = data.Rows[i].Data["id"].(string)
+			}
 		}
 	}
 }
@@ -637,15 +634,34 @@ func (q *querier) run(
 		return false
 	}
 
-	for name, query := range qs {
+	execOne := func(execCtx context.Context, name string, query qbtypes.Query) (*qbtypes.Result, error) {
 		// Skip cache if NoCache is set, or if cache is not available
 		if req.NoCache || q.bucketCache == nil || query.Fingerprint() == "" {
 			if req.NoCache {
-				q.logger.DebugContext(ctx, "NoCache flag set, bypassing cache", slog.String("query", name))
+				q.logger.DebugContext(execCtx, "NoCache flag set, bypassing cache", slog.String("query", name))
 			} else {
-				q.logger.InfoContext(ctx, "no bucket cache or fingerprint, executing query", slog.String("fingerprint", query.Fingerprint()))
+				q.logger.InfoContext(execCtx, "no bucket cache or fingerprint, executing query", slog.String("fingerprint", query.Fingerprint()))
 			}
-			result, err := query.Execute(ctx)
+			return query.Execute(execCtx)
+		}
+		result, err := q.executeWithCache(execCtx, orgID, query, steps[name], req.NoCache)
+		if err != nil {
+			return nil, err
+		}
+		switch v := result.Value.(type) {
+		case *qbtypes.TimeSeriesData:
+			v.QueryName = name
+		case *qbtypes.ScalarData:
+			v.QueryName = name
+		case *qbtypes.RawData:
+			v.QueryName = name
+		}
+		return result, nil
+	}
+
+	if len(qs) <= 1 {
+		for name, query := range qs {
+			result, err := execOne(ctx, name, query)
 			qbEvent.HasData = qbEvent.HasData || hasData(result)
 			if err != nil {
 				return nil, err
@@ -656,24 +672,58 @@ func (q *querier) run(
 			stats.RowsScanned += result.Stats.RowsScanned
 			stats.BytesScanned += result.Stats.BytesScanned
 			stats.DurationMS += result.Stats.DurationMS
-		} else {
-			result, err := q.executeWithCache(ctx, orgID, query, steps[name], req.NoCache)
-			qbEvent.HasData = qbEvent.HasData || hasData(result)
-			if err != nil {
-				return nil, err
-			}
-			switch v := result.Value.(type) {
-			case *qbtypes.TimeSeriesData:
-				v.QueryName = name
-			case *qbtypes.ScalarData:
-				v.QueryName = name
-			case *qbtypes.RawData:
-				v.QueryName = name
-			}
+		}
+	} else {
+		names := make([]string, 0, len(qs))
+		for name := range qs {
+			names = append(names, name)
+		}
+		slices.Sort(names)
 
+		type queryOutcome struct {
+			result *qbtypes.Result
+			err    error
+		}
+		outcomes := make([]queryOutcome, len(names))
+		runCtx, cancel := context.WithCancel(ctx)
+		defer cancel()
+
+		sem := make(chan struct{}, 4)
+		var wg sync.WaitGroup
+		for i, name := range names {
+			query := qs[name]
+			wg.Add(1)
+			go func(idx int, qName string, qry qbtypes.Query) {
+				defer wg.Done()
+				select {
+				case sem <- struct{}{}:
+					defer func() { <-sem }()
+				case <-runCtx.Done():
+					outcomes[idx] = queryOutcome{err: runCtx.Err()}
+					return
+				}
+				res, err := execOne(runCtx, qName, qry)
+				outcomes[idx] = queryOutcome{result: res, err: err}
+				if err != nil {
+					cancel()
+				}
+			}(i, name, query)
+		}
+		wg.Wait()
+
+		for _, o := range outcomes {
+			qbEvent.HasData = qbEvent.HasData || hasData(o.result)
+			if o.err != nil {
+				return nil, o.err
+			}
+		}
+		for i, name := range names {
+			result := outcomes[i].result
 			results[name] = result.Value
 			warnings = append(warnings, result.Warnings...)
-			warningsDocURL = result.WarningsDocURL
+			if result.WarningsDocURL != "" {
+				warningsDocURL = result.WarningsDocURL
+			}
 			stats.RowsScanned += result.Stats.RowsScanned
 			stats.BytesScanned += result.Stats.BytesScanned
 			stats.DurationMS += result.Stats.DurationMS

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"golang.org/x/sync/errgroup"
 	"hanzo.ai/o11y/pkg/factory"
 	"hanzo.ai/o11y/pkg/flagger"
 	"hanzo.ai/o11y/pkg/modules/inframonitoring"
@@ -70,10 +71,25 @@ func (m *module) GetChecks(ctx context.Context, orgID valuer.UUID, req *inframon
 	allMetrics := spec.getAllMetrics()
 	allAttrs := spec.getAllAttrs()
 
-	presentMetrics, err := m.getMetricsExistence(ctx, allMetrics)
-	if err != nil {
+	var (
+		presentMetrics map[string]bool
+		presentAttrs   map[string]bool
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var qErr error
+		presentMetrics, qErr = m.getMetricsExistence(gctx, allMetrics)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		presentAttrs, qErr = m.getAttributesExistence(gctx, allMetrics, allAttrs)
+		return qErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
+
 	missingMetricsMap := make(map[string]bool, len(allMetrics))
 	for _, name := range allMetrics {
 		if !presentMetrics[name] {
@@ -81,10 +97,6 @@ func (m *module) GetChecks(ctx context.Context, orgID valuer.UUID, req *inframon
 		}
 	}
 
-	presentAttrs, err := m.getAttributesExistence(ctx, allMetrics, allAttrs)
-	if err != nil {
-		return nil, err
-	}
 	missingAttrsMap := make(map[string]bool, len(allAttrs))
 	for _, name := range allAttrs {
 		if !presentAttrs[name] {
@@ -213,21 +225,31 @@ func (m *module) ListHosts(ctx context.Context, orgID valuer.UUID, req *inframon
 	}
 
 	fullQueryReq := buildFullQueryRequest(req.Start, req.End, hostsFilterExpr, req.GroupBy, pageGroups, m.newListHostsQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
 
-	// Compute per-group active/inactive host counts.
-	// When host.name is in groupBy, each row = one host, so counts are derived
-	// directly from activeHostsMap in buildHostRecords (no extra query needed).
-	// When host.name is not in groupBy, we need to run an additional query to get the counts per group for the current page,
-	// using the same filter expression as the main query (including user filters + page groups IN clause).
+	// Compute per-group active/inactive host counts concurrently with the main
+	// metrics query when host.name is not in groupBy. When host.name is in
+	// groupBy, each row = one host so counts derive directly from activeHostsMap.
 	hostCounts := make(map[string]groupHostStatusCounts)
 	isHostNameInGroupBy := isKeyInGroupByAttrs(req.GroupBy, inframonitoringtypes.HostNameAttrKey)
-	if !isHostNameInGroupBy {
-		hostCounts, err = m.getPerGroupHostStatusCounts(ctx, orgID, req, hostsTableMetricNamesList, pageGroups, sinceUnixMilli)
+	var queryResp *qbtypes.QueryRangeResponse
+	if isHostNameInGroupBy {
+		queryResp, err = m.querier.QueryRange(ctx, orgID, fullQueryReq)
 		if err != nil {
+			return nil, err
+		}
+	} else {
+		g, gctx := errgroup.WithContext(ctx)
+		g.Go(func() error {
+			var qErr error
+			queryResp, qErr = m.querier.QueryRange(gctx, orgID, fullQueryReq)
+			return qErr
+		})
+		g.Go(func() error {
+			var qErr error
+			hostCounts, qErr = m.getPerGroupHostStatusCounts(gctx, orgID, req, hostsTableMetricNamesList, pageGroups, sinceUnixMilli)
+			return qErr
+		})
+		if err := g.Wait(); err != nil {
 			return nil, err
 		}
 	}
@@ -299,13 +321,22 @@ func (m *module) ListPods(ctx context.Context, orgID valuer.UUID, req *inframoni
 	}
 
 	fullQueryReq := buildFullQueryRequest(req.Start, req.End, filterExpr, req.GroupBy, pageGroups, m.newPodsTableListQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
-
-	phaseCounts, err := m.getPerGroupPodPhaseCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
+	var (
+		queryResp   *qbtypes.QueryRangeResponse
+		phaseCounts map[string]podPhaseCounts
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var qErr error
+		queryResp, qErr = m.querier.QueryRange(gctx, orgID, fullQueryReq)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		phaseCounts, qErr = m.getPerGroupPodPhaseCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
@@ -377,23 +408,33 @@ func (m *module) ListNodes(ctx context.Context, orgID valuer.UUID, req *inframon
 	}
 
 	fullQueryReq := buildFullQueryRequest(req.Start, req.End, filterExpr, req.GroupBy, pageGroups, m.newNodesTableListQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
-
-	nodeConditionCounts, err := m.getPerGroupNodeConditionCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
-		return nil, err
-	}
-
-	podPhaseCounts, err := m.getPerGroupPodPhaseCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
+	var (
+		queryResp           *qbtypes.QueryRangeResponse
+		nodeConditionCounts map[string]nodeConditionCounts
+		podPhaseCountsMap   map[string]podPhaseCounts
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var qErr error
+		queryResp, qErr = m.querier.QueryRange(gctx, orgID, fullQueryReq)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		nodeConditionCounts, qErr = m.getPerGroupNodeConditionCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		podPhaseCountsMap, qErr = m.getPerGroupPodPhaseCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
 	isNodeNameInGroupBy := isKeyInGroupByAttrs(req.GroupBy, inframonitoringtypes.NodeNameAttrKey)
-	resp.Records = buildNodeRecords(isNodeNameInGroupBy, queryResp, pageGroups, req.GroupBy, metadataMap, nodeConditionCounts, podPhaseCounts)
+	resp.Records = buildNodeRecords(isNodeNameInGroupBy, queryResp, pageGroups, req.GroupBy, metadataMap, nodeConditionCounts, podPhaseCountsMap)
 	resp.Warning = queryResp.Warning
 
 	return resp, nil
@@ -460,13 +501,22 @@ func (m *module) ListNamespaces(ctx context.Context, orgID valuer.UUID, req *inf
 	}
 
 	fullQueryReq := buildFullQueryRequest(req.Start, req.End, filterExpr, req.GroupBy, pageGroups, m.newNamespacesTableListQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
-
-	phaseCounts, err := m.getPerGroupPodPhaseCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
+	var (
+		queryResp   *qbtypes.QueryRangeResponse
+		phaseCounts map[string]podPhaseCounts
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var qErr error
+		queryResp, qErr = m.querier.QueryRange(gctx, orgID, fullQueryReq)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		phaseCounts, qErr = m.getPerGroupPodPhaseCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
@@ -537,20 +587,30 @@ func (m *module) ListClusters(ctx context.Context, orgID valuer.UUID, req *infra
 	}
 
 	fullQueryReq := buildFullQueryRequest(req.Start, req.End, filterExpr, req.GroupBy, pageGroups, m.newClustersTableListQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
-
 	// With default groupBy [k8s.cluster.name], counts are bucketed per cluster;
 	// with a custom groupBy, they aggregate across clusters in that group.
-	nodeConditionCountsMap, err := m.getPerGroupNodeConditionCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
-		return nil, err
-	}
-
-	podPhaseCountsMap, err := m.getPerGroupPodPhaseCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
+	var (
+		queryResp              *qbtypes.QueryRangeResponse
+		nodeConditionCountsMap map[string]nodeConditionCounts
+		podPhaseCountsMap      map[string]podPhaseCounts
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var qErr error
+		queryResp, qErr = m.querier.QueryRange(gctx, orgID, fullQueryReq)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		nodeConditionCountsMap, qErr = m.getPerGroupNodeConditionCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		podPhaseCountsMap, qErr = m.getPerGroupPodPhaseCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
@@ -705,13 +765,22 @@ func (m *module) ListDeployments(ctx context.Context, orgID valuer.UUID, req *in
 	}
 
 	fullQueryReq := buildFullQueryRequest(req.Start, req.End, filterExpr, req.GroupBy, pageGroups, m.newDeploymentsTableListQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
-
-	phaseCounts, err := m.getPerGroupPodPhaseCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
+	var (
+		queryResp   *qbtypes.QueryRangeResponse
+		phaseCounts map[string]podPhaseCounts
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var qErr error
+		queryResp, qErr = m.querier.QueryRange(gctx, orgID, fullQueryReq)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		phaseCounts, qErr = m.getPerGroupPodPhaseCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
@@ -788,15 +857,24 @@ func (m *module) ListStatefulSets(ctx context.Context, orgID valuer.UUID, req *i
 	}
 
 	fullQueryReq := buildFullQueryRequest(req.Start, req.End, filterExpr, req.GroupBy, pageGroups, m.newStatefulSetsTableListQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
-
 	// Pods owned by a StatefulSet carry k8s.statefulset.name as a resource attribute,
 	// so default-groupBy gives per-statefulset phase counts automatically.
-	phaseCounts, err := m.getPerGroupPodPhaseCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
+	var (
+		queryResp   *qbtypes.QueryRangeResponse
+		phaseCounts map[string]podPhaseCounts
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var qErr error
+		queryResp, qErr = m.querier.QueryRange(gctx, orgID, fullQueryReq)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		phaseCounts, qErr = m.getPerGroupPodPhaseCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
@@ -873,15 +951,24 @@ func (m *module) ListJobs(ctx context.Context, orgID valuer.UUID, req *inframoni
 	}
 
 	fullQueryReq := buildFullQueryRequest(req.Start, req.End, filterExpr, req.GroupBy, pageGroups, m.newJobsTableListQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
-
 	// Pods owned by a Job carry k8s.job.name as a resource attribute, so default-groupBy
 	// gives per-job phase counts automatically.
-	phaseCounts, err := m.getPerGroupPodPhaseCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
+	var (
+		queryResp   *qbtypes.QueryRangeResponse
+		phaseCounts map[string]podPhaseCounts
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var qErr error
+		queryResp, qErr = m.querier.QueryRange(gctx, orgID, fullQueryReq)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		phaseCounts, qErr = m.getPerGroupPodPhaseCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
@@ -958,15 +1045,24 @@ func (m *module) ListDaemonSets(ctx context.Context, orgID valuer.UUID, req *inf
 	}
 
 	fullQueryReq := buildFullQueryRequest(req.Start, req.End, filterExpr, req.GroupBy, pageGroups, m.newDaemonSetsTableListQuery())
-	queryResp, err := m.querier.QueryRange(ctx, orgID, fullQueryReq)
-	if err != nil {
-		return nil, err
-	}
-
 	// Pods owned by a DaemonSet carry k8s.daemonset.name as a resource attribute,
 	// so default-groupBy gives per-daemonset phase counts automatically.
-	phaseCounts, err := m.getPerGroupPodPhaseCounts(ctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
-	if err != nil {
+	var (
+		queryResp   *qbtypes.QueryRangeResponse
+		phaseCounts map[string]podPhaseCounts
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var qErr error
+		queryResp, qErr = m.querier.QueryRange(gctx, orgID, fullQueryReq)
+		return qErr
+	})
+	g.Go(func() error {
+		var qErr error
+		phaseCounts, qErr = m.getPerGroupPodPhaseCounts(gctx, req.Start, req.End, req.Filter, req.GroupBy, pageGroups)
+		return qErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 

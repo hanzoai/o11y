@@ -61,8 +61,9 @@ type Service struct {
 	logger *slog.Logger
 	store  telemetrystore.TelemetryStore
 
-	started []stopper
-	stopped chan struct{}
+	started  []stopper
+	cleanups []func()
+	stopped  chan struct{}
 }
 
 var _ factory.Service = (*Service)(nil)
@@ -109,11 +110,18 @@ func (s *Service) Start(ctx context.Context) error {
 			})
 		},
 		"metrics": func(addr string) (stopper, error) {
-			return zapmetricreceiver.New(zapmetricreceiver.Config{
+			mb := newMetricBatcher(datastoremetrics.NewWriter(conn).WriteMetricsMany, s.logger)
+			rcv, err := zapmetricreceiver.New(zapmetricreceiver.Config{
 				Listen:  addr,
-				OnBatch: datastoremetrics.NewWriter(conn).WriteMetrics,
+				OnBatch: mb.Handle,
 				Logger:  s.logger,
 			})
+			if err != nil {
+				mb.Stop()
+				return nil, err
+			}
+			s.cleanups = append(s.cleanups, mb.Stop)
+			return rcv, nil
 		},
 	}
 
@@ -181,4 +189,8 @@ func (s *Service) stopAll() {
 		r.Stop()
 	}
 	s.started = nil
+	for _, fn := range s.cleanups {
+		fn()
+	}
+	s.cleanups = nil
 }

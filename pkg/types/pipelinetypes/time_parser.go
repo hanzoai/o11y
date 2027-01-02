@@ -7,6 +7,8 @@ import (
 	"hanzo.ai/o11y/pkg/errors"
 )
 
+var strptimeDirectiveRegexp = regexp.MustCompile(`%.`)
+
 // Regex for strptime format placeholders supported by the time parser.
 // Used for defining if conditions on time parsing operators so they do not
 // spam collector logs when encountering values that can't be parsed.
@@ -110,7 +112,6 @@ func RegexForStrptimeLayout(layout string) (string, error) {
 		return ""
 	}
 
-	strptimeDirectiveRegexp := regexp.MustCompile(`%.`)
 	layoutRegex = strptimeDirectiveRegexp.ReplaceAllStringFunc(layoutRegex, replaceStrptimeDirectiveWithRegex)
 	if len(errs) != 0 {
 		return "", errors.NewInvalidInputf(errors.CodeInvalidInput, "couldn't generate regex for ctime format: %v", errs)

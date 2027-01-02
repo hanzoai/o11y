@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"hanzo.ai/o11y/pkg/datastoresql"
 
 	"github.com/hanzo-ds/sqlbuilder"
 	"golang.org/x/exp/maps"
+	"golang.org/x/sync/errgroup"
 
 	"hanzo.ai/o11y/pkg/errors"
 	"hanzo.ai/o11y/pkg/factory"
@@ -41,6 +43,13 @@ var (
 	ErrFailedToGetRelatedValues = errors.Newf(errors.TypeInternal, errors.CodeInternal, "failed to get related values")
 )
 
+const tblKeysCacheTTL = 60 * time.Second
+
+type tblKeysCacheEntry struct {
+	keys      []*telemetrytypes.TelemetryFieldKey
+	expiresAt time.Time
+}
+
 type telemetryMetaStore struct {
 	logger                         *slog.Logger
 	telemetrystore                 telemetrystore.TelemetryStore
@@ -70,6 +79,9 @@ type telemetryMetaStore struct {
 	conditionBuilder   qbtypes.ConditionBuilder
 	fl                 flagger.Flagger
 	jsonColumnMetadata map[telemetrytypes.Signal]map[telemetrytypes.FieldContext]telemetrytypes.JSONColumnMetadata
+
+	tblKeysMu    sync.RWMutex
+	tblKeysCache map[string]tblKeysCacheEntry
 }
 
 func escapeForLike(s string) string {
@@ -142,35 +154,87 @@ func NewTelemetryMetaStore(
 		fl:               fl,
 		fm:               fm,
 		conditionBuilder: conditionBuilder,
+		tblKeysCache:     make(map[string]tblKeysCacheEntry, 4),
 	}
 
 	return t
 }
 
-// tracesTblStatementToFieldKeys returns materialised attribute/resource/scope keys from the traces table.
-func (t *telemetryMetaStore) tracesTblStatementToFieldKeys(ctx context.Context) ([]*telemetrytypes.TelemetryFieldKey, error) {
+func cloneTelemetryFieldKeys(in []*telemetrytypes.TelemetryFieldKey) []*telemetrytypes.TelemetryFieldKey {
+	out := make([]*telemetrytypes.TelemetryFieldKey, len(in))
+	for i, k := range in {
+		if k != nil {
+			cp := *k
+			out[i] = &cp
+		}
+	}
+	return out
+}
+
+func (t *telemetryMetaStore) cachedTblStatementFieldKeys(
+	ctx context.Context,
+	dbName string,
+	tblName string,
+	signal telemetrytypes.Signal,
+	fnName string,
+	parseErr error,
+) ([]*telemetrytypes.TelemetryFieldKey, error) {
+	cacheKey := dbName + "." + tblName
+	now := time.Now()
+	t.tblKeysMu.RLock()
+	if entry, ok := t.tblKeysCache[cacheKey]; ok && now.Before(entry.expiresAt) {
+		t.tblKeysMu.RUnlock()
+		return cloneTelemetryFieldKeys(entry.keys), nil
+	}
+	t.tblKeysMu.RUnlock()
+
 	ctx = ctxtypes.NewContextWithCommentVals(ctx, map[string]string{
-		instrumentationtypes.TelemetrySignal:  telemetrytypes.SignalTraces.StringValue(),
+		instrumentationtypes.TelemetrySignal:  signal.StringValue(),
 		instrumentationtypes.CodeNamespace:    "metadata",
-		instrumentationtypes.CodeFunctionName: "tracesTblStatementToFieldKeys",
+		instrumentationtypes.CodeFunctionName: fnName,
 	})
-	query := fmt.Sprintf("SHOW CREATE TABLE %s.%s", t.tracesDBName, t.indexV3TblName)
+	query := fmt.Sprintf("SHOW CREATE TABLE %s.%s", dbName, tblName)
 	statements := []telemetrytypes.ShowCreateTableStatement{}
 	err := t.telemetrystore.Datastore().Select(ctx, &statements, query)
 	if err != nil {
 		return nil, errors.Wrap(err, errors.TypeInternal, errors.CodeInternal, ErrFailedToGetTblStatement.Error())
 	}
+	if len(statements) == 0 {
+		return nil, nil
+	}
 
 	materialisedKeys, err := ExtractFieldKeysFromTblStatement(statements[0].Statement)
 	if err != nil {
-		return nil, errors.Wrap(err, errors.TypeInternal, errors.CodeInternal, ErrFailedToGetTracesKeys.Error())
+		return nil, errors.Wrap(err, errors.TypeInternal, errors.CodeInternal, parseErr.Error())
 	}
 
 	for idx := range materialisedKeys {
-		materialisedKeys[idx].Signal = telemetrytypes.SignalTraces
+		materialisedKeys[idx].Signal = signal
 	}
 
+	t.tblKeysMu.Lock()
+	if t.tblKeysCache == nil {
+		t.tblKeysCache = make(map[string]tblKeysCacheEntry, 4)
+	}
+	t.tblKeysCache[cacheKey] = tblKeysCacheEntry{
+		keys:      cloneTelemetryFieldKeys(materialisedKeys),
+		expiresAt: time.Now().Add(tblKeysCacheTTL),
+	}
+	t.tblKeysMu.Unlock()
+
 	return materialisedKeys, nil
+}
+
+// tracesTblStatementToFieldKeys returns materialised attribute/resource/scope keys from the traces table.
+func (t *telemetryMetaStore) tracesTblStatementToFieldKeys(ctx context.Context) ([]*telemetrytypes.TelemetryFieldKey, error) {
+	return t.cachedTblStatementFieldKeys(
+		ctx,
+		t.tracesDBName,
+		t.indexV3TblName,
+		telemetrytypes.SignalTraces,
+		"tracesTblStatementToFieldKeys",
+		ErrFailedToGetTracesKeys,
+	)
 }
 
 // getTracesKeys returns the keys from the spans that match the field selection criteria.
@@ -356,28 +420,14 @@ func (t *telemetryMetaStore) getTracesKeys(ctx context.Context, fieldKeySelector
 
 // logsTblStatementToFieldKeys returns materialised attribute/resource/scope keys from the logs table.
 func (t *telemetryMetaStore) logsTblStatementToFieldKeys(ctx context.Context) ([]*telemetrytypes.TelemetryFieldKey, error) {
-	ctx = ctxtypes.NewContextWithCommentVals(ctx, map[string]string{
-		instrumentationtypes.TelemetrySignal:  telemetrytypes.SignalLogs.StringValue(),
-		instrumentationtypes.CodeNamespace:    "metadata",
-		instrumentationtypes.CodeFunctionName: "logsTblStatementToFieldKeys",
-	})
-	query := fmt.Sprintf("SHOW CREATE TABLE %s.%s", t.logsDBName, t.logsV2TblName)
-	statements := []telemetrytypes.ShowCreateTableStatement{}
-	err := t.telemetrystore.Datastore().Select(ctx, &statements, query)
-	if err != nil {
-		return nil, errors.Wrap(err, errors.TypeInternal, errors.CodeInternal, ErrFailedToGetTblStatement.Error())
-	}
-
-	materialisedKeys, err := ExtractFieldKeysFromTblStatement(statements[0].Statement)
-	if err != nil {
-		return nil, errors.Wrap(err, errors.TypeInternal, errors.CodeInternal, ErrFailedToGetLogsKeys.Error())
-	}
-
-	for idx := range materialisedKeys {
-		materialisedKeys[idx].Signal = telemetrytypes.SignalLogs
-	}
-
-	return materialisedKeys, nil
+	return t.cachedTblStatementFieldKeys(
+		ctx,
+		t.logsDBName,
+		t.logsV2TblName,
+		telemetrytypes.SignalLogs,
+		"logsTblStatementToFieldKeys",
+		ErrFailedToGetLogsKeys,
+	)
 }
 
 // getLogsKeys returns the keys from the spans that match the field selection criteria.
@@ -704,29 +754,14 @@ func (t *telemetryMetaStore) getLogsKeys(ctx context.Context, fieldKeySelectors 
 }
 
 func (t *telemetryMetaStore) auditTblStatementToFieldKeys(ctx context.Context) ([]*telemetrytypes.TelemetryFieldKey, error) {
-	ctx = ctxtypes.NewContextWithCommentVals(ctx, map[string]string{
-		instrumentationtypes.TelemetrySignal:  telemetrytypes.SignalLogs.StringValue(),
-		instrumentationtypes.CodeNamespace:    "metadata",
-		instrumentationtypes.CodeFunctionName: "auditTblStatementToFieldKeys",
-	})
-
-	query := fmt.Sprintf("SHOW CREATE TABLE %s.%s", t.auditDBName, t.auditLogsTblName)
-	statements := []telemetrytypes.ShowCreateTableStatement{}
-	err := t.telemetrystore.Datastore().Select(ctx, &statements, query)
-	if err != nil {
-		return nil, errors.Wrap(err, errors.TypeInternal, errors.CodeInternal, ErrFailedToGetTblStatement.Error())
-	}
-
-	materialisedKeys, err := ExtractFieldKeysFromTblStatement(statements[0].Statement)
-	if err != nil {
-		return nil, errors.Wrap(err, errors.TypeInternal, errors.CodeInternal, ErrFailedToGetAuditKeys.Error())
-	}
-
-	for idx := range materialisedKeys {
-		materialisedKeys[idx].Signal = telemetrytypes.SignalLogs
-	}
-
-	return materialisedKeys, nil
+	return t.cachedTblStatementFieldKeys(
+		ctx,
+		t.auditDBName,
+		t.auditLogsTblName,
+		telemetrytypes.SignalLogs,
+		"auditTblStatementToFieldKeys",
+		ErrFailedToGetAuditKeys,
+	)
 }
 
 func (t *telemetryMetaStore) getAuditKeys(ctx context.Context, fieldKeySelectors []*telemetrytypes.FieldKeySelector) ([]*telemetrytypes.TelemetryFieldKey, bool, error) {
@@ -1312,26 +1347,91 @@ func (t *telemetryMetaStore) GetKeysMulti(ctx context.Context, fieldKeySelectors
 		}
 	}
 
-	logsKeys, logsComplete, err := t.getLogsKeys(ctx, logsSelectors)
-	if err != nil {
-		return nil, false, err
+	var (
+		logsKeys               []*telemetrytypes.TelemetryFieldKey
+		auditKeys              []*telemetrytypes.TelemetryFieldKey
+		tracesKeys             []*telemetrytypes.TelemetryFieldKey
+		metricsKeys            []*telemetrytypes.TelemetryFieldKey
+		meterSourceMetricsKeys []*telemetrytypes.TelemetryFieldKey
+		logsComplete           = true
+		auditComplete          = true
+		tracesComplete         = true
+		metricsComplete        = true
+	)
+
+	activeBuckets := 0
+	if len(logsSelectors) > 0 {
+		activeBuckets++
 	}
-	auditKeys, auditComplete, err := t.getAuditKeys(ctx, auditSelectors)
-	if err != nil {
-		return nil, false, err
+	if len(auditSelectors) > 0 {
+		activeBuckets++
 	}
-	tracesKeys, tracesComplete, err := t.getTracesKeys(ctx, tracesSelectors)
-	if err != nil {
-		return nil, false, err
+	if len(tracesSelectors) > 0 {
+		activeBuckets++
 	}
-	metricsKeys, metricsComplete, err := t.getMetricsKeys(ctx, metricsSelectors)
-	if err != nil {
-		return nil, false, err
+	if len(metricsSelectors) > 0 {
+		activeBuckets++
+	}
+	if len(meterSourceMetricsSelectors) > 0 {
+		activeBuckets++
 	}
 
-	meterSourceMetricsKeys, _, err := t.getMeterSourceMetricKeys(ctx, meterSourceMetricsSelectors)
-	if err != nil {
-		return nil, false, err
+	if activeBuckets <= 1 {
+		var err error
+		if len(logsSelectors) > 0 {
+			logsKeys, logsComplete, err = t.getLogsKeys(ctx, logsSelectors)
+		} else if len(auditSelectors) > 0 {
+			auditKeys, auditComplete, err = t.getAuditKeys(ctx, auditSelectors)
+		} else if len(tracesSelectors) > 0 {
+			tracesKeys, tracesComplete, err = t.getTracesKeys(ctx, tracesSelectors)
+		} else if len(metricsSelectors) > 0 {
+			metricsKeys, metricsComplete, err = t.getMetricsKeys(ctx, metricsSelectors)
+		} else if len(meterSourceMetricsSelectors) > 0 {
+			meterSourceMetricsKeys, _, err = t.getMeterSourceMetricKeys(ctx, meterSourceMetricsSelectors)
+		}
+		if err != nil {
+			return nil, false, err
+		}
+	} else {
+		g, gctx := errgroup.WithContext(ctx)
+		if len(logsSelectors) > 0 {
+			g.Go(func() error {
+				var err error
+				logsKeys, logsComplete, err = t.getLogsKeys(gctx, logsSelectors)
+				return err
+			})
+		}
+		if len(auditSelectors) > 0 {
+			g.Go(func() error {
+				var err error
+				auditKeys, auditComplete, err = t.getAuditKeys(gctx, auditSelectors)
+				return err
+			})
+		}
+		if len(tracesSelectors) > 0 {
+			g.Go(func() error {
+				var err error
+				tracesKeys, tracesComplete, err = t.getTracesKeys(gctx, tracesSelectors)
+				return err
+			})
+		}
+		if len(metricsSelectors) > 0 {
+			g.Go(func() error {
+				var err error
+				metricsKeys, metricsComplete, err = t.getMetricsKeys(gctx, metricsSelectors)
+				return err
+			})
+		}
+		if len(meterSourceMetricsSelectors) > 0 {
+			g.Go(func() error {
+				var err error
+				meterSourceMetricsKeys, _, err = t.getMeterSourceMetricKeys(gctx, meterSourceMetricsSelectors)
+				return err
+			})
+		}
+		if err := g.Wait(); err != nil {
+			return nil, false, err
+		}
 	}
 	// Complete only if all queries are complete
 	complete := logsComplete && auditComplete && tracesComplete && metricsComplete
@@ -2267,42 +2367,63 @@ func (t *telemetryMetaStore) fetchMetricsTemporalityAndType(ctx context.Context,
 	})
 	adjustedStartTs, adjustedEndTs, tsTableName, _ := telemetrymetrics.WhichTSTableToUse(queryTimeRangeStartTs, queryTimeRangeEndTs, false, nil)
 
-	temporalities, types, err := t.fetchTemporalityTypeForTable(ctx, tsTableName, adjustedStartTs, adjustedEndTs, metricNames)
-	if err != nil {
+	reduced := make(map[string]bool)
+	if !reductionEnabled {
+		temporalities, types, err := t.fetchTemporalityTypeForTable(ctx, tsTableName, adjustedStartTs, adjustedEndTs, metricNames)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		return temporalities, types, reduced, nil
+	}
+
+	var (
+		temporalities        map[string][]metrictypes.Temporality
+		types                map[string]metrictypes.Type
+		bufferTemporalities  map[string][]metrictypes.Temporality
+		bufferTypes          map[string]metrictypes.Type
+		reducedTemporalities map[string][]metrictypes.Temporality
+		reducedTypes         map[string]metrictypes.Type
+	)
+
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var err error
+		temporalities, types, err = t.fetchTemporalityTypeForTable(gctx, tsTableName, adjustedStartTs, adjustedEndTs, metricNames)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		bufferTemporalities, bufferTypes, err = t.fetchTemporalityTypeForTable(gctx, telemetrymetrics.SeriesBufferTableName, adjustedStartTs, adjustedEndTs, metricNames, "is_reduced = false")
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		reducedTemporalities, reducedTypes, err = t.fetchTemporalityTypeForTable(gctx, telemetrymetrics.SeriesReducedTableName, adjustedStartTs, adjustedEndTs, metricNames)
+		return err
+	})
+	if err := g.Wait(); err != nil {
 		return nil, nil, nil, err
 	}
 
-	reduced := make(map[string]bool)
-	if reductionEnabled {
-		bufferTemporalities, bufferTypes, err := t.fetchTemporalityTypeForTable(ctx, telemetrymetrics.SeriesBufferTableName, adjustedStartTs, adjustedEndTs, metricNames, "is_reduced = false")
-		if err != nil {
-			return nil, nil, nil, err
+	for metricName, bufferTemps := range bufferTemporalities {
+		temporalities[metricName] = unionTemporalities(temporalities[metricName], bufferTemps)
+	}
+	for metricName, metricType := range bufferTypes {
+		if _, ok := types[metricName]; !ok {
+			types[metricName] = metricType
 		}
-		for metricName, bufferTemps := range bufferTemporalities {
-			temporalities[metricName] = unionTemporalities(temporalities[metricName], bufferTemps)
+	}
+	for metricName := range reducedTypes {
+		reduced[metricName] = true
+	}
+	for metricName, reducedTemps := range reducedTemporalities {
+		if len(temporalities[metricName]) == 0 {
+			temporalities[metricName] = reducedTemps
 		}
-		for metricName, metricType := range bufferTypes {
-			if _, ok := types[metricName]; !ok {
-				types[metricName] = metricType
-			}
-		}
-
-		reducedTemporalities, reducedTypes, err := t.fetchTemporalityTypeForTable(ctx, telemetrymetrics.SeriesReducedTableName, adjustedStartTs, adjustedEndTs, metricNames)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		for metricName := range reducedTypes {
-			reduced[metricName] = true
-		}
-		for metricName, reducedTemps := range reducedTemporalities {
-			if len(temporalities[metricName]) == 0 {
-				temporalities[metricName] = reducedTemps
-			}
-		}
-		for metricName, metricType := range reducedTypes {
-			if _, ok := types[metricName]; !ok {
-				types[metricName] = metricType
-			}
+	}
+	for metricName, metricType := range reducedTypes {
+		if _, ok := types[metricName]; !ok {
+			types[metricName] = metricType
 		}
 	}
 

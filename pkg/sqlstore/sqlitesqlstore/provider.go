@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/uptrace/bun"
 	"github.com/uptrace/bun/dialect/sqlitedialect"
@@ -68,6 +69,12 @@ func New(ctx context.Context, providerSettings factory.ProviderSettings, config 
 	}
 	settings.Logger().InfoContext(ctx, "connected to sqlite", slog.String("path", config.Sqlite.Path))
 	sqldb.SetMaxOpenConns(config.Connection.MaxOpenConns)
+	maxIdleConns := 4
+	if config.Connection.MaxOpenConns > 0 {
+		maxIdleConns = min(config.Connection.MaxOpenConns, 8)
+	}
+	sqldb.SetMaxIdleConns(maxIdleConns)
+	sqldb.SetConnMaxIdleTime(5 * time.Minute)
 	sqldb.SetConnMaxLifetime(config.Connection.MaxConnLifetime)
 
 	return NewWithDB(ctx, providerSettings, sqldb, hooks...), nil

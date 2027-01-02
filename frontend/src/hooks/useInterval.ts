@@ -13,6 +13,9 @@ function useInterval(
 
 	useEffect(() => {
 		function tick(): void {
+			if (typeof document !== 'undefined' && document.hidden) {
+				return;
+			}
 			if (savedCallback.current) {
 				savedCallback.current();
 			}

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -82,14 +83,40 @@ type TemplateExpander struct {
 	funcMap texttpl.FuncMap
 }
 
+var (
+	reNormalizeLabelName = regexp.MustCompile(`[^a-zA-Z0-9_]`)
+	reTemplateDollar     = regexp.MustCompile(`({{.*?}})|(\$(\w+(?:\.\w+)*))`)
+	reTemplateLabels     = regexp.MustCompile(`{{\s*\.Labels\.([a-zA-Z0-9_.]+)(.*?)}}`)
+	reTemplateVariable   = regexp.MustCompile(`{{\s*\$\s*([a-zA-Z0-9_.]+)\s*}}`)
+
+	templateRegexCacheMu sync.RWMutex
+	templateRegexCache   = make(map[string]*regexp.Regexp)
+)
+
+const maxTemplateRegexCache = 256
+
+func mustCompileCachedRegexp(pattern string) *regexp.Regexp {
+	templateRegexCacheMu.RLock()
+	re, ok := templateRegexCache[pattern]
+	templateRegexCacheMu.RUnlock()
+	if ok {
+		return re
+	}
+	compiled := regexp.MustCompile(pattern)
+	templateRegexCacheMu.Lock()
+	if len(templateRegexCache) >= maxTemplateRegexCache {
+		clear(templateRegexCache)
+	}
+	templateRegexCache[pattern] = compiled
+	templateRegexCacheMu.Unlock()
+	return compiled
+}
+
 func NormalizeLabelName(name string) string {
 	// See https://prometheus.io/docs/concepts/data_model/#metric-names-and-labels
 
-	// Regular expression to match non-alphanumeric characters except underscores
-	reg := regexp.MustCompile(`[^a-zA-Z0-9_]`)
-
 	// Replace all non-alphanumeric characters except underscores with underscores
-	normalized := reg.ReplaceAllString(name, "_")
+	normalized := reNormalizeLabelName.ReplaceAllString(name, "_")
 
 	// If the first character is not a letter or an underscore, prepend an underscore
 	if len(normalized) > 0 && !unicode.IsLetter(rune(normalized[0])) && normalized[0] != '_' {
@@ -135,7 +162,7 @@ func NewTemplateExpander(
 				return result
 			},
 			"reReplaceAll": func(pattern, repl, text string) string {
-				re := regexp.MustCompile(pattern)
+				re := mustCompileCachedRegexp(pattern)
 				return re.ReplaceAllString(text, repl)
 			},
 			"safeHtml": func(text string) htmltpl.HTML {
@@ -283,8 +310,7 @@ func AlertTemplateData(labels map[string]string, value string, threshold string)
 // See templates_test.go for examples.
 func (te *TemplateExpander) preprocessTemplate() {
 	// Handle the $variable syntax
-	reDollar := regexp.MustCompile(`({{.*?}})|(\$(\w+(?:\.\w+)*))`)
-	te.text = reDollar.ReplaceAllStringFunc(te.text, func(match string) string {
+	te.text = reTemplateDollar.ReplaceAllStringFunc(te.text, func(match string) string {
 		if strings.HasPrefix(match, "{{") {
 			// If it's a Go template block, leave it unchanged
 			return match
@@ -294,9 +320,8 @@ func (te *TemplateExpander) preprocessTemplate() {
 	})
 
 	// Handle the {{.Labels.service.name}} syntax
-	reLabels := regexp.MustCompile(`{{\s*\.Labels\.([a-zA-Z0-9_.]+)(.*?)}}`)
-	te.text = reLabels.ReplaceAllStringFunc(te.text, func(match string) string {
-		submatches := reLabels.FindStringSubmatch(match)
+	te.text = reTemplateLabels.ReplaceAllStringFunc(te.text, func(match string) string {
+		submatches := reTemplateLabels.FindStringSubmatch(match)
 		if len(submatches) < 3 {
 			return match // Should not happen
 		}
@@ -307,13 +332,12 @@ func (te *TemplateExpander) preprocessTemplate() {
 
 	// Handle the {{$variable}} syntax
 	// skip the special case for {{$threshold}} and {{$value}}
-	reVariable := regexp.MustCompile(`{{\s*\$\s*([a-zA-Z0-9_.]+)\s*}}`)
-	te.text = reVariable.ReplaceAllStringFunc(te.text, func(match string) string {
+	te.text = reTemplateVariable.ReplaceAllStringFunc(te.text, func(match string) string {
 		if strings.HasPrefix(match, "{{$threshold}}") || strings.HasPrefix(match, "{{$value}}") {
 			return match
 		}
 		// get the variable name from {{$variable}} syntax
-		variable := reVariable.FindStringSubmatch(match)[1]
+		variable := reTemplateVariable.FindStringSubmatch(match)[1]
 		return fmt.Sprintf(`{{index .Labels "%s"}}`, labelPath(variable))
 	})
 }

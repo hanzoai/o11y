@@ -96,7 +96,11 @@ function AutoRefresh({
 	useInterval(() => {
 		const selectedValue = getOption?.value;
 
-		if (isDisabled || !isAutoRefreshEnabled) {
+		if (
+			isDisabled ||
+			!isAutoRefreshEnabled ||
+			(typeof document !== 'undefined' && document.hidden)
+		) {
 			return;
 		}
 
